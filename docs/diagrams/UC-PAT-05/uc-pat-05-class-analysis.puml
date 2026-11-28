@@ -1,0 +1,125 @@
+@startuml uc-pat-05-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+allowmixing
+
+title UC-PAT-05: Submit Incident Report\nAnalysis Class Diagram (module C8 sescam-communication v1.1.0)
+
+' Entity placement (ADR-014, PLAN18-11 §3): PatientIncident belongs to C8.
+' The appointments (Booking, C5) and procedures (ProcedureExecution, C7) a patient can link
+' are only read through interfaces in sescam-common; C8 never writes them.
+
+actor "Patient" as Pat
+actor "Admissions Staff" as Staff
+
+package "Boundary (client)" {
+  class ReportIncidentView <<boundary>> {
+    category
+    linked appointment / procedure (optional)
+    date
+    description
+    missing fields highlighted (A1)
+  }
+  class EmergencyNotice <<boundary>> {
+    "not an emergency channel"
+    service and emergency numbers (A2)
+  }
+  class IncidentConfirmationView <<boundary>> {
+    tracking number
+    status RECEIVED
+  }
+  class MyIncidentsView <<boundary>> {
+    incidents with status
+    and staff response (A4)
+  }
+}
+
+package "Control" {
+  class PatientIncidentController <<control>> {
+    form data / submit / list mine
+  }
+  class PatientIncidentService <<control>> {
+    only patients
+    linked item must be the patient's own (A3)
+    tracking number, status RECEIVED
+    audit of every submission and refusal
+  }
+  class IncidentRules <<control>> {
+    mandatory category, date, description
+    date not in the future
+    item type and id together
+    clinical concern needs the warning (A2)
+  }
+}
+
+package "Entity (C8 owns)" {
+  class PatientIncident <<entity>> {
+    incidentId
+    trackingNumber
+    patientId
+    category
+    occurredOn
+    description
+    linkedItemType / linkedItemId
+    status
+    staffResponse
+    submittedAt / updatedAt
+  }
+  enum PatientIncidentCategory <<entity>> {
+    SCHEDULING
+    WAITING_TIME
+    FACILITIES
+    CARE_RECEIVED
+    CLINICAL_CONCERN
+  }
+  enum PatientIncidentStatus <<entity>> {
+    RECEIVED
+    IN_REVIEW
+    CLOSED
+  }
+}
+
+package "Other modules (read only)" {
+  class Booking <<entity>> {
+    C5 admissions
+  }
+  class ProcedureExecution <<entity>> {
+    C7 diagnostics
+  }
+  class ClinicalIncident <<entity>> {
+    C7 diagnostics (UC-PHY-05)
+  }
+  class AuditEvent <<entity>> {
+    C1 security
+  }
+}
+
+Pat --> ReportIncidentView
+Pat --> MyIncidentsView
+ReportIncidentView ..> EmergencyNotice : CLINICAL_CONCERN
+ReportIncidentView --> PatientIncidentController
+MyIncidentsView --> PatientIncidentController
+PatientIncidentController --> IncidentConfirmationView
+PatientIncidentController --> PatientIncidentService
+PatientIncidentService --> IncidentRules
+PatientIncidentService --> PatientIncident : creates / lists
+PatientIncident --> PatientIncidentCategory
+PatientIncident --> PatientIncidentStatus
+PatientIncident ..> Booking : links (optional)
+PatientIncident ..> ProcedureExecution : links (optional)
+PatientIncidentService ..> AuditEvent : records
+Staff ..> PatientIncident : reviews (operational assumption)
+
+note bottom of ClinicalIncident
+  Proposal for open decision #1 (PLAN18-11 §9),
+  to ratify at the meeting and record as an ADR:
+  two entities. ClinicalIncident (C7) is logged by staff
+  during an examination with clinical types and severity;
+  PatientIncident (C8) is a complaint or concern from the
+  patient with its own categories and review status.
+  A patient incident may link the procedure, so staff
+  can relate both, but they do not share a table or enum.
+end note
+@enduml

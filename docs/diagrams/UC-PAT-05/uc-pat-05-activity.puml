@@ -1,0 +1,104 @@
+@startuml uc-pat-05-activity
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-05: Submit Incident Report\nActivity Diagram (main flow + A1, A2, A3, A4)
+
+|Patient|
+start
+:Open "Report an Incident" in the patient portal;
+
+|Client|
+:Request the form data;
+
+|Server|
+if (Actor is a patient?) then (no)
+  :Audit PATIENT_INCIDENT_ACCESS_DENIED;
+  |Client|
+  :Show "Access denied";
+  stop
+else (yes)
+  |Server|
+  :Load the incident categories and the
+  patient's recent appointments and procedures;
+endif
+
+|Client|
+:Show the form (category, optional linked
+appointment / procedure, date, description);
+
+|Patient|
+:Select a category, optionally link an item,
+enter the date and the description;
+
+|Client|
+if (Category = CLINICAL_CONCERN?) then (yes)
+  :A2. Show "the portal is not an emergency channel"
+  with the service and emergency contact numbers;
+  |Patient|
+  :Acknowledge the warning;
+  |Client|
+else (no)
+endif
+
+if (Mandatory data complete?\n(category, date not in the future, description)) then (no)
+  :A1. Block the submission and
+  highlight the missing fields;
+  |Patient|
+  :Complete the data;
+  |Client|
+  stop
+else (yes)
+  :Submit the report;
+endif
+
+|Server|
+if (Data valid?) then (no)
+  :Audit PATIENT_INCIDENT_REJECTED;
+  |Client|
+  :Show the invalid fields (INVALID_INCIDENT_DATA);
+  stop
+else (yes)
+endif
+
+|Server|
+if (Linked item given?) then (yes)
+  if (Item belongs to the patient?) then (no)
+    :A3. Audit PATIENT_INCIDENT_LINK_REJECTED;
+    |Client|
+    :Show "You can only link your own
+    appointments or procedures" (ACCESS_DENIED);
+    stop
+  else (yes)
+  endif
+else (no)
+endif
+
+|Server|
+:Create the incident with status RECEIVED,
+the patient as author and a tracking number;
+:Audit PATIENT_INCIDENT_SUBMITTED;
+:Store the incident;
+:Publish "incident reported"
+(available to the reviewing staff);
+
+|Client|
+:Show the confirmation with the tracking number;
+
+|Patient|
+if (A4. Consult previous incidents?) then (yes)
+  |Client|
+  :Open "My Incidents";
+  |Server|
+  :List the patient's incidents with status
+  (RECEIVED, IN_REVIEW, CLOSED) and staff response;
+  :Audit PATIENT_INCIDENTS_VIEWED;
+  |Client|
+  :Show the list;
+else (no)
+endif
+
+|Patient|
+stop
+@enduml

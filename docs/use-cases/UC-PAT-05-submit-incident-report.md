@@ -34,8 +34,8 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify incident submission, categories, linking, and status tracking.
-- [ ] Analysis: Define the shared incident registry between `sescam-communication` (patient incidents) and `sescam-diagnostics` (clinical incidents).
-- [ ] Design: Define incident DTOs, categories, and states.
+- [x] Analysis: [activity diagram](../diagrams/UC-PAT-05/uc-pat-05-activity.puml) (client/server swimlanes, main flow + A1–A4) and [analysis class diagram](../diagrams/UC-PAT-05/uc-pat-05-class-analysis.puml). `PatientIncident` belongs to C8; appointments (C5) and procedures (C7) are only read. Relation with `ClinicalIncident` (C7): see the proposal under Decisions.
+- [x] Design: contracts in `sescam-common` (`common.communication`, see below), [design class diagram](../diagrams/UC-PAT-05/uc-pat-05-class-design.puml) and [design sequence diagram](../diagrams/UC-PAT-05/uc-pat-05-sequence-design.puml) of the server. The client design diagrams come with the client slice.
 - [ ] Implementation: Implement the patient incident service and portal views.
 - [ ] Testing: Tests for validation, ownership of linked items, emergency warning, and status tracking.
 
@@ -45,6 +45,16 @@
 - `Incident registry interface:` Stores incidents shared with UC-PHY-05 categories.
 - `Audit interface:` Records author, timestamp, and outcome.
 - `Errors:` `INVALID_INCIDENT_DATA` and `ACCESS_DENIED` are returned explicitly; no error is treated as success.
+
+**Design (in `sescam-common`, package `com.sescam.radiodiagnostics.common.communication`):**
+- `PatientIncidentService`: `getIncidentFormData(actorId, actorRole)` (step 2), `submitIncident(SubmitIncidentDTO)` (steps 4–5, A2, A3), `listMyIncidents(actorId, actorRole)` (A4).
+- Ports: `PatientCareItemGateway` (the patient's appointments from C5 and procedures from C7; stand-in until those modules offer an adapter) and `PatientIncidentEventPublisher` (incident reported → reviewing staff, ADR-014; no-op until a subscriber exists).
+- DTOs: `SubmitIncidentDTO` (description at most 2000 characters, `emergencyNoticeAcknowledged` for A2), `PatientIncidentDTO`, `IncidentFormDataDTO`, `LinkableItemDTO`, `PatientIncidentReportedEvent`.
+- Enums: `PatientIncidentCategory` (`SCHEDULING`, `WAITING_TIME`, `FACILITIES`, `CARE_RECEIVED`, `CLINICAL_CONCERN`), `PatientIncidentStatus` (`RECEIVED`, `IN_REVIEW`, `CLOSED`), `LinkedItemType` (`APPOINTMENT`, `PROCEDURE`).
+- Exceptions: `InvalidIncidentDataException` (400 `INVALID_INCIDENT_DATA`, with the invalid fields), `UnauthorizedIncidentAccessException` (403 `ACCESS_DENIED`), `LinkedItemNotOwnedException` (403 `ACCESS_DENIED`, A3; a missing item and another patient's item get the same answer).
+- Access: default method `AccessControlService.canReportOwnIncidents` (only `PATIENT`, exact role name as in UC-PAT-01). **Needs the C1 owner's approval** and stays a temporary rule until #184.
+- The patient is the authenticated actor (`actorId` = patient id, as in UC-PAT-01).
+- REST (server slice): `GET /api/v1/patient-incidents/form-data`, `POST /api/v1/patient-incidents`, `GET /api/v1/patient-incidents/mine`.
 
 ## Acceptance Criteria
 - [ ] The patient can submit an incident with category, date, and description.
@@ -56,6 +66,8 @@
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
 - Operational assumption (pending ratification): patient incidents are reviewed by Admissions Staff, who forward clinical concerns to the responsible physician.
+- **Proposal for open decision #1 of PLAN18-11 §9 (to ratify at the meeting and record as an ADR): two entities.** `ClinicalIncident` (C7, UC-PHY-05) is logged by staff during an examination, with clinical types and severity. `PatientIncident` (C8, this use case) is a complaint or concern from the patient, with its own categories and review status. A patient incident may link the procedure (`LinkedItemType.PROCEDURE`, `orderId`), so staff can relate both, but they do not share an entity or a category list. This matches the module table of PLAN18-11 §3 (C7 owns `ClinicalIncident`, C8 owns `PatientIncident`).
+- **Dependency:** `sescam-communication` 1.0.0 is created by UC-PAT-03 (#147). The PAT-05 code (1.1.0) is built on top of it.
 
 ## Effort Estimation
 - **Estimated effort without AI:** 5 hours
