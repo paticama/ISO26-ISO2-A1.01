@@ -1,6 +1,6 @@
 package com.sescam.radiodiagnostics.common.admissions;
 
-/** Operational state of an appointment on the daily worklist (distinct from booking lifecycle status). */
+/** Operational status of a worklist entry, separate from the booking lifecycle. */
 public enum WorklistStatus {
     SCHEDULED,
     ARRIVED,

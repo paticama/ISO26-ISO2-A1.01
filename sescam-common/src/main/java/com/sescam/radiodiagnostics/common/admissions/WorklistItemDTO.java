@@ -1,8 +1,9 @@
 package com.sescam.radiodiagnostics.common.admissions;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
+import java.util.List;
 
-/** Operational daily worklist item updated on booking, rescheduling, and cancellation. */
+/** Operational state of an appointment on the daily worklist. */
 public record WorklistItemDTO(
         String worklistId,
         String bookingId,
@@ -10,8 +11,14 @@ public record WorklistItemDTO(
         String patientId,
         String resourceId,
         String modality,
-        LocalDateTime scheduledStart,
-        LocalDateTime scheduledEnd,
-        BookingStatus status
+        java.time.LocalDateTime scheduledStart,
+        java.time.LocalDateTime scheduledEnd,
+        BookingStatus bookingStatus,
+        WorklistStatus operationalStatus,
+        long version,
+        List<WorklistStatusChangeDTO> history
 ) {
+    public WorklistItemDTO {
+        history = history == null ? List.of() : List.copyOf(history);
+    }
 }
