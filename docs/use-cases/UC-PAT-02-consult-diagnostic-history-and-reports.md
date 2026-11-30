@@ -37,24 +37,24 @@
 ## RADIT Disciplines
 - [x] Requirements: Specify history consultation, report-status checking, and finalized-report display.
 - [x] Analysis: Define read access from the patient views to `sescam-diagnostics` and the EHR adapter ([`uc-pat-02-class-analysis.puml`](../diagrams/UC-PAT-02/uc-pat-02-class-analysis.puml)).
-- [x] Design: Define history and report DTOs and read-only query interfaces (`PatientHistoryService` in `sescam-common`; [`uc-pat-02-class-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-class-design.puml), [`uc-pat-02-sequence-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-sequence-design.puml)).
-- [x] Implementation: Server slice (`sescam-diagnostics` `1.2.0`: `PatientHistoryServiceImpl`, `NoOpEhrDiagnosticHistoryGateway`; `PatientHistoryRestController`, `PatientHistoryExceptionHandler` in `sescam-server-app`). Client slice pending.
-- [x] Testing: Server tests for ownership (A5), draft-report concealment (A2), addenda display (A3), EHR fallback (A4), and audit of consultations (`PatientHistoryContractsTest`, `PatientHistoryServiceImplTest`, `PatientHistoryRestControllerTest`).
+- [x] Design: Define history and report DTOs and read-only query interfaces (`PatientHistoryService` in `sescam-common`; [`uc-pat-02-class-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-class-design.puml), [`uc-pat-02-sequence-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-sequence-design.puml), [`uc-pat-02-client-class-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-client-class-design.puml), [`uc-pat-02-client-sequence-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-client-sequence-design.puml)).
+- [x] Implementation: Server slice (`sescam-diagnostics` `1.2.0`: `PatientHistoryServiceImpl`, `NoOpEhrDiagnosticHistoryGateway`; `PatientHistoryRestController`, `PatientHistoryExceptionHandler` in `sescam-server-app`) and client slice (`PatientHistoryViewController`, `PatientHistoryApiClient`, `patient-history/index.html`, `patient-history/detail.html` in `sescam-client-app`).
+- [x] Testing: Tests for ownership (A5), draft-report concealment (A2), addenda display (A3), EHR fallback (A4), and audit of consultations (`PatientHistoryContractsTest`, `PatientHistoryServiceImplTest`, `PatientHistoryRestControllerTest`, `PatientHistoryApiClientTest`, `PatientHistoryViewControllerTest`).
 
 ## Contracts and Interfaces
-- `Client:` Patient portal (web and mobile) for history list, filters, and report view.
-- `Server:` Diagnostic-history service in `sescam-diagnostics`, REST endpoint in `sescam-server-app`.
-- `Reporting interface:` Read-only access to finalized reports and addenda produced in UC-PHY-04.
-- `EHR interface:` Read-only retrieval of synchronized reports.
-- `Audit interface:` Records every consultation of clinical data.
-- `Errors:` `RECORD_NOT_FOUND`, `ACCESS_DENIED`, `REPORT_NOT_AVAILABLE`, and `EHR_UNAVAILABLE` are returned explicitly; no error is treated as success.
+- `Client:` Patient portal (`/patient/diagnostics`, `/patient/diagnostics/{executionId}`) in `sescam-client-app` for history list, filters, and report view.
+- `Server:` `PatientHistoryService` in `sescam-diagnostics` (`v1.2.0`), REST endpoint `/api/v1/patient/diagnostics` in `sescam-server-app`.
+- `Reporting interface:` Read-only access to finalized/amended reports and addenda produced in UC-PHY-04 (`ReportRepository`).
+- `EHR interface:` `EhrDiagnosticHistoryGateway` (stand-in `NoOpEhrDiagnosticHistoryGateway` until C9 integration).
+- `Audit interface:` `AuditService` records every consultation and access denial (`NFR-11`).
+- `Errors:` `RECORD_NOT_FOUND` (404), `ACCESS_DENIED` (403), `REPORT_NOT_AVAILABLE` (409), and `EHR_UNAVAILABLE` (503 / local fallback warning) are returned explicitly; no error is treated as success.
 
 ## Acceptance Criteria
-- [ ] The patient sees only their own completed procedures; any attempt to access another patient's record is denied and audited.
-- [ ] Each procedure shows its report status as `Pending` or `Available`.
-- [ ] Draft reports are never visible to the patient.
-- [ ] Finalized reports show their signature date and any addenda.
-- [ ] Every consultation of a report is recorded in the audit log.
+- [x] The patient sees only their own completed procedures; any attempt to access another patient's record is denied and audited.
+- [x] Each procedure shows its report status as `Pending` or `Available`.
+- [x] Draft reports are never visible to the patient.
+- [x] Finalized reports show their signature date and any addenda.
+- [x] Every consultation of a report is recorded in the audit log.
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
