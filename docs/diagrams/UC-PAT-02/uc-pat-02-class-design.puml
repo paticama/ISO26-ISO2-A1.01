@@ -1,0 +1,65 @@
+@startuml uc-pat-02-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title UC-PAT-02: Consult My Diagnostic History and Reports - Server Design Class Diagram (C7 v1.2.0)
+
+package "sescam-common :: common.diagnostics" {
+    interface PatientHistoryService {
+        + listMyHistory(DiagnosticHistoryFilterDTO, actorId, actorRole): DiagnosticHistoryResultDTO
+        + getProcedureDetail(executionId, actorId, actorRole): PatientProcedureDetailDTO
+    }
+    interface EhrDiagnosticHistoryGateway {
+        + findExternalReports(patientId): List<PatientDiagnosticReportDTO>
+    }
+    enum PatientReportAvailability {
+        PENDING
+        AVAILABLE
+    }
+    enum DiagnosticHistoryErrorCode {
+        RECORD_NOT_FOUND
+        ACCESS_DENIED
+        REPORT_NOT_AVAILABLE
+        EHR_UNAVAILABLE
+    }
+    abstract class DiagnosticHistoryException {
+        + getCode(): DiagnosticHistoryErrorCode
+    }
+    class "DiagnosticHistoryFilterDTO, DiagnosticHistoryResultDTO,\nPatientProcedureHistoryDTO, PatientProcedureDetailDTO,\nPatientDiagnosticReportDTO" as DTOs <<record>>
+
+    DiagnosticHistoryException --> DiagnosticHistoryErrorCode
+    DiagnosticHistoryException <|-- "DiagnosticRecordNotFoundException,\nUnauthorizedHistoryAccessException,\nReportNotAvailableException,\nEhrUnavailableException"
+}
+
+package "sescam-diagnostics (C7 v1.2.0)" {
+    class PatientHistoryServiceImpl {
+        - executionRepository: ExecutionRepository
+        - reportRepository: ReportRepository
+        - ehrGateway: EhrDiagnosticHistoryGateway
+        - accessControlService: AccessControlService
+        - auditService: AuditService
+        - clock: Clock
+    }
+    class NoOpEhrDiagnosticHistoryGateway
+    interface ExecutionRepository
+    interface ReportRepository
+
+    PatientHistoryServiceImpl ..|> PatientHistoryService
+    PatientHistoryServiceImpl --> ExecutionRepository
+    PatientHistoryServiceImpl --> ReportRepository
+    PatientHistoryServiceImpl --> EhrDiagnosticHistoryGateway
+    NoOpEhrDiagnosticHistoryGateway ..|> EhrDiagnosticHistoryGateway
+}
+
+package "sescam-server-app :: server.diagnostics" {
+    class PatientHistoryRestController {
+        + listHistory(from, to, modality, actorId, actorRole)
+        + getDetail(executionId, actorId, actorRole)
+    }
+    class PatientHistoryExceptionHandler
+    class DiagnosticsWiringConfig
+
+    PatientHistoryRestController --> PatientHistoryService
+}
+@enduml
