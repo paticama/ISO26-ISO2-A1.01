@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Daily Worklist – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+        form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
+        label { display: grid; gap: 4px; }
+        input, select, button { padding: 7px; border: 1px solid var(--border); border-radius: 4px; }
+        button { background: #0969da; color: white; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; }
+        th { background: var(--bg); }
+        .error { padding: 12px; color: var(--error); border: 1px solid var(--error); border-radius: 6px; }
+        .field-error { color: var(--error); }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Daily Worklist (UC-AAD-04)</h1>
+    <a th:href="@{/bookings}">Admissions bookings</a>
+</header>
+<main>
+    <div th:if="${accessDenied}" class="error" role="alert" th:text="${failureMessage}"></div>
+    <div th:if="${failure != null}" class="error" id="worklist-failure" role="alert">
+        <strong th:text="${failure.message}"></strong>
+        <p th:if="${staleData}">The worklist could not be refreshed. The displayed results are not current.</p>
+    </div>
+    <div th:if="${errors != null and !errors.isEmpty()}" class="error" role="alert">
+        <span th:each="error : ${errors.values()}" th:text="${error}"></span>
+    </div>
+
+    <form method="get" th:action="@{/worklist}" th:object="${form}" id="worklist-filter-form">
+        <label>Date
+            <input type="date" th:field="*{date}" required />
+            <span class="field-error" th:if="${errors != null and errors['date'] != null}" th:text="${errors['date']}"></span>
+        </label>
+        <label>Resource <input type="text" th:field="*{resourceId}" /></label>
+        <label>Modality <input type="text" th:field="*{modality}" /></label>
+        <label>Status
+            <select th:field="*{status}">
+                <option value="">All statuses</option>
+                <option th:each="option : ${statusOptions}" th:value="${option.name()}" th:text="${option}"></option>
+            </select>
+            <span class="field-error" th:if="${errors != null and errors['status'] != null}" th:text="${errors['status']}"></span>
+        </label>
+        <button type="submit">Refresh worklist</button>
+    </form>
+
+    <p th:if="${worklistCurrent}" id="worklist-current">Current worklist for <span th:text="${form.date}"></span></p>
+    <table aria-label="Daily worklist">
+        <thead>
+        <tr><th>Booking</th><th>Order</th><th>Patient</th><th>Resource</th><th>Modality</th><th>Start</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="item : ${worklist}">
+            <td th:text="${item.bookingId()}"></td>
+            <td th:text="${item.orderId()}"></td>
+            <td th:text="${item.patientId()}"></td>
+            <td th:text="${item.resourceId()}"></td>
+            <td th:text="${item.modality()}"></td>
+            <td th:text="${item.scheduledStart()}"></td>
+            <td th:text="${item.status()}"></td>
+        </tr>
+        <tr th:if="${worklistCurrent and worklist.isEmpty()}"><td colspan="7">No worklist entries match these filters.</td></tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
