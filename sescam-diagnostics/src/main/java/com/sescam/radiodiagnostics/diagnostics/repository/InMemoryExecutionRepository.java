@@ -51,6 +51,18 @@ public class InMemoryExecutionRepository implements ExecutionRepository {
     }
 
     @Override
+    public List<ProcedureExecution> findByPatientId(String patientId) {
+        if (patientId == null) {
+            return List.of();
+        }
+        return byOrderId.values().stream()
+                .filter(e -> patientId.equals(e.getPatientId()))
+                .sorted(Comparator.comparing((ProcedureExecution e) -> e.toDTO().endedAt()).reversed()
+                        .thenComparing(ProcedureExecution::getId))
+                .toList();
+    }
+
+    @Override
     public boolean existsByOrderId(String orderId) {
         return orderId != null && byOrderId.containsKey(orderId);
     }

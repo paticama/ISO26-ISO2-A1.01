@@ -85,4 +85,11 @@ public interface AccessControlService {
         String r = role.trim().toUpperCase();
         return r.contains("PHYSICIAN") || r.contains("RADIOLOGIST");
     }
+
+    /**
+     * Checks whether the authenticated patient may consult their own diagnostic history and reports (UC-PAT-02).
+     */
+    default boolean canConsultDiagnosticHistory(String actorId, String role) {
+        return canManageOwnAppointments(actorId, role);
+    }
 }

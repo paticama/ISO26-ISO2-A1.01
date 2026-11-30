@@ -36,10 +36,10 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify history consultation, report-status checking, and finalized-report display.
-- [ ] Analysis: Define read access from the patient views to `sescam-diagnostics` and the EHR adapter.
-- [ ] Design: Define history and report DTOs and read-only query interfaces.
-- [ ] Implementation: Implement the patient history service and portal views.
-- [ ] Testing: Tests for ownership, draft-report concealment, addenda display, and audit of consultations.
+- [x] Analysis: Define read access from the patient views to `sescam-diagnostics` and the EHR adapter ([`uc-pat-02-class-analysis.puml`](../diagrams/UC-PAT-02/uc-pat-02-class-analysis.puml)).
+- [x] Design: Define history and report DTOs and read-only query interfaces (`PatientHistoryService` in `sescam-common`; [`uc-pat-02-class-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-class-design.puml), [`uc-pat-02-sequence-design.puml`](../diagrams/UC-PAT-02/uc-pat-02-sequence-design.puml)).
+- [x] Implementation: Server slice (`sescam-diagnostics` `1.2.0`: `PatientHistoryServiceImpl`, `NoOpEhrDiagnosticHistoryGateway`; `PatientHistoryRestController`, `PatientHistoryExceptionHandler` in `sescam-server-app`). Client slice pending.
+- [x] Testing: Server tests for ownership (A5), draft-report concealment (A2), addenda display (A3), EHR fallback (A4), and audit of consultations (`PatientHistoryContractsTest`, `PatientHistoryServiceImplTest`, `PatientHistoryRestControllerTest`).
 
 ## Contracts and Interfaces
 - `Client:` Patient portal (web and mobile) for history list, filters, and report view.
