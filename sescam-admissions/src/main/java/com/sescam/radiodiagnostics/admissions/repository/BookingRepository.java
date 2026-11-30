@@ -13,6 +13,9 @@ public interface BookingRepository {
 
     Optional<Booking> findById(String bookingId);
 
+    /** Returns a snapshot of all bookings for worklist construction. */
+    List<Booking> findAll();
+
     boolean existsActiveByOrderId(String orderId);
 
     List<Booking> findActiveByPatientAndDate(String patientId, LocalDate date);
