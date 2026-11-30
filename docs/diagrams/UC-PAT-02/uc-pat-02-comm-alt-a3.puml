@@ -1,0 +1,18 @@
+@startuml uc-pat-02-comm-alt-a3
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-02: Communication Diagram - A3 (Report with Addenda)
+
+object ":Patient" as Patient
+object ":PatientHistoryViewController" as UI
+object ":PatientHistoryServiceImpl" as Svc
+object ":ReportRepository" as RepRepo
+object ":AuditService" as Audit
+
+Patient -> UI : 1. select amended procedure(executionId)
+UI -> Svc : 2. getProcedureDetail(executionId, actorId, actorRole)
+Svc -> RepRepo : 2.1 findByExecutionId(executionId) [AMENDED + addendums]
+Svc -> Audit : 2.2 recordEvent(DIAGNOSTIC_REPORT_CONSULTED, AVAILABLE)
+UI --> Patient : 3. display signed report marked Amended with addenda list
+@enduml

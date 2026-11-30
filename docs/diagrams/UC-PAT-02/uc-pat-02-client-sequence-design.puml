@@ -6,6 +6,7 @@ title UC-PAT-02: Consult My Diagnostic History and Reports - Client Design Seque
 
 actor "Patient" as Patient
 participant "patient-history/index.html" as ListView
+participant "patient-history/detail.html" as DetailView
 participant "PatientHistoryViewController" as Ctrl
 participant "PatientHistoryApiClient" as Client
 participant "Server (/api/v1/patient/diagnostics)" as Server
@@ -13,18 +14,23 @@ participant "Server (/api/v1/patient/diagnostics)" as Server
 Patient -> Ctrl : GET /patient/diagnostics?from&to&modality (X-Actor-Id, X-Actor-Role)
 Ctrl -> Client : listMyHistory(from, to, modality, actorId, actorRole)
 Client -> Server : GET /api/v1/patient/diagnostics?from&to&modality
-Server --> Client : DiagnosticHistoryResultDTO
-Ctrl --> ListView : render history (or A1 empty / A4 EHR warning)
+alt 200 OK
+    Server --> Client : DiagnosticHistoryResultDTO
+    Ctrl --> ListView : render history (or A1 empty / A4 EHR warning)
+else REST / connection error
+    Client --> Ctrl : throw PatientHistoryClientException
+    Ctrl --> ListView : render error alert
+end
 
 Patient -> Ctrl : GET /patient/diagnostics/{executionId}
 Ctrl -> Client : getProcedureDetail(executionId, actorId, actorRole)
 Client -> Server : GET /api/v1/patient/diagnostics/{executionId}
 alt 200 OK
     Server --> Client : PatientProcedureDetailDTO (PENDING or AVAILABLE + addenda)
-    Ctrl --> ListView : render patient-history/detail.html
+    Ctrl --> DetailView : render patient-history/detail.html
 else 403 ACCESS_DENIED / 404 RECORD_NOT_FOUND
     Server --> Client : HistoryErrorResponse
     Client --> Ctrl : throw PatientHistoryClientException
-    Ctrl --> ListView : render error alert
+    Ctrl --> DetailView : render error alert in detail.html
 end
 @enduml
