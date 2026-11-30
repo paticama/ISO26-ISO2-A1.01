@@ -21,6 +21,8 @@ public interface ExecutionRepository {
 
     List<ProcedureExecution> findAllExecutedPendingReport();
 
+    List<ProcedureExecution> findByPatientId(String patientId);
+
     boolean existsByOrderId(String orderId);
 
     long count();

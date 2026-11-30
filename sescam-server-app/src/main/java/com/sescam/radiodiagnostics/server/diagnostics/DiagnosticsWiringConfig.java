@@ -1,8 +1,10 @@
 package com.sescam.radiodiagnostics.server.diagnostics;
 
 import com.sescam.radiodiagnostics.common.diagnostics.DiagnosticReportingService;
+import com.sescam.radiodiagnostics.common.diagnostics.EhrDiagnosticHistoryGateway;
 import com.sescam.radiodiagnostics.common.diagnostics.FhirDiagnosticReportGateway;
 import com.sescam.radiodiagnostics.common.diagnostics.PacsGateway;
+import com.sescam.radiodiagnostics.common.diagnostics.PatientHistoryService;
 import com.sescam.radiodiagnostics.common.diagnostics.ProcedureEventPublisher;
 import com.sescam.radiodiagnostics.common.diagnostics.ProcedureExecutionService;
 import com.sescam.radiodiagnostics.common.diagnostics.ReportEventPublisher;
@@ -11,6 +13,7 @@ import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.diagnostics.internal.InMemoryPacsGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.InMemoryScheduledProcedureGateway;
+import com.sescam.radiodiagnostics.diagnostics.internal.NoOpEhrDiagnosticHistoryGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpFhirDiagnosticReportGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpProcedureEventPublisher;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpReportEventPublisher;
@@ -19,6 +22,7 @@ import com.sescam.radiodiagnostics.diagnostics.repository.InMemoryExecutionRepos
 import com.sescam.radiodiagnostics.diagnostics.repository.InMemoryReportRepository;
 import com.sescam.radiodiagnostics.diagnostics.repository.ReportRepository;
 import com.sescam.radiodiagnostics.diagnostics.service.DiagnosticReportingServiceImpl;
+import com.sescam.radiodiagnostics.diagnostics.service.PatientHistoryServiceImpl;
 import com.sescam.radiodiagnostics.diagnostics.service.ProcedureExecutionServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -87,5 +91,20 @@ public class DiagnosticsWiringConfig {
                                                                  AuditService auditService) {
         return new DiagnosticReportingServiceImpl(reportRepository, executionRepository, pacsGateway,
                 fhirGateway, reportEventPublisher, accessControlService, auditService);
+    }
+
+    @Bean
+    public EhrDiagnosticHistoryGateway ehrDiagnosticHistoryGateway() {
+        return new NoOpEhrDiagnosticHistoryGateway();
+    }
+
+    @Bean
+    public PatientHistoryService patientHistoryService(ExecutionRepository executionRepository,
+                                                       ReportRepository reportRepository,
+                                                       EhrDiagnosticHistoryGateway ehrGateway,
+                                                       AccessControlService accessControlService,
+                                                       AuditService auditService) {
+        return new PatientHistoryServiceImpl(executionRepository, reportRepository, ehrGateway,
+                accessControlService, auditService);
     }
 }
