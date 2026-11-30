@@ -11,14 +11,13 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Clock;
 
+/** Spring wiring for the single canonical UC-AAD-04 worklist service. */
 @Configuration
 public class WorklistWiringConfig {
     @Bean
-    public WorklistService worklistService(BookingRepository bookingRepository,
-                                          WorklistRepository worklistRepository,
-                                          AccessControlService accessControlService,
-                                          AuditService auditService) {
-        return new WorklistServiceImpl(bookingRepository, worklistRepository,
-                accessControlService, auditService, Clock.systemUTC());
+    public WorklistService worklistService(BookingRepository bookingRepository, WorklistRepository worklistRepository,
+                                           AccessControlService accessControlService, AuditService auditService) {
+        return new WorklistServiceImpl(bookingRepository, worklistRepository, accessControlService,
+                auditService, Clock.systemUTC());
     }
 }

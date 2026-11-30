@@ -18,12 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.List;
 
-/** REST adapter for the canonical UC-AAD-04 worklist service. */
+/** REST endpoints for daily worklist consultation and operational status updates. */
 @RestController
 @RequestMapping("/api/v1/worklist")
 public class WorklistRestController {
     private final WorklistService worklistService;
-
     public WorklistRestController(WorklistService worklistService) { this.worklistService = worklistService; }
 
     @GetMapping
@@ -38,9 +37,8 @@ public class WorklistRestController {
     }
 
     @PutMapping("/{bookingId}/status")
-    public ResponseEntity<WorklistItemDTO> updateStatus(
-            @PathVariable String bookingId,
-            @RequestBody StatusPayload payload,
+    public ResponseEntity<WorklistItemDTO> updateStatus(@PathVariable String bookingId,
+            @RequestBody(required = false) StatusPayload payload,
             @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
             @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
         if (payload == null) payload = new StatusPayload(null, 0L, null);
@@ -48,5 +46,5 @@ public class WorklistRestController {
                 bookingId, payload.status(), payload.expectedVersion(), payload.reason(), actorId, actorRole)));
     }
 
-    public record StatusPayload(WorklistStatus status, long expectedVersion, String reason) {}
+    public record StatusPayload(WorklistStatus status, long expectedVersion, String reason) { }
 }

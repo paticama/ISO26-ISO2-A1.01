@@ -20,9 +20,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-/** UC-AAD-04 service built on the canonical WorklistItem/WorklistRepository model. */
+/** UC-AAD-04 service using the canonical, repository-backed worklist projection. */
 public class WorklistServiceImpl implements WorklistService {
-
     private final BookingRepository bookingRepository;
     private final WorklistRepository worklistRepository;
     private final AccessControlService accessControl;
@@ -39,11 +38,10 @@ public class WorklistServiceImpl implements WorklistService {
     }
 
     @Override
-    public List<WorklistItemDTO> getDailyWorklist(LocalDate date, String resourceId, String modality,
-                                                  WorklistStatus status, String actorId, String actorRole) {
+    public synchronized List<WorklistItemDTO> getDailyWorklist(LocalDate date, String resourceId, String modality,
+                                                                WorklistStatus status, String actorId, String actorRole) {
         requireViewAccess(actorId, actorRole, date == null ? null : date.toString());
         LocalDate target = date == null ? LocalDate.now(clock) : date;
-
         synchronizeAllBookings();
 
         List<WorklistItemDTO> result = worklistRepository.findByDate(target).stream()
@@ -55,15 +53,13 @@ public class WorklistServiceImpl implements WorklistService {
                         .thenComparing(WorklistItem::getBookingId))
                 .map(WorklistItem::toDTO)
                 .toList();
-
-        audit("WORKLIST_VIEWED", actorId, target.toString(),
-                "items=" + result.size() + "; resource=" + nullToAny(resourceId)
-                        + "; modality=" + nullToAny(modality));
+        audit("WORKLIST_VIEWED", actorId, target.toString(), "items=" + result.size()
+                + "; resource=" + nullToAny(resourceId) + "; modality=" + nullToAny(modality));
         return result;
     }
 
     @Override
-    public WorklistItemDTO updateStatus(UpdateWorklistStatusRequestDTO request) {
+    public synchronized WorklistItemDTO updateStatus(UpdateWorklistStatusRequestDTO request) {
         Objects.requireNonNull(request, "request must not be null");
         if (isBlank(request.actorId()) || !accessControl.canUpdateDailyWorklist(request.actorId(), request.actorRole())) {
             auditRefusal("WORKLIST_ACCESS_DENIED", request.actorId(), request.bookingId(), "Role: " + request.actorRole());
@@ -75,36 +71,38 @@ public class WorklistServiceImpl implements WorklistService {
         }
 
         Booking booking = bookingRepository.findById(request.bookingId().trim()).orElse(null);
-        if (booking == null || !worklistRepository.findByBookingId(booking.getBookingId()).isPresent()
-                || booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.PENDING) {
+        if (booking == null || booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.PENDING) {
             auditRefusal("WORKLIST_APPOINTMENT_NOT_FOUND", request.actorId(), request.bookingId(), "Appointment not in current worklist");
             throw new WorklistException("APPOINTMENT_NOT_FOUND", "Appointment was not found on the current worklist.");
         }
-
-        WorklistItem item = worklistRepository.findByBookingId(booking.getBookingId()).orElseThrow();
-        item.synchronize(booking);
+        WorklistItem item = worklistRepository.findByBookingId(booking.getBookingId()).orElse(null);
+        if (item == null) {
+            item = WorklistItem.forBooking(booking);
+        } else if (item.synchronize(booking, clock.instant())) {
+            worklistRepository.save(item);
+        }
+        if (!item.isActive()) {
+            worklistRepository.remove(booking.getBookingId());
+            throw new WorklistException("APPOINTMENT_NOT_FOUND", "Appointment was removed from the current worklist.");
+        }
+        if (request.status() == WorklistStatus.EXCEPTION && isBlank(request.reason())) {
+            auditRefusal("WORKLIST_INVALID_TRANSITION", request.actorId(), booking.getBookingId(), "Exception status requires a reason");
+            throw new WorklistException("INVALID_STATUS_TRANSITION", "An exception status requires a reason.");
+        }
         try {
-            if (item.getVersion() != request.expectedVersion()) {
-                auditRefusal("WORKLIST_STALE_UPDATE", request.actorId(), booking.getBookingId(),
-                        "Expected version " + request.expectedVersion());
-                throw new WorklistException("STALE_WORKLIST_DATA", "Reload the worklist; the entry changed concurrently.");
-            }
-            if (request.status() == WorklistStatus.EXCEPTION && isBlank(request.reason())) {
-                throw new WorklistException("INVALID_STATUS_TRANSITION", "An exception status requires a reason.");
-            }
-            item.updateStatus(request.status(), request.expectedVersion(), request.actorId(),
-                    request.reason(), clock.instant());
+            item.updateStatus(request.status(), request.expectedVersion(), request.actorId(), request.reason(), clock.instant());
         } catch (IllegalStateException ex) {
+            auditRefusal("WORKLIST_STALE_UPDATE", request.actorId(), booking.getBookingId(),
+                    "Expected version " + request.expectedVersion());
             throw new WorklistException("STALE_WORKLIST_DATA", "Reload the worklist; the entry changed concurrently.");
         } catch (IllegalArgumentException ex) {
             auditRefusal("WORKLIST_INVALID_TRANSITION", request.actorId(), booking.getBookingId(),
                     item.getOperationalStatus() + " -> " + request.status());
             throw new WorklistException("INVALID_STATUS_TRANSITION", "Status transition is not permitted; reload permitted states.");
         }
-
         worklistRepository.save(item);
         audit("WORKLIST_STATUS_UPDATED", request.actorId(), booking.getBookingId(),
-                "operation=" + request.status() + (isBlank(request.reason()) ? "" : "; reason=" + request.reason().trim()));
+                item.getOperationalStatus() + (isBlank(request.reason()) ? "" : "; reason=" + request.reason().trim()));
         return item.toDTO();
     }
 
@@ -112,13 +110,13 @@ public class WorklistServiceImpl implements WorklistService {
         for (Booking booking : bookingRepository.findAll()) {
             if (booking.getStatus() == BookingStatus.CANCELLED || booking.getStatus() == BookingStatus.PENDING) {
                 worklistRepository.remove(booking.getBookingId());
-            } else {
-                worklistRepository.findByBookingId(booking.getBookingId()).ifPresentOrElse(
-                        item -> {
-                            item.synchronize(booking);
-                            worklistRepository.save(item);
-                        },
-                        () -> worklistRepository.save(WorklistItem.forBooking(booking)));
+                continue;
+            }
+            WorklistItem item = worklistRepository.findByBookingId(booking.getBookingId()).orElse(null);
+            if (item == null) {
+                worklistRepository.save(WorklistItem.forBooking(booking));
+            } else if (item.synchronize(booking, clock.instant())) {
+                worklistRepository.save(item);
             }
         }
     }
@@ -136,11 +134,8 @@ public class WorklistServiceImpl implements WorklistService {
     }
 
     private void auditRefusal(String action, String actorId, String targetId, String details) {
-        try {
-            audit(action, actorId, targetId, details);
-        } catch (RuntimeException ignored) {
-            // A refusal remains visible even if the audit store is unavailable.
-        }
+        try { audit(action, actorId, targetId, details); }
+        catch (RuntimeException ignored) { /* preserve original refusal */ }
     }
 
     private static boolean isBlank(String value) { return value == null || value.isBlank(); }
