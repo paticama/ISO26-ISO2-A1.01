@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Report an Incident – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --warning: #9a6700; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, main { padding: 16px; }
+        header { background: var(--bg); border-bottom: 1px solid var(--border); }
+        main { max-width: 900px; margin: auto; display: grid; gap: 14px; }
+        .message { padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+        .notice { color: var(--warning); border-color: var(--warning); }
+        label { display: block; margin: 10px 0; }
+        input[type=date], select, textarea { display: block; padding: 6px; width: 100%; max-width: 560px; }
+        button { padding: 7px 12px; border: 1px solid #0969da; border-radius: 5px; background: #0969da; color: white; cursor: pointer; }
+        .field-error { color: var(--error); display: block; }
+    </style>
+</head>
+<body>
+<header><h1>Report an Incident</h1><a th:href="@{/incidents/mine}">My incidents</a></header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" id="failure">
+        <span th:text="${failure}"></span>
+        <a th:if="${notConfirmed != null and notConfirmed}" th:href="@{/incidents/mine}" id="my-incidents-link">My incidents</a>
+    </p>
+    <form th:if="${showForm}" method="post" th:action="@{/incidents}" th:object="${form}" id="incident-form">
+        <label>Category
+            <select name="category" id="category">
+                <option value="">Choose a category</option>
+                <option th:each="c : ${categories}" th:value="${c}" th:text="${c}"
+                        th:selected="${form.category == c.name()}"></option>
+            </select>
+        </label>
+        <span class="field-error" th:if="${errors['category'] != null}" th:text="${errors['category']}"></span>
+
+        <label>Related appointment or procedure (optional)
+            <select name="linkedItem" id="linkedItem">
+                <option value="">None</option>
+                <option th:each="i : ${items}" th:value="${i.type() + ':' + i.itemId()}"
+                        th:text="|${i.label()} (${i.date()})|"
+                        th:selected="${form.linkedItem == i.type() + ':' + i.itemId()}"></option>
+            </select>
+        </label>
+        <span class="field-error" th:if="${errors['linkedItem'] != null}" th:text="${errors['linkedItem']}"></span>
+
+        <label>Date of the incident
+            <input type="date" name="occurredOn" id="occurredOn" th:value="${form.occurredOn}" />
+        </label>
+        <span class="field-error" th:if="${errors['occurredOn'] != null}" th:text="${errors['occurredOn']}"></span>
+
+        <label>Description
+            <textarea name="description" id="description" rows="6" maxlength="2000" th:text="${form.description}"></textarea>
+        </label>
+        <span class="field-error" th:if="${errors['description'] != null}" th:text="${errors['description']}"></span>
+
+        <section th:if="${clinical}" id="emergency-notice" class="message notice" role="note">
+            <p>This portal is not an emergency channel. For an emergency call <strong th:text="${emergencyPhone}"></strong>.
+               For questions about your care call the radiology service at <strong th:text="${servicePhone}"></strong>.</p>
+            <label><input type="checkbox" name="emergencyNoticeAcknowledged" value="true"
+                          th:checked="${form.emergencyNoticeAcknowledged}" />
+                I understand that this is not an emergency channel</label>
+            <span class="field-error" th:if="${errors['emergencyNoticeAcknowledged'] != null}"
+                  th:text="${errors['emergencyNoticeAcknowledged']}"></span>
+        </section>
+
+        <button type="submit" th:disabled="${!canSubmit}">Submit report</button>
+    </form>
+</main>
+</body>
+</html>

@@ -1,0 +1,102 @@
+@startuml uc-pat-05-class-design-client
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PAT-05: Submit Incident Report\nDesign Class Diagram – client (sescam-client-app)
+
+package "templates/incidents" {
+  class "new.html" as NewView <<view>> {
+    category, linked item (optional), date, description
+    field errors (A1)
+    emergency notice + acknowledgement (A2)
+    "could not confirm" + link to My incidents
+  }
+  class "mine.html" as MineView <<view>> {
+    tracking number, category, date, status
+    linked item, staff response (A4)
+    "Incident received. Tracking number: ..."
+  }
+}
+
+package "client.communication" {
+  class PatientIncidentViewController <<controller>> {
+    GET  /incidents/new
+    POST /incidents
+    GET  /incidents/mine
+    - isPatient(actorId, role)
+    - prepare(model, form, ...)
+  }
+  class PatientIncidentForm {
+    category, occurredOn, description
+    linkedItem ("TYPE:id" or empty)
+    emergencyNoticeAcknowledged
+    + validate(today) : Map<String, String>
+    + isClinicalConcern() : boolean
+    + toPayload() : SubmitIncidentPayload
+  }
+  class PatientIncidentApiClient {
+    + formData(actorId, role) : IncidentFormDataDTO
+    + submit(SubmitIncidentPayload, actorId, role) : PatientIncidentDTO
+    + listMine(actorId, role) : List<PatientIncidentDTO>
+  }
+  class "SubmitIncidentPayload" as Payload <<record>> {
+    category, occurredOn, description
+    linkedItemType, linkedItemId
+    emergencyNoticeAcknowledged
+  }
+  class IncidentClientException {
+    + getKind() : Kind
+    + getInvalidFields() : List<String>
+    + canRetry() : boolean
+  }
+  enum Kind {
+    FORBIDDEN
+    LINK_NOT_OWNED
+    INVALID_DATA
+    SERVER_UNREACHABLE
+    FAILED
+  }
+}
+
+package "sescam-common :: common.communication" {
+  class IncidentFormDataDTO <<record>>
+  class PatientIncidentDTO <<record>>
+  class LinkableItemDTO <<record>>
+  enum PatientIncidentCategory
+  class SubmitIncidentDTO <<record>> {
+    + {static} MAX_DESCRIPTION_LENGTH
+  }
+}
+
+package "sescam-server-app" {
+  class PatientIncidentRestController <<REST>> {
+    /api/v1/patient-incidents
+  }
+}
+
+NewView --> PatientIncidentViewController : POST
+MineView --> PatientIncidentViewController
+PatientIncidentViewController --> PatientIncidentForm
+PatientIncidentViewController --> PatientIncidentApiClient
+PatientIncidentViewController ..> IncidentClientException : maps Kind to messages
+PatientIncidentForm ..> Payload : creates
+PatientIncidentForm ..> SubmitIncidentDTO : MAX_DESCRIPTION_LENGTH
+PatientIncidentApiClient ..> Payload
+PatientIncidentApiClient ..> IncidentFormDataDTO
+PatientIncidentApiClient ..> PatientIncidentDTO
+PatientIncidentApiClient ..> IncidentClientException : throws
+PatientIncidentApiClient --> PatientIncidentRestController : HTTP + X-Actor-Id/Role
+IncidentClientException --> Kind
+IncidentFormDataDTO --> LinkableItemDTO
+IncidentFormDataDTO --> PatientIncidentCategory
+
+note bottom of IncidentClientException
+  400 INVALID_INCIDENT_DATA -> INVALID_DATA (fields)
+  403 ACCESS_DENIED + [linkedItemId] -> LINK_NOT_OWNED (A3)
+  403 ACCESS_DENIED -> FORBIDDEN
+  connection error -> SERVER_UNREACHABLE
+  other status / unreadable body -> FAILED
+end note
+@enduml
