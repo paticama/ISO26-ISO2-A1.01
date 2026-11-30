@@ -5,7 +5,7 @@ import com.sescam.radiodiagnostics.common.admissions.WorklistItemDTO;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
-import import java.util.Map;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
