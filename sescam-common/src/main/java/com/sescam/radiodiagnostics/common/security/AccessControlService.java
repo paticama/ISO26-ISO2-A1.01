@@ -92,4 +92,23 @@ public interface AccessControlService {
     default boolean canConsultDiagnosticHistory(String actorId, String role) {
         return canManageOwnAppointments(actorId, role);
     }
+
+    /**
+     * Checks whether the authenticated patient may consult their own portal notifications (UC-PAT-03).
+     */
+    default boolean canConsultNotifications(String actorId, String role) {
+        return canManageOwnAppointments(actorId, role);
+    }
+
+    /**
+     * Checks whether the authenticated staff/system actor may trigger reminder runs or inspect channel issues (UC-PAT-03).
+     */
+    default boolean canManageNotifications(String actorId, String role) {
+        if (actorId == null || actorId.isBlank() || role == null || role.isBlank()) {
+            return false;
+        }
+        String r = role.trim().toUpperCase();
+        return r.contains("ADMIN") || r.contains("ADMISSION") || r.contains("ADMINISTRATIVE")
+                || r.contains("RECEPTIONIST") || r.equals("SYSTEM");
+    }
 }

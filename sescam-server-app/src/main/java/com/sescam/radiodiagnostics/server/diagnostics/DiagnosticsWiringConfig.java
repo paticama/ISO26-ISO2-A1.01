@@ -1,5 +1,6 @@
 package com.sescam.radiodiagnostics.server.diagnostics;
 
+import com.sescam.radiodiagnostics.common.communication.NotificationService;
 import com.sescam.radiodiagnostics.common.diagnostics.DiagnosticReportingService;
 import com.sescam.radiodiagnostics.common.diagnostics.EhrDiagnosticHistoryGateway;
 import com.sescam.radiodiagnostics.common.diagnostics.FhirDiagnosticReportGateway;
@@ -16,7 +17,6 @@ import com.sescam.radiodiagnostics.diagnostics.internal.InMemoryScheduledProcedu
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpEhrDiagnosticHistoryGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpFhirDiagnosticReportGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpProcedureEventPublisher;
-import com.sescam.radiodiagnostics.diagnostics.internal.NoOpReportEventPublisher;
 import com.sescam.radiodiagnostics.diagnostics.repository.ExecutionRepository;
 import com.sescam.radiodiagnostics.diagnostics.repository.InMemoryExecutionRepository;
 import com.sescam.radiodiagnostics.diagnostics.repository.InMemoryReportRepository;
@@ -77,8 +77,8 @@ public class DiagnosticsWiringConfig {
     }
 
     @Bean
-    public ReportEventPublisher reportEventPublisher() {
-        return new NoOpReportEventPublisher();
+    public ReportEventPublisher reportEventPublisher(NotificationService notificationService) {
+        return notificationService::handleReportAvailable;
     }
 
     @Bean

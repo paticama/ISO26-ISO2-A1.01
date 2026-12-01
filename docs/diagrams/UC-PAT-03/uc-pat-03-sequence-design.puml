@@ -1,0 +1,49 @@
+@startuml uc-pat-03-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-03: Notify Patient - Server Design Sequence Diagram (C8 v1.0.0)
+
+actor "Timer / System Event" as Trigger
+participant "NotificationServiceImpl" as Svc
+participant "NotificationRepository" as Repo
+participant "ScheduledReminderRepository" as RemRepo
+participant "NotificationTemplateRepository" as TplRepo
+participant "PatientContactGateway (C6)" as PatGw
+participant "NotificationPolicyGateway (C2)" as PolGw
+participant "MessagingGateway" as MsgGw
+participant "AuditService (C1)" as Audit
+
+Trigger -> Svc : handleBookingChanged(event, examTypeCode, location)\n/ handleReportAvailable(event)\n/ processDueReminders(asOf)
+Svc -> Repo : existsByEventId(eventId)
+alt A3: Duplicate event
+    Svc -> Audit : recordEvent(NOTIFICATION_DUPLICATE_IGNORED)
+    Svc --> Trigger : throw DuplicateNotificationEventException
+end
+
+alt A2: Booking cancelled or rescheduled
+    Svc -> RemRepo : deactivateByBookingId(bookingId)
+    Svc -> Repo : suppressPendingReminders(bookingId)
+end
+
+Svc -> TplRepo : findByType(type)
+Svc -> PatGw : getContact(patientId)
+Svc -> PolGw : getPolicy() / getPreparationGuide(examTypeCode)
+
+Note right of Svc: Build portal & external message\n(strictly no clinical findings in external body)
+
+Svc -> Repo : save(notification with PORTAL_INBOX = SENT)
+
+alt A4: No external channel OR A5: Opted out (NONE)
+    Note right of Svc: Deliver to portal inbox only;\nflag missingContactChannel if A4
+else External channel(s) selected
+    Svc -> MsgGw : send(recipientAddress, channel, subject, safeBody)
+    alt A1: Delivery failure
+        Svc -> Repo : markExternalFailed(error, attemptCount)
+        Note right of Svc: Keep PORTAL_INBOX = SENT;\neligible for retry up to maxRetries
+    end
+end
+
+Svc -> Audit : recordEvent(NOTIFICATION_PROCESSED / NOTIFICATION_FAILED)
+Svc --> Trigger : NotificationDTO
+@enduml

@@ -2,7 +2,6 @@ package com.sescam.radiodiagnostics.server.admissions;
 
 import com.sescam.radiodiagnostics.admissions.internal.DefaultBookingPolicyGateway;
 import com.sescam.radiodiagnostics.admissions.internal.InMemoryPendingOrderGateway;
-import com.sescam.radiodiagnostics.admissions.internal.NoOpBookingEventPublisher;
 import com.sescam.radiodiagnostics.admissions.internal.NoOpBookingNotificationGateway;
 import com.sescam.radiodiagnostics.admissions.repository.BookingRepository;
 import com.sescam.radiodiagnostics.admissions.repository.InMemoryBookingRepository;
@@ -16,10 +15,13 @@ import com.sescam.radiodiagnostics.common.admissions.BookingEventPublisher;
 import com.sescam.radiodiagnostics.common.admissions.BookingNotificationGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingPolicyGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
+import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
 import com.sescam.radiodiagnostics.common.admissions.PatientAppointmentService;
 import com.sescam.radiodiagnostics.common.admissions.PatientEligibilityGateway;
+import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.admissions.PendingOrderGateway;
 import com.sescam.radiodiagnostics.common.catalogue.ExamTypeService;
+import com.sescam.radiodiagnostics.common.communication.NotificationService;
 import com.sescam.radiodiagnostics.common.patients.PatientNotFoundException;
 import com.sescam.radiodiagnostics.common.patients.PatientService;
 import com.sescam.radiodiagnostics.common.patients.PatientStatus;
@@ -76,8 +78,18 @@ public class BookingWiringConfig {
     }
 
     @Bean
-    public BookingEventPublisher bookingEventPublisher() {
-        return new NoOpBookingEventPublisher();
+    public BookingEventPublisher bookingEventPublisher(NotificationService notificationService,
+                                                       PendingOrderGateway pendingOrderGateway) {
+        return event -> {
+            if (event.status() == BookingStatus.BOOKED
+                    || event.status() == BookingStatus.RESCHEDULED
+                    || event.status() == BookingStatus.CANCELLED) {
+                String examTypeCode = pendingOrderGateway.findByOrderId(event.orderId())
+                        .map(PendingExamRequestDTO::examTypeCode)
+                        .orElse(null);
+                notificationService.handleBookingChanged(event, examTypeCode, event.slotId());
+            }
+        };
     }
 
     @Bean
