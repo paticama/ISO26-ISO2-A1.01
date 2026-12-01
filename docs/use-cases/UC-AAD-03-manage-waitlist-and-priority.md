@@ -39,8 +39,8 @@
 - [x] Requirements: Specify waitlist intake, ordering, correction, and promotion.
 - [x] Analysis: Define request, waitlist, and priority-policy boundaries ([analysis class diagram](../diagrams/UC-AAD-03/uc-aad-03-class-analysis.puml); communication diagrams: [normal](../diagrams/UC-AAD-03/uc-aad-03-comm-normal.puml), [A1](../diagrams/UC-AAD-03/uc-aad-03-comm-alt-a1.puml), [A2](../diagrams/UC-AAD-03/uc-aad-03-comm-alt-a2.puml), [A3](../diagrams/UC-AAD-03/uc-aad-03-comm-alt-a3.puml), [A4](../diagrams/UC-AAD-03/uc-aad-03-comm-alt-a4.puml), [A5](../diagrams/UC-AAD-03/uc-aad-03-comm-alt-a5.puml)).
 - [x] Design: Define queue-ordering and audit interfaces (`WaitlistService`, `WaitlistPolicyGateway`, DTOs and `WaitlistErrorCode` in `sescam-common`; server [design class diagram](../diagrams/UC-AAD-03/uc-aad-03-class-design.puml) and [sequence diagram](../diagrams/UC-AAD-03/uc-aad-03-sequence-design.puml); client [design class diagram](../diagrams/UC-AAD-03/uc-aad-03-client-class-design.puml) and [sequence diagram](../diagrams/UC-AAD-03/uc-aad-03-client-sequence-design.puml)). PNG exports are next to each `.puml`.
-- [ ] Implementation: Implement waitlist and priority management services (server slice done: `WaitlistServiceImpl` in `sescam-admissions`, `/api/v1/waitlist` in `sescam-server-app`; client slice pending).
-- [ ] Testing: Test duplicate prevention, ordering, corrections, removals, and promotion (server tests done; client tests pending).
+- [x] Implementation: Implement waitlist and priority management services (`WaitlistServiceImpl` in `sescam-admissions`, `/api/v1/waitlist` in `sescam-server-app`, `/waitlist` view in `sescam-client-app`).
+- [x] Testing: Test duplicate prevention, ordering, corrections, removals, and promotion (`WaitlistServiceImplTest`, `WaitlistEntryTest`, `WaitlistRestControllerTest`, `WaitlistContractsTest`, `WaitlistApiClientTest`, `WaitlistActionFormTest`, `WaitlistViewControllerTest`).
 
 ## Contracts and Interfaces
 - `Client:` Admissions UI for waitlist review, priority correction, removal, and promotion.
