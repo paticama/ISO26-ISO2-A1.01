@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sescam.radiodiagnostics.common.admissions.BookingDTO;
 import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.admissions.WorklistItemDTO;
+import com.sescam.radiodiagnostics.common.admissions.WorklistStatus;
 import com.sescam.radiodiagnostics.common.schedules.SlotDTO;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -23,13 +24,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Supplier;
 
-/**
- * REST client for UC-AAD-05 (/api/v1/bookings).
- */
+/** REST client for UC-AAD-05 bookings and the dedicated UC-AAD-04 worklist API. */
 @Component
 public class BookingApiClient {
 
     static final String BOOKINGS_PATH = "/api/v1/bookings";
+    static final String WORKLIST_PATH = "/api/v1/worklist";
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -108,13 +108,15 @@ public class BookingApiClient {
                 .body(BookingDTO.class));
     }
 
-    public List<WorklistItemDTO> listWorklist(LocalDate date, String actorId, String actorRole) {
+    public List<WorklistItemDTO> listWorklist(LocalDate date, String resourceId, String modality,
+                                               WorklistStatus status, String actorId, String actorRole) {
         return call(() -> restClient.get()
                 .uri(uriBuilder -> {
-                    var builder = uriBuilder.path(BOOKINGS_PATH + "/worklist");
-                    if (date != null) {
-                        builder.queryParam("date", date.toString());
-                    }
+                    var builder = uriBuilder.path(WORKLIST_PATH);
+                    if (date != null) builder.queryParam("date", date.toString());
+                    if (!isBlank(resourceId)) builder.queryParam("resourceId", resourceId.trim());
+                    if (!isBlank(modality)) builder.queryParam("modality", modality.trim());
+                    if (status != null) builder.queryParam("status", status.name());
                     return builder.build();
                 })
                 .header("X-Actor-Id", nullToEmpty(actorId))
@@ -124,11 +126,23 @@ public class BookingApiClient {
                 .body(new ParameterizedTypeReference<>() { }));
     }
 
-    public record CreateBookingPayload(String orderId, String slotId, long expectedSlotVersion) {}
+    public WorklistItemDTO updateWorklistStatus(String bookingId, WorklistStatus status, long expectedVersion,
+                                                 String reason, String actorId, String actorRole) {
+        return call(() -> restClient.put()
+                .uri(WORKLIST_PATH + "/{bookingId}/status", bookingId)
+                .header("X-Actor-Id", nullToEmpty(actorId))
+                .header("X-Actor-Role", nullToEmpty(actorRole))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new WorklistStatusUpdatePayload(status, expectedVersion, reason))
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw toException(res); })
+                .body(WorklistItemDTO.class));
+    }
 
-    public record ReschedulePayload(String newSlotId, long expectedSlotVersion, long expectedBookingVersion, String reason) {}
-
-    public record CancelPayload(long expectedBookingVersion, String reason) {}
+    public record WorklistStatusUpdatePayload(WorklistStatus status, long expectedVersion, String reason) { }
+    public record CreateBookingPayload(String orderId, String slotId, long expectedSlotVersion) { }
+    public record ReschedulePayload(String newSlotId, long expectedSlotVersion, long expectedBookingVersion, String reason) { }
+    public record CancelPayload(long expectedBookingVersion, String reason) { }
 
     private static <T> T call(Supplier<T> supplier) {
         try {
@@ -169,7 +183,6 @@ public class BookingApiClient {
         return new BookingClientException(code, status, message, invalidFields, alternatives);
     }
 
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
-    }
+    private static boolean isBlank(String value) { return value == null || value.isBlank(); }
+    private static String nullToEmpty(String value) { return value == null ? "" : value; }
 }

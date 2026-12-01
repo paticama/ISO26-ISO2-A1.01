@@ -9,16 +9,20 @@
         * { box-sizing: border-box; }
         body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
         header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+        main { padding: 16px; max-width: 1200px; margin: 0 auto; }
         form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
         label { display: grid; gap: 4px; }
         input, select, button { padding: 7px; border: 1px solid var(--border); border-radius: 4px; }
         button { background: #0969da; color: white; cursor: pointer; }
+        button:disabled { background: #8c959f; cursor: not-allowed; }
         table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; }
+        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
         th { background: var(--bg); }
         .error { padding: 12px; color: var(--error); border: 1px solid var(--error); border-radius: 6px; }
         .field-error { color: var(--error); }
+        .row-action { min-width: 190px; }
+        .row-action form { display: grid; gap: 6px; margin: 0; }
+        .permitted { font-size: .9em; color: #57606a; }
     </style>
 </head>
 <body>
@@ -32,6 +36,8 @@
         <strong th:text="${failure.message}"></strong>
         <p th:if="${staleData}">The worklist could not be refreshed. The displayed results are not current.</p>
     </div>
+    <div th:if="${updateError != null}" class="error" id="worklist-update-error" role="alert" th:text="${updateError}"></div>
+    <p th:if="${statusUpdated}" role="status">Operational worklist status updated.</p>
     <div th:if="${errors != null and !errors.isEmpty()}" class="error" role="alert">
         <span th:each="error : ${errors.values()}" th:text="${error}"></span>
     </div>
@@ -43,7 +49,7 @@
         </label>
         <label>Resource <input type="text" th:field="*{resourceId}" /></label>
         <label>Modality <input type="text" th:field="*{modality}" /></label>
-        <label>Status
+        <label>Operational status
             <select th:field="*{status}">
                 <option value="">All statuses</option>
                 <option th:each="option : ${statusOptions}" th:value="${option.name()}" th:text="${option}"></option>
@@ -56,19 +62,36 @@
     <p th:if="${worklistCurrent}" id="worklist-current">Current worklist for <span th:text="${form.date}"></span></p>
     <table aria-label="Daily worklist">
         <thead>
-        <tr><th>Booking</th><th>Order</th><th>Patient</th><th>Resource</th><th>Modality</th><th>Start</th><th>Status</th></tr>
+        <tr><th>Booking</th><th>Order</th><th>Patient</th><th>Resource</th><th>Modality</th><th>Start</th><th>Booking status</th><th>Operational worklist status</th><th th:if="${canUpdateWorklist}">Status action</th></tr>
         </thead>
         <tbody>
         <tr th:each="item : ${worklist}">
-            <td th:text="${item.bookingId()}"></td>
-            <td th:text="${item.orderId()}"></td>
-            <td th:text="${item.patientId()}"></td>
-            <td th:text="${item.resourceId()}"></td>
-            <td th:text="${item.modality()}"></td>
-            <td th:text="${item.scheduledStart()}"></td>
-            <td th:text="${item.status()}"></td>
+            <td th:text="${item.bookingId()}" />
+            <td th:text="${item.orderId()}" />
+            <td th:text="${item.patientId()}" />
+            <td th:text="${item.resourceId()}" />
+            <td th:text="${item.modality()}" />
+            <td th:text="${item.scheduledStart()}" />
+            <td th:text="${item.bookingStatus()}" />
+            <td th:text="${item.operationalStatus()}" />
+            <td class="row-action" th:if="${canUpdateWorklist}">
+                <form method="post" th:action="@{/worklist/{id}/status(id=${item.bookingId()})}">
+                    <input type="hidden" name="date" th:value="${form.date}" />
+                    <input type="hidden" name="expectedVersion" th:value="${item.version()}" />
+                    <label>New status
+                        <select name="status" th:disabled="${#lists.isEmpty(T(com.sescam.radiodiagnostics.client.admissions.WorklistForm).permittedStatuses(item.operationalStatus()))}">
+                            <option th:each="next : ${T(com.sescam.radiodiagnostics.client.admissions.WorklistForm).permittedStatuses(item.operationalStatus())}" th:value="${next.name()}" th:text="${next}"></option>
+                        </select>
+                    </label>
+                    <label>Reason (required for exception)
+                        <input type="text" name="reason" maxlength="500" />
+                    </label>
+                    <span class="permitted">Permitted next states: <span th:text="${T(com.sescam.radiodiagnostics.client.admissions.WorklistForm).permittedStatuses(item.operationalStatus())}"></span></span>
+                    <button type="submit" th:disabled="${#lists.isEmpty(T(com.sescam.radiodiagnostics.client.admissions.WorklistForm).permittedStatuses(item.operationalStatus()))}">Update status</button>
+                </form>
+            </td>
         </tr>
-        <tr th:if="${worklistCurrent and worklist.isEmpty()}"><td colspan="7">No worklist entries match these filters.</td></tr>
+        <tr th:if="${worklistCurrent and worklist.isEmpty()}"><td th:colspan="${canUpdateWorklist ? 9 : 8}">No worklist entries match these filters.</td></tr>
         </tbody>
     </table>
 </main>
