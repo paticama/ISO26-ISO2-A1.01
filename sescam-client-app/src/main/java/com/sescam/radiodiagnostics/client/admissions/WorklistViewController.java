@@ -6,6 +6,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,11 +39,11 @@ public class WorklistViewController {
     }
 
     @PostMapping("/{bookingId}/status")
-    public String updateStatus(@org.springframework.web.bind.annotation.PathVariable String bookingId,
-                               @RequestParam LocalDate date,
-                               @RequestParam String status,
-                               @RequestParam long expectedVersion,
-                               @RequestParam(required = false) String reason,
+    public String updateStatus(@PathVariable("bookingId") String bookingId,
+                               @RequestParam("date") LocalDate date,
+                               @RequestParam("status") String status,
+                               @RequestParam("expectedVersion") long expectedVersion,
+                               @RequestParam(value = "reason", required = false) String reason,
                                @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
                                @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole,
                                RedirectAttributes redirectAttributes) {

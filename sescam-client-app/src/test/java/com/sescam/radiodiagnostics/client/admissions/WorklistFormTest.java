@@ -46,7 +46,7 @@ class WorklistFormTest {
     void exposesServerPermittedTransitionsIncludingA3States() {
         assertEquals(List.of(WorklistStatus.ARRIVED, WorklistStatus.EXCEPTION),
                 WorklistForm.permittedStatuses(WorklistStatus.SCHEDULED));
-        assertEquals(List.of(WorklistStatus.COMPLETED),
+        assertEquals(List.of(WorklistStatus.COMPLETED, WorklistStatus.EXCEPTION),
                 WorklistForm.permittedStatuses(WorklistStatus.IN_PROGRESS));
         assertTrue(WorklistForm.permittedStatuses(WorklistStatus.COMPLETED).isEmpty());
     }
