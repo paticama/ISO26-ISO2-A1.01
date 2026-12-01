@@ -17,6 +17,7 @@ package "sescam-client-app (com.sescam.radiodiagnostics.client.admissions)" {
     + remove(entryId, form, ...) : String  <<POST /waitlist/{entryId}/remove>>
     + transfer(entryId, expectedVersion, ...) : String  <<POST /waitlist/{entryId}/transfer>>
     ~ {static} canManageWaitlist(actorId, actorRole) : boolean
+    ~ {static} explain(WaitlistClientException) : String
     .. (...) = model or redirect attributes, X-Actor-Id, X-Actor-Role ..
   }
 

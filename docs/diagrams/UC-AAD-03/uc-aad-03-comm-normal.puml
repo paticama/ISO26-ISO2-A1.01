@@ -26,19 +26,21 @@ ctrl -- srv : 3: getWaitlist(modality, actorId, role)\n8: confirmEntry(WaitlistA
 
 srv -- c1 : 3.1: canManageWaitlist(actorId, role)\n8.1: canManageWaitlist(actorId, role)\n13.1: canManageWaitlist(actorId, role) >
 
-srv -- c4 : 3.2: listPendingOrders()\n13.4: transferToBooking(orderId, priority) >
+srv -- c4 : 3.2: listPendingOrders()\n13.5: transferToBooking(orderId, priority) >
 
 srv -- c6 : 3.3: *[each new request] isPatientEligible(patientId) >
 
-srv -- entry : 3.4: *[valid, not duplicate] fromPendingRequest(...) [WAITING]\n8.2: confirm(expectedVersion) [CONFIRMED]\n13.3: transferToBooking(expectedVersion) [TRANSFERRED_TO_BOOKING] >
+srv -- entry : 3.4: *[valid, not duplicate] fromPendingRequest(...) [WAITING]\n8.2: confirm(expectedVersion) [CONFIRMED]\n13.2: requireTransferable(expectedVersion)\n13.4: transferToBooking(expectedVersion) [TRANSFERRED_TO_BOOKING] >
 
 srv -- ord : 3.5: order(activeEntries)\n3.6: positions(activeEntries)\n8.3: positions(activeEntries) >
 
 ord -- pol : 3.5.1: priorityOrder() >
 
-srv -- c3 : 13.2: findCompatibleSlots(modality, now, now + lookahead) >
+srv -- pol : 13.3: capacityLookaheadDays() >
 
-srv -- audit : 3.4.1: recordEvent(WAITLIST_ENTRY_ADDED)\n3.7: recordEvent(WAITLIST_VIEWED)\n8.4: recordEvent(WAITLIST_ENTRY_CONFIRMED)\n13.5: recordEvent(WAITLIST_TRANSFERRED_TO_BOOKING) >
+srv -- c3 : 13.3.1: findCompatibleSlots(modality, now, now + lookahead) >
+
+srv -- audit : 3.4.1: recordEvent(WAITLIST_ENTRY_ADDED)\n3.7: recordEvent(WAITLIST_VIEWED)\n8.4: recordEvent(WAITLIST_ENTRY_CONFIRMED)\n13.6: recordEvent(WAITLIST_TRANSFERRED_TO_BOOKING) >
 
 note bottom of ord
   Order: priority (policy order), then waiting
@@ -46,7 +48,7 @@ note bottom of ord
 end note
 
 note bottom of c4
-  13.4: the order keeps the waitlist priority
+  13.5: the order keeps the waitlist priority
   (corrected if A3 happened), so UC-AAD-05
   books it without losing priority context.
 end note

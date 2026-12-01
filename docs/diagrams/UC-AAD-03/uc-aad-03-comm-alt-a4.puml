@@ -23,7 +23,7 @@ ctrl -- srv : 3: transferToBooking(WaitlistActionRequestDTO) >
 
 srv -- c1 : 3.1: canManageWaitlist(actorId, role) >
 
-srv -- entry : 3.2: findById(entryId) >
+srv -- entry : 3.2: findById(entryId)\n3.2.1: requireTransferable(expectedVersion) [CONFIRMED, ok] >
 
 srv -- pol : 3.3: capacityLookaheadDays() >
 
