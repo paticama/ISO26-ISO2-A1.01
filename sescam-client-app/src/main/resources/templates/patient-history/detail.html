@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Diagnostic Procedure & Report – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --warn: #9a6700; --bg: #f6f8fa; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        main { padding: 16px; max-width: 900px; margin: 0 auto; display: grid; gap: 16px; }
+        .card { padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .message.error { padding: 12px; border: 1px solid var(--error); color: var(--error); border-radius: 6px; }
+        .message.warn { padding: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 6px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Diagnostic Procedure & Report</h1>
+    <a th:href="@{/patient/diagnostics}">Back to My Diagnostic History</a>
+</header>
+<main>
+    <div th:if="${failure != null}" class="message error" id="failure" role="alert" th:text="${failure.message}"></div>
+
+    <div th:if="${detail != null}" class="card" id="procedure-detail">
+        <div th:if="${detail.ehrIncomplete()}" class="message warn" id="ehr-warning" th:text="${detail.ehrWarning()}"></div>
+        <div>Examination: <strong th:text="${detail.examTypeName()}"></strong> (<span th:text="${detail.modality()}"></span>)</div>
+        <div>Executed at: <span th:text="${detail.executedAt()}"></span></div>
+        <div>Room / Centre: <span th:text="${detail.roomEquipmentId()}"></span></div>
+        <div>Ordering / Recording clinician: <span th:text="${detail.orderingPhysician()}"></span></div>
+        <div>Report Status: <strong id="report-status" th:text="${detail.reportStatus()}"></strong></div>
+
+        <div th:if="${detail.report() == null}" id="report-pending" class="message warn">
+            The diagnostic report is pending signature. Draft reports are not displayed.
+        </div>
+
+        <div th:if="${detail.report() != null}" id="finalized-report" class="card">
+            <h3>Finalized Report <span th:if="${detail.report().amended()}" id="amended-badge">(Amended)</span></h3>
+            <div>Signed by: <span th:text="${detail.report().signedBy()}"></span> on <span th:text="${detail.report().signedAt()}"></span></div>
+            <p><strong>Findings:</strong> <span th:text="${detail.report().findings()}"></span></p>
+            <p><strong>Impression:</strong> <span th:text="${detail.report().impression()}"></span></p>
+
+            <div th:if="${!detail.report().addenda().isEmpty()}" id="addenda-section">
+                <h4>Addenda</h4>
+                <ul>
+                    <li th:each="a : ${detail.report().addenda()}"
+                        th:text="|${a.createdAt()} (${a.reason()}): ${a.content()}|"></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

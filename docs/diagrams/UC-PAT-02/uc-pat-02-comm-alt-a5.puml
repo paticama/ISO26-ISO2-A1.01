@@ -1,0 +1,19 @@
+@startuml uc-pat-02-comm-alt-a5
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-02: Communication Diagram - A5 (Procedure Not Owned by Patient)
+
+object ":Patient" as Patient
+object ":PatientHistoryViewController" as UI
+object ":PatientHistoryServiceImpl" as Svc
+object ":ExecutionRepository" as ExecRepo
+object ":AuditService" as Audit
+
+Patient -> UI : 1. request foreign procedure(executionId)
+UI -> Svc : 2. getProcedureDetail(executionId, actorId, actorRole)
+Svc -> ExecRepo : 2.1 findById(executionId) [owned by another patient]
+Svc -> Audit : 2.2 recordEvent(DIAGNOSTIC_HISTORY_ACCESS_DENIED)
+Svc --> UI : 2.3 throw UnauthorizedHistoryAccessException (403)
+UI --> Patient : 3. display ACCESS_DENIED error alert
+@enduml

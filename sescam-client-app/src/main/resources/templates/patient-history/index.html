@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Diagnostic History – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --warn: #9a6700; --bg: #f6f8fa; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        main { padding: 16px; max-width: 1000px; margin: 0 auto; display: grid; gap: 16px; }
+        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; }
+        th { background: var(--bg); }
+        .message { padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.warn { border-color: var(--warn); color: var(--warn); }
+        .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+        button { padding: 6px 12px; border-radius: 6px; border: 1px solid #0969da; background: #0969da; color: #fff; cursor: pointer; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>My Diagnostic History (UC-PAT-02)</h1>
+</header>
+<main>
+    <div th:if="${failure != null}" class="message error" id="failure" role="alert" th:text="${failure.message}"></div>
+    <div th:if="${ehrIncomplete}" class="message warn" id="ehr-warning" role="status" th:text="${ehrWarning}"></div>
+
+    <form method="get" th:action="@{/patient/diagnostics}" class="filters" id="history-filter-form">
+        <label>From <input type="date" name="from" th:value="${from}" /></label>
+        <label>To <input type="date" name="to" th:value="${to}" /></label>
+        <label>Modality
+            <select name="modality">
+                <option value="">All</option>
+                <option th:each="m : ${modalities}" th:value="${m}" th:selected="${m == selectedModality}" th:text="${m}"></option>
+            </select>
+        </label>
+        <button type="submit">Filter</button>
+    </form>
+
+    <div th:if="${#lists.isEmpty(history)}" class="message" id="empty-history">
+        No completed diagnostic procedures found yet.
+    </div>
+
+    <table th:if="${!#lists.isEmpty(history)}" id="history-table">
+        <thead>
+        <tr><th>Execution Date</th><th>Examination</th><th>Modality</th><th>Centre / Room</th><th>Report Status</th><th>Details</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="item : ${history}">
+            <td th:text="${item.executedAt()}"></td>
+            <td th:text="${item.examTypeName()}"></td>
+            <td th:text="${item.modality()}"></td>
+            <td th:text="${item.centreOrRoom()}"></td>
+            <td th:text="${item.reportStatus()}"></td>
+            <td><a th:href="@{/patient/diagnostics/{id}(id=${item.executionId()})}">View</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

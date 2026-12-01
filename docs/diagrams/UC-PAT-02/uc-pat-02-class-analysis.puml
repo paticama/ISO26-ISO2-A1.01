@@ -23,19 +23,20 @@ package "C7: sescam-diagnostics (Titular Module)" {
         - id: String
         - executionId: String
         - findings: String
-        - impression: String
+        - conclusion: String
         - status: ReportStatus
-        - signedBy: String
+        - authorPhysicianId: String
         - signedAt: Instant
-        - addenda: List<ReportAddendum>
-        + isVisibleToPatient(): boolean
+        - addendums: List<ReportAddendum>
     }
 
     class ReportAddendum {
         - id: String
-        - text: String
-        - authorId: String
-        - signedAt: Instant
+        - reason: String
+        - content: String
+        - authorPhysicianId: String
+        - digitalSignature: String
+        - createdAt: Instant
     }
 
     ProcedureExecution "1" <-- "0..1" DiagnosticReport : reports on
@@ -44,7 +45,7 @@ package "C7: sescam-diagnostics (Titular Module)" {
 
 package "Collaborating Modules (via sescam-common)" {
     class "EhrDiagnosticHistoryGateway (C9)" as C9 <<interface>> {
-        + findSynchronizedReports(patientId): List<PatientDiagnosticReportDTO>
+        + findExternalReports(patientId): List<PatientDiagnosticReportDTO>
     }
     class "AccessControlService (C1)" as C1Auth <<interface>> {
         + canConsultDiagnosticHistory(actorId, role): boolean
