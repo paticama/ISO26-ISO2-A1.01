@@ -37,10 +37,10 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify notification triggers, reminder offsets, message content, channels, and delivery tracking.
-- [ ] Analysis: Define event publication between modules and the messaging gateway adapter.
-- [ ] Design: Define notification events, templates, scheduling, and idempotency contracts.
-- [ ] Implementation: Implement the notification scheduler, event consumers, and gateway adapter.
-- [ ] Testing: Tests for reminder timing, suppression after cancellation, idempotency, retries, and absence of clinical content in external messages.
+- [x] Analysis: Define event publication between modules and the messaging gateway adapter ([Analysis Class Diagram](../diagrams/UC-PAT-03/uc-pat-03-class-analysis.puml), [Normal Communication](../diagrams/UC-PAT-03/uc-pat-03-comm-normal.puml), [A1](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a1.puml), [A2](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a2.puml), [A3](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a3.puml), [A4](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a4.puml), [A5](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a5.puml)).
+- [x] Design: Define notification events, templates, scheduling, and idempotency contracts ([Server Design Class](../diagrams/UC-PAT-03/uc-pat-03-class-design.puml), [Server Sequence](../diagrams/UC-PAT-03/uc-pat-03-sequence-design.puml), [Client Design Class](../diagrams/UC-PAT-03/uc-pat-03-client-class-design.puml), [Client Sequence](../diagrams/UC-PAT-03/uc-pat-03-client-sequence-design.puml)).
+- [ ] Implementation: Implement the notification scheduler, event consumers, and gateway adapter (server slice implemented in `sescam-communication` `v1.0.0`; client slice pending).
+- [ ] Testing: Tests for reminder timing, suppression after cancellation, idempotency, retries, and absence of clinical content in external messages (server tests passing; client tests pending).
 
 ## Contracts and Interfaces
 - `Client:` Patient portal inbox (web) and push notifications (mobile).
@@ -52,12 +52,12 @@
 - `Errors:` `NOTIFICATION_FAILED`, `NO_CONTACT_CHANNEL`, `TEMPLATE_NOT_FOUND`, and `DUPLICATE_EVENT` are handled explicitly; no failed delivery is recorded as sent.
 
 ## Acceptance Criteria
-- [ ] Appointment notices are sent when an appointment is booked, rescheduled, or cancelled.
-- [ ] Reminders and preparation instructions are sent at the configured offsets, and only for active appointments.
-- [ ] Report-availability notices are sent only after the report is signed, never for drafts.
-- [ ] Messages sent through external channels contain no diagnostic findings.
-- [ ] Each triggering event produces at most one notification per channel.
-- [ ] Delivery failures are retried and visible; the notification is always available in the portal inbox.
+- [x] Appointment notices are sent when an appointment is booked, rescheduled, or cancelled.
+- [x] Reminders and preparation instructions are sent at the configured offsets, and only for active appointments.
+- [x] Report-availability notices are sent only after the report is signed, never for drafts.
+- [x] Messages sent through external channels contain no diagnostic findings.
+- [x] Each triggering event produces at most one notification per channel.
+- [x] Delivery failures are retried and visible; the notification is always available in the portal inbox.
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).

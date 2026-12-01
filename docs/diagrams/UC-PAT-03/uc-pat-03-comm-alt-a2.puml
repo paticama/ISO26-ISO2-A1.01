@@ -1,0 +1,25 @@
+@startuml uc-pat-03-comm-alt-a2
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-03: Notify Patient (C8 v1.0.0)\nCommunication Diagram - Alternative Flow A2: Appointment Cancelled or Rescheduled
+
+actor ":Admissions / Patient Event (C5)" as c5
+control ":NotificationServiceImpl" as srv
+entity ":ScheduledReminder" as rem
+entity ":Notification" as notif
+control ":AuditService (C1)" as audit
+
+c5 -- srv : 1: handleBookingChanged(CANCELLED | RESCHEDULED) >
+
+srv -- rem : 2: findActiveByBookingId(bookingId)\n2.1: deactivate(); save(rem) >
+
+srv -- notif : 3: findByLinkedAppointmentId(bookingId)\n3.1: suppressPendingExternal(now); save(existing) >
+
+srv -- rem : 4: *[RESCHEDULED] save(new ScheduledReminder) >
+
+srv -- notif : 5: save(APPOINTMENT_CANCELLED | APPOINTMENT_RESCHEDULED) >
+
+srv -- audit : 6: recordEvent(NOTIFICATION_DELIVERED | NOTIFICATION_SUPPRESSED) >
+@enduml

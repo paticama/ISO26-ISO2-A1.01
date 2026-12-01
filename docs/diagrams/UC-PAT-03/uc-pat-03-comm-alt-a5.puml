@@ -1,0 +1,21 @@
+@startuml uc-pat-03-comm-alt-a5
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-03: Notify Patient (C8 v1.0.0)\nCommunication Diagram - Alternative Flow A5: Patient Opted Out of Optional Channels
+
+actor ":Timer / System Event" as trigger
+control ":NotificationServiceImpl" as srv
+entity ":Notification" as notif
+control ":PatientContactGateway (C6)" as c6
+control ":AuditService (C1)" as audit
+
+trigger -- srv : 1: dispatch notification >
+
+srv -- c6 : 2: getContactProfile(patientId) -> [preferredChannel = NONE / POSTAL] >
+
+srv -- notif : 3: save(PORTAL_INBOX = SENT, overallStatus = PORTAL_ONLY, missingContactChannel = false) >
+
+srv -- audit : 4: recordEvent(NOTIFICATION_PORTAL_ONLY_DELIVERED) >
+@enduml

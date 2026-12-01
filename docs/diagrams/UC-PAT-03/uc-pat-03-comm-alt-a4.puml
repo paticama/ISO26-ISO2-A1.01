@@ -1,0 +1,29 @@
+@startuml uc-pat-03-comm-alt-a4
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-03: Notify Patient (C8 v1.0.0)\nCommunication Diagram - Alternative Flow A4: No External Contact Channel
+
+actor ":Timer / System Event" as trigger
+actor ":Admissions Staff" as adm
+control ":NotificationRestController" as ctrl
+control ":NotificationServiceImpl" as srv
+entity ":Notification" as notif
+control ":PatientContactGateway (C6)" as c6
+control ":AuditService (C1)" as audit
+
+trigger -- srv : 1: dispatch notification >
+
+srv -- c6 : 2: getContactProfile(patientId) -> [no email/phone/push] >
+
+srv -- notif : 3: save(PORTAL_INBOX = SENT, overallStatus = PORTAL_ONLY, missingContactChannel = true) >
+
+srv -- audit : 4: recordEvent(NOTIFICATION_MISSING_CHANNEL) >
+
+adm -- ctrl : 5: GET /api/v1/notifications/channel-issues >\n< 5.3: HTTP 200 (flagged notifications)
+
+ctrl -- srv : 5.1: listChannelIssues(actorId, role) >
+
+srv -- notif : 5.2: findAll() [missingContactChannel == true] >
+@enduml

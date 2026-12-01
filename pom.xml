@@ -23,10 +23,9 @@
         <module>sescam-admissions</module>
         <module>sescam-patients</module>
         <module>sescam-diagnostics</module>
+        <module>sescam-communication</module>
         <module>sescam-integration</module>
-        <!-- Not built yet in Iteration 1; add each one back when its folder exists:
-             sescam-schedules, sescam-orders, sescam-admissions,
-             sescam-diagnostics, sescam-communication, sescam-analytics -->
+        <!-- Not built yet: sescam-analytics -->
 
 
         <module>sescam-server-app</module>

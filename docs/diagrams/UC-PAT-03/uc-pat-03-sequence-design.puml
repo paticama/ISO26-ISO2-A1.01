@@ -1,0 +1,62 @@
+@startuml uc-pat-03-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-03: Notify Patient - Server Design Sequence Diagram (C8 v1.0.0)
+
+actor "Timer / System Event" as Trigger
+participant "NotificationServiceImpl" as Svc
+participant "NotificationRepository" as Repo
+participant "ScheduledReminderRepository" as RemRepo
+participant "NotificationTemplateRepository" as TplRepo
+participant "PatientContactGateway (C6)" as PatGw
+participant "NotificationPolicyGateway (C2)" as PolGw
+participant "MessagingGateway" as MsgGw
+participant "AuditService (C1)" as Audit
+
+Trigger -> Svc : handleBookingChanged(event, examTypeCode, location)\n/ handleReportAvailable(event)\n/ processDueReminders(asOf)
+Svc -> Repo : existsByEventId(eventId)
+alt A3: Duplicate event
+    Svc -> Audit : recordEvent(NOTIFICATION_DUPLICATE_IGNORED)
+    Svc --> Trigger : throw DuplicateNotificationEventException
+end
+
+alt A2: Booking cancelled, rescheduled, or executed
+    Svc -> RemRepo : findActiveByBookingId(bookingId)
+    opt active reminder found
+        Svc -> RemRepo : rem.deactivate(); save(rem)
+    end
+    Svc -> Repo : findByLinkedAppointmentId(bookingId)
+    loop for each pending reminder/preparation notification
+        Svc -> Repo : existing.suppressPendingExternal(now); save(existing)
+    end
+end
+
+opt processDueReminders: preparation due
+    Svc -> PolGw : findPreparationInstructions(examTypeCode)
+end
+
+Svc -> TplRepo : findByType(type)
+Svc -> PatGw : getContactProfile(patientId)
+Svc -> PolGw : getPolicy()
+
+Note right of Svc: NotificationContentSanitizer ensures\nno clinical findings leave via external channels
+
+Svc -> Repo : save(notification with PORTAL_INBOX = SENT)
+
+alt A4: No external channel OR A5: Opted out (NONE / POSTAL)
+    Note right of Svc: Portal inbox only (PORTAL_ONLY);\nmissingContactChannel = true if A4
+else Quiet hours active for scheduled reminder
+    Note right of Svc: External channels marked PENDING\nuntil retryFailedNotifications outside quiet hours
+else External channel(s) selected
+    Svc -> MsgGw : send(recipientAddress, channel, safeTitle, safeBody)
+    alt A1: Delivery failure
+        Note right of Svc: markExternalFailed(channel, error, now)\nPORTAL_INBOX remains SENT; eligible for retry up to maxRetries
+    else Delivery succeeded
+        Note right of Svc: markExternalSent(channel, timestamp)
+    end
+end
+
+Svc -> Audit : recordEvent(NOTIFICATION_DELIVERED |\nNOTIFICATION_DELIVERY_FAILED | NOTIFICATION_MISSING_CHANNEL |\nNOTIFICATION_PORTAL_ONLY_DELIVERED | NOTIFICATION_DEFERRED_QUIET_HOURS)
+Svc --> Trigger : NotificationDTO
+@enduml

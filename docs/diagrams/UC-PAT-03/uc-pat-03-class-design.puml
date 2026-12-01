@@ -1,0 +1,100 @@
+@startuml uc-pat-03-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title UC-PAT-03: Notify Patient - Server Design Class Diagram (C8 v1.0.0)
+
+package "sescam-common :: common.communication" {
+    interface NotificationService {
+        + handleBookingChanged(BookingChangedEvent, examTypeCode, location): NotificationDTO
+        + handleReportAvailable(ReportAvailabilityEvent): NotificationDTO
+        + processDueReminders(Instant): List<NotificationDTO>
+        + retryFailedNotifications(Instant): List<NotificationDTO>
+        + listPatientInbox(patientId, actorId, actorRole): List<NotificationDTO>
+        + getNotification(notificationId, actorId, actorRole): NotificationDTO
+        + markAsRead(notificationId, actorId, actorRole): NotificationDTO
+        + listChannelIssues(actorId, actorRole): List<NotificationDTO>
+    }
+    interface MessagingGateway {
+        + send(recipientAddress, NotificationChannel, subject, body): ChannelDeliveryResult
+    }
+    enum NotificationType {
+        APPOINTMENT_BOOKED
+        APPOINTMENT_RESCHEDULED
+        APPOINTMENT_CANCELLED
+        APPOINTMENT_REMINDER
+        PREPARATION_INSTRUCTIONS
+        REPORT_AVAILABLE
+    }
+    enum NotificationChannel {
+        PORTAL_INBOX
+        EMAIL
+        SMS
+        PUSH
+    }
+    enum NotificationDeliveryStatus {
+        PENDING
+        SENT
+        FAILED
+        PORTAL_ONLY
+        SUPPRESSED
+    }
+    enum NotificationErrorCode {
+        NOTIFICATION_FAILED
+        NO_CONTACT_CHANNEL
+        TEMPLATE_NOT_FOUND
+        DUPLICATE_EVENT
+        NOTIFICATION_NOT_FOUND
+        INVALID_NOTIFICATION_DATA
+        ACCESS_DENIED
+    }
+    abstract class NotificationException {
+        + getCode(): NotificationErrorCode
+    }
+    class "NotificationDTO, ChannelDeliveryResult" as DTOs <<record>>
+
+    NotificationException --> NotificationErrorCode
+    NotificationException <|-- "NotificationFailedException,\nNoContactChannelException,\nTemplateNotFoundException,\nDuplicateNotificationEventException,\nNotificationNotFoundException,\nInvalidNotificationDataException,\nUnauthorizedNotificationAccessException"
+}
+
+package "sescam-communication (C8 v1.0.0)" {
+    class NotificationServiceImpl {
+        - notificationRepository: NotificationRepository
+        - reminderRepository: ScheduledReminderRepository
+        - templateRepository: NotificationTemplateRepository
+        - patientGateway: PatientContactGateway
+        - catalogueGateway: NotificationPolicyGateway
+        - messagingGateway: MessagingGateway
+        - accessControlService: AccessControlService
+        - auditService: AuditService
+        - clock: Clock
+    }
+    class NoOpMessagingGateway
+    interface NotificationRepository
+    interface ScheduledReminderRepository
+    interface NotificationTemplateRepository
+
+    NotificationServiceImpl ..|> NotificationService
+    NotificationServiceImpl --> NotificationRepository
+    NotificationServiceImpl --> ScheduledReminderRepository
+    NotificationServiceImpl --> NotificationTemplateRepository
+    NotificationServiceImpl --> MessagingGateway
+    NoOpMessagingGateway ..|> MessagingGateway
+}
+
+package "sescam-server-app :: server.communication" {
+    class NotificationRestController {
+        + listMyNotifications(actorId, actorRole)
+        + getNotification(id, actorId, actorRole)
+        + markAsRead(id, actorId, actorRole)
+        + processDueReminders(asOf, actorId, actorRole)
+        + retryFailed(asOf, actorId, actorRole)
+        + listChannelIssues(actorId, actorRole)
+    }
+    class NotificationExceptionHandler
+    class CommunicationWiringConfig
+
+    NotificationRestController --> NotificationService
+}
+@enduml

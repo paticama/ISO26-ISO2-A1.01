@@ -1,0 +1,20 @@
+@startuml uc-pat-03-comm-alt-a3
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-03: Notify Patient (C8 v1.0.0)\nCommunication Diagram - Alternative Flow A3: Duplicate Event
+
+actor ":Timer / System Event" as trigger
+control ":NotificationServiceImpl" as srv
+entity ":Notification" as notif
+control ":AuditService (C1)" as audit
+
+trigger -- srv : 1: handleBookingChanged(...) / handleReportAvailable(...) >
+
+srv -- notif : 2: existsByEventId(eventId) -> [true] >
+
+srv -- audit : 3: recordEvent(NOTIFICATION_DUPLICATE_IGNORED) >
+
+srv -- trigger : < 4: throw DuplicateNotificationEventException (DUPLICATE_EVENT)
+@enduml

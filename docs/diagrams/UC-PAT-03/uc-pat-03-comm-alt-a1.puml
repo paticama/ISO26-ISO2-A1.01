@@ -1,0 +1,32 @@
+@startuml uc-pat-03-comm-alt-a1
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-03: Notify Patient (C8 v1.0.0)\nCommunication Diagram - Alternative Flow A1: External Delivery Failure & Retry
+
+actor ":Timer / System Event" as trigger
+control ":NotificationServiceImpl" as srv
+entity ":Notification" as notif
+control ":PatientContactGateway (C6)" as c6
+control ":MessagingGateway" as msg
+control ":AuditService (C1)" as audit
+
+trigger -- srv : 1: dispatch / retryFailedNotifications(asOf) >
+
+srv -- notif : 1.1: findAll() [canRetry() == true]\n1.2: save(PORTAL_INBOX = SENT) >
+
+srv -- c6 : 2: getContactProfile(patientId) >
+
+srv -- msg : 3: send(address, channel, safeTitle, safeBody) -> [failed] >
+
+srv -- notif : 4: markExternalFailed(channel, error, now) >
+
+srv -- audit : 5: recordEvent(NOTIFICATION_DELIVERY_FAILED) >
+
+note bottom of notif
+  PORTAL_INBOX stays SENT so the patient can still
+  read the notification in the portal while retries run
+  up to notification.max.retries.
+end note
+@enduml
