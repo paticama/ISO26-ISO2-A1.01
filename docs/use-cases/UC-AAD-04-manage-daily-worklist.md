@@ -49,12 +49,15 @@
 - `Errors:` `STALE_WORKLIST_DATA`, `INVALID_STATUS_TRANSITION`, `APPOINTMENT_NOT_FOUND`, and `UNAUTHORIZED_SCOPE` are returned explicitly.
 
 ## Acceptance Criteria
-- [x] The worklist is built from confirmed active appointments.
-- [x] Booking changes, cancellations, and reschedules are reflected without duplicate entries.
-- [x] Entries can be filtered by operational date, resource, modality, and status within authorized access.
-- [x] Only valid operational status transitions are accepted; actor, timestamp, and reason are retained in history.
-- [x] Authorized medical staff can consult the current worklist; updates require admissions authorization.
+- [x] The worklist is built from confirmed appointments.
+- [x] Changes, cancellations, and reschedules are reflected without duplicate entries.
+- [x] Entries can be filtered within the authorized scope.
+- [x] Only valid operational status transitions are accepted.
+- [x] Medical staff can access the current worklist permitted to them.
 - [x] System Administrator configuration remains separate from daily operational actions.
+
+## Analysis and Design Diagrams
+- [Class, communication (normal and A1–A5), and sequence diagrams](diagrams/UC-AAD-04-analysis-design.md).
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).

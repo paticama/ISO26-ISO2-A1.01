@@ -37,7 +37,7 @@ public class WorklistRestController {
     }
 
     @PutMapping("/{bookingId}/status")
-    public ResponseEntity<WorklistItemDTO> updateStatus(@PathVariable String bookingId,
+    public ResponseEntity<WorklistItemDTO> updateStatus(@PathVariable("bookingId") String bookingId,
             @RequestBody(required = false) StatusPayload payload,
             @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
             @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
