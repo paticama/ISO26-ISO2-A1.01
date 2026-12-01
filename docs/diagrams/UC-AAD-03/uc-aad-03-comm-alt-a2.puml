@@ -1,0 +1,36 @@
+@startuml uc-aad-03-comm-alt-a2
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.2.0)\nCommunication Diagram - Alternative Flow A2: Missing Priority Data
+
+actor ":Admissions Staff" as staff
+boundary ":WaitlistUI" as ui
+control ":WaitlistController" as ctrl
+control ":WaitlistService" as srv
+control ":AccessControlService (C1)" as c1
+control ":PendingOrderGateway (C4)" as c4
+entity ":WaitlistEntry" as entry
+control ":AuditService (C1)" as audit
+
+staff -- ui : 1: openWaitlist()\n6: chooseTransferToBooking(entryId) >\n< 5: displayQueue() with entry marked INCOMPLETE (no position)\n< 10: displayError(MISSING_PRIORITY)
+
+ui -- ctrl : 2: GET waitlist\n7: POST waitlist/{entryId}/transfer-to-booking >\n< 4: HTTP 200 (WaitlistSnapshotDTO)\n< 9: HTTP 409 (MISSING_PRIORITY)
+
+ctrl -- srv : 3: getWaitlist(modality, actorId, role)\n8: transferToBooking(WaitlistActionRequestDTO) >
+
+srv -- c1 : 3.1: canManageWaitlist(actorId, role)\n8.1: canManageWaitlist(actorId, role) >
+
+srv -- c4 : 3.2: listPendingOrders() -> request with priority = null >
+
+srv -- entry : 3.3: fromPendingRequest(...) [INCOMPLETE]\n8.2: transferToBooking(expectedVersion) -> MISSING_PRIORITY >
+
+srv -- audit : 3.4: recordEvent(WAITLIST_ENTRY_INCOMPLETE)\n8.3: recordEvent(WAITLIST_OPERATION_REJECTED, MISSING_PRIORITY) >
+
+note bottom of entry
+  INCOMPLETE entries have no queue position
+  and cannot be confirmed or promoted.
+  A priority correction (A3) turns them into WAITING.
+end note
+@enduml

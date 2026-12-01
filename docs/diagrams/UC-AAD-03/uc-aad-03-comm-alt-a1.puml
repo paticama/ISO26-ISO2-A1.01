@@ -1,0 +1,42 @@
+@startuml uc-aad-03-comm-alt-a1
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.2.0)\nCommunication Diagram - Alternative Flow A1: Duplicate Active Request
+
+actor ":Admissions Staff" as staff
+boundary ":WaitlistUI" as ui
+control ":WaitlistController" as ctrl
+control ":WaitlistService" as srv
+control ":AccessControlService (C1)" as c1
+control ":PendingOrderGateway (C4)" as c4
+control ":PatientEligibilityGateway (C6)" as c6
+entity ":WaitlistEntry\n(existing, active)" as existing
+entity ":WaitlistIntakeIssue" as issue
+control ":AuditService (C1)" as audit
+
+staff -- ui : 1: openWaitlist() >\n< 5: displayQueue(entries)\n< 5.1: displayRejectedRequest(orderId, DUPLICATE_WAITLIST_ENTRY, existingEntryId)
+
+ui -- ctrl : 2: GET waitlist >\n< 4: HTTP 200 (WaitlistSnapshotDTO with intakeIssues)
+
+ctrl -- srv : 3: getWaitlist(modality, actorId, role) >
+
+srv -- c1 : 3.1: canManageWaitlist(actorId, role) >
+
+srv -- c4 : 3.2: listPendingOrders() >
+
+srv -- c6 : 3.3: isPatientEligible(patientId) >
+
+srv -- existing : 3.4: findActiveByPatientAndExam(patientId, examTypeCode) -> found >
+
+srv -- issue : 3.5: create(orderId, DUPLICATE_WAITLIST_ENTRY, existingEntryId) >
+
+srv -- audit : 3.6: recordEvent(WAITLIST_DUPLICATE_REJECTED, orderId)\n3.7: recordEvent(WAITLIST_VIEWED) >
+
+note bottom of issue
+  No second WaitlistEntry is created.
+  The issue is stored once, so later views
+  do not repeat the audit event.
+end note
+@enduml

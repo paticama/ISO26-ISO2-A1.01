@@ -1,0 +1,132 @@
+@startuml uc-aad-03-client-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+set separator none
+left to right direction
+
+title UC-AAD-03: Design Class Diagram – client slice (sescam-client-app)\nC5 sescam-admissions v1.2.0 – all classes <<NEW>>
+
+package "sescam-client-app (com.sescam.radiodiagnostics.client.admissions)" {
+  class WaitlistViewController <<Controller, NEW>> {
+    - apiClient : WaitlistApiClient
+    + index(modality, ...) : String  <<GET /waitlist>>
+    + confirm(entryId, expectedVersion, ...) : String  <<POST /waitlist/{entryId}/confirm>>
+    + correctPriority(entryId, form, ...) : String  <<POST /waitlist/{entryId}/priority>>
+    + remove(entryId, form, ...) : String  <<POST /waitlist/{entryId}/remove>>
+    + transfer(entryId, expectedVersion, ...) : String  <<POST /waitlist/{entryId}/transfer>>
+    ~ {static} canManageWaitlist(actorId, actorRole) : boolean
+    .. (...) = model or redirect attributes, X-Actor-Id, X-Actor-Role ..
+  }
+
+  class WaitlistApiClient <<Component, NEW>> {
+    - restClient : RestClient
+    - objectMapper : ObjectMapper
+    + getWaitlist(modality, actorId, actorRole) : WaitlistSnapshotDTO
+    + confirm(entryId, expectedVersion, actorId, actorRole) : WaitlistEntryDTO
+    + correctPriority(entryId, PriorityCorrectionPayload, actorId, actorRole) : WaitlistEntryDTO
+    + remove(entryId, RemovalPayload, actorId, actorRole) : WaitlistEntryDTO
+    + transferToBooking(entryId, expectedVersion, actorId, actorRole) : WaitlistEntryDTO
+    - toException(ClientHttpResponse) : WaitlistClientException
+  }
+  class "WaitlistApiClient.VersionPayload" as VersionPayload <<record, NEW>> {
+    expectedVersion
+  }
+  class "WaitlistApiClient.PriorityCorrectionPayload" as CorrectionPayload <<record, NEW>> {
+    newPriority, expectedVersion, reason
+  }
+  class "WaitlistApiClient.RemovalPayload" as RemovalPayload <<record, NEW>> {
+    expectedVersion, reason
+  }
+
+  class WaitlistActionForm <<NEW>> {
+    - newPriority : String
+    - reason : String
+    - expectedVersion : long
+    - modality : String
+    + validateCorrection() : Map<String, String>
+    + validateRemoval() : Map<String, String>
+    + selectedPriority() : PriorityLevel
+    + toCorrectionPayload() : PriorityCorrectionPayload
+    + toRemovalPayload() : RemovalPayload
+  }
+
+  class WaitlistClientException <<exception, NEW>> {
+    - code : String
+    - statusCode : int
+    + getCode() : String
+    + getStatusCode() : int
+  }
+
+  class "waitlists/index.html" as View <<Thymeleaf view, NEW>> {
+    modality filter
+    queue table: position, priority, waiting since,
+    exam, patient, state, correction history
+    INCOMPLETE rows marked, no position (A2)
+    rejected requests + existing entry (A1)
+    per row: Confirm, Correct priority (+reason),
+    Remove (+reason), Transfer to booking
+    link to /bookings after transfer (UC-AAD-05)
+  }
+}
+
+package "sescam-common (common.admissions, common.orders)" {
+  class WaitlistSnapshotDTO <<record>>
+  class WaitlistEntryDTO <<record>>
+  class WaitlistIntakeIssueDTO <<record>>
+  enum WaitlistStatus
+  enum PriorityLevel
+}
+
+package "sescam-server-app" {
+  class WaitlistRestController {
+    GET /api/v1/waitlist
+    POST .../{entryId}/confirm
+    POST .../{entryId}/priority-corrections
+    POST .../{entryId}/remove
+    POST .../{entryId}/transfer-to-booking
+  }
+}
+
+WaitlistViewController --> WaitlistApiClient
+WaitlistViewController ..> WaitlistActionForm : binds
+WaitlistViewController ..> View : renders
+WaitlistActionForm ..> CorrectionPayload : creates
+WaitlistActionForm ..> RemovalPayload : creates
+WaitlistActionForm ..> PriorityLevel
+WaitlistApiClient ..> VersionPayload : sends
+WaitlistApiClient ..> CorrectionPayload : sends
+WaitlistApiClient ..> RemovalPayload : sends
+WaitlistApiClient ..> WaitlistSnapshotDTO
+WaitlistApiClient ..> WaitlistEntryDTO
+WaitlistApiClient ..> WaitlistClientException : <<throws>>
+View ..> WaitlistEntryDTO : shows
+View ..> WaitlistIntakeIssueDTO : shows (A1)
+View ..> WaitlistStatus : enables buttons
+WaitlistApiClient ..> WaitlistRestController : REST/JSON\nX-Actor-Id, X-Actor-Role
+
+note bottom of WaitlistActionForm
+  Checked before calling the server:
+  correction -> valid priority and reason (A3),
+  removal -> reason.
+  Errors are shown on the same page; nothing is sent.
+end note
+
+note bottom of WaitlistClientException
+  Codes the view handles:
+  403 UNAUTHORIZED_OPERATION (A5),
+  404 WAITLIST_ENTRY_NOT_FOUND,
+  409 MISSING_PRIORITY (A2),
+  409 CAPACITY_UNAVAILABLE -> entry keeps waiting (A4),
+  409 INVALID_REQUEST_STATE -> reload the queue,
+  400 INVALID_WAITLIST_DATA,
+  503 SERVER_UNAVAILABLE.
+end note
+
+note top of WaitlistViewController
+  canManageWaitlist mirrors AccessControlService.canManageWaitlist
+  (admissions roles) only to hide the actions;
+  the server check is the one that counts (A5).
+end note
+@enduml

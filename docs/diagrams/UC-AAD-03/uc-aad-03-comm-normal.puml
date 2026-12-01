@@ -1,0 +1,53 @@
+@startuml uc-aad-03-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.2.0)\nCommunication Diagram - Main Success Scenario (Normal Flow)
+
+actor ":Admissions Staff" as staff
+boundary ":WaitlistUI" as ui
+control ":WaitlistController" as ctrl
+control ":WaitlistService" as srv
+control ":WaitlistOrdering" as ord
+entity ":WaitlistEntry" as entry
+control ":AccessControlService (C1)" as c1
+control ":PendingOrderGateway (C4)" as c4
+control ":PatientEligibilityGateway (C6)" as c6
+control ":WaitlistPolicyGateway (C2)" as pol
+control ":ScheduleService (C3)" as c3
+control ":AuditService (C1)" as audit
+
+staff -- ui : 1: openWaitlist()\n6: chooseConfirm(entryId)\n11: chooseTransferToBooking(entryId) >\n< 5: displayQueue(entries, positions)\n< 10: displayConfirmed(entry)\n< 15: displayTransferred(entry) + link to booking (UC-AAD-05)
+
+ui -- ctrl : 2: GET waitlist\n7: POST waitlist/{entryId}/confirm (expectedVersion)\n12: POST waitlist/{entryId}/transfer-to-booking (expectedVersion) >\n< 4: HTTP 200 (WaitlistSnapshotDTO)\n< 9: HTTP 200 (WaitlistEntryDTO, CONFIRMED)\n< 14: HTTP 200 (WaitlistEntryDTO, TRANSFERRED_TO_BOOKING)
+
+ctrl -- srv : 3: getWaitlist(modality, actorId, role)\n8: confirmEntry(WaitlistActionRequestDTO)\n13: transferToBooking(WaitlistActionRequestDTO) >
+
+srv -- c1 : 3.1: canManageWaitlist(actorId, role)\n8.1: canManageWaitlist(actorId, role)\n13.1: canManageWaitlist(actorId, role) >
+
+srv -- c4 : 3.2: listPendingOrders()\n13.4: transferToBooking(orderId, priority) >
+
+srv -- c6 : 3.3: *[each new request] isPatientEligible(patientId) >
+
+srv -- entry : 3.4: *[valid, not duplicate] fromPendingRequest(...) [WAITING]\n8.2: confirm(expectedVersion) [CONFIRMED]\n13.3: transferToBooking(expectedVersion) [TRANSFERRED_TO_BOOKING] >
+
+srv -- ord : 3.5: order(activeEntries)\n3.6: positions(activeEntries)\n8.3: positions(activeEntries) >
+
+ord -- pol : 3.5.1: priorityOrder() >
+
+srv -- c3 : 13.2: findCompatibleSlots(modality, now, now + lookahead) >
+
+srv -- audit : 3.4.1: recordEvent(WAITLIST_ENTRY_ADDED)\n3.7: recordEvent(WAITLIST_VIEWED)\n8.4: recordEvent(WAITLIST_ENTRY_CONFIRMED)\n13.5: recordEvent(WAITLIST_TRANSFERRED_TO_BOOKING) >
+
+note bottom of ord
+  Order: priority (policy order), then waiting
+  time (oldest first), then orderId.
+end note
+
+note bottom of c4
+  13.4: the order keeps the waitlist priority
+  (corrected if A3 happened), so UC-AAD-05
+  books it without losing priority context.
+end note
+@enduml

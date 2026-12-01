@@ -1,0 +1,39 @@
+@startuml uc-aad-03-comm-alt-a3
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.2.0)\nCommunication Diagram - Alternative Flow A3: Priority Correction
+
+actor ":Admissions Staff" as staff
+boundary ":PriorityCorrectionForm" as ui
+control ":WaitlistController" as ctrl
+control ":WaitlistService" as srv
+control ":AccessControlService (C1)" as c1
+entity ":WaitlistEntry" as entry
+entity ":PriorityCorrection" as corr
+control ":WaitlistOrdering" as ord
+control ":AuditService (C1)" as audit
+
+staff -- ui : 1: enterCorrection(newPriority, reason) >\n< 9: displayEntry(new priority, new position, correction history)
+
+ui -- ctrl : 2: validate(): reason and new priority present\n3: POST waitlist/{entryId}/priority-corrections\n(newPriority, expectedVersion, reason) >\n< 8: HTTP 200 (WaitlistEntryDTO)
+
+ctrl -- srv : 4: correctPriority(CorrectPriorityRequestDTO) >
+
+srv -- c1 : 4.1: canManageWaitlist(actorId, role) >
+
+srv -- entry : 4.2: findById(entryId)\n4.3: correctPriority(newPriority, reason,\nexpectedVersion, actorId, now) >
+
+entry -- corr : 4.3.1: create(previousPriority, newPriority,\nreason, actorId, now) >
+
+srv -- ord : 4.4: positions(activeEntries) >
+
+srv -- audit : 4.5: recordEvent(WAITLIST_PRIORITY_CORRECTED,\nprevious = original value, new = new value, reason) >
+
+note bottom of corr
+  Original value, new value, reason, actor and
+  timestamp are stored (spec A3). Version + 1.
+  Blank reason or same priority -> INVALID_WAITLIST_DATA.
+end note
+@enduml

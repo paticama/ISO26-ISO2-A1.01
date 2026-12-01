@@ -1,0 +1,164 @@
+@startuml uc-aad-03-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+allowmixing
+
+title UC-AAD-03: Manage Waitlist and Priority\nAnalysis Class Diagram (module C5 sescam-admissions v1.2.0)
+
+' Entity placement (ADR-014): the waitlist belongs to C5 (sescam-admissions), next to
+' Booking (UC-AAD-05) and the worklist (UC-AAD-04). Pending examination requests are
+' orders of C4 (UC-PHY-01 / UC-PHY-02), read through PendingOrderGateway.
+
+actor "Admissions Staff" as Staff
+actor "Physician" as Phy
+actor "System Administrator" as Admin
+
+package "Boundary (client)" {
+  class WaitlistView <<boundary>> {
+    active entries in queue order
+    priority, waiting time, queue position, state
+    incomplete entries marked (A2)
+    rejected requests + existing entry (A1)
+  }
+  class PriorityCorrectionForm <<boundary>> {
+    new priority
+    reason (mandatory)
+  }
+  class RemovalForm <<boundary>> {
+    reason (mandatory)
+  }
+}
+
+package "Control" {
+  class WaitlistController <<control>> {
+    view waitlist
+    confirm / correct / remove
+    transfer to booking
+  }
+  class WaitlistService <<control>> {
+    receives pending requests = intake
+    validates patient, examination,
+    priority and duplicates
+    applies state changes + audit
+  }
+  class WaitlistOrdering <<control>> {
+    priority order from the policy
+    then waiting time: oldest first
+    then orderId: deterministic
+    assigns queue positions
+  }
+}
+
+package "Entity (C5 owns)" {
+  class WaitlistEntry <<entity>> {
+    entryId
+    orderId
+    patientId
+    examTypeCode / examTypeName
+    modality
+    priority : PriorityLevel
+    originalPriority : PriorityLevel
+    requestedAt
+    status : WaitlistStatus
+    version
+    + confirm()
+    + correctPriority(newPriority, reason)
+    + remove(reason)
+    + transferToBooking()
+  }
+  class PriorityCorrection <<entity>> {
+    previousPriority
+    newPriority
+    reason
+    correctedBy
+    correctedAt
+  }
+  class WaitlistIntakeIssue <<entity>> {
+    orderId
+    patientId
+    code: DUPLICATE or INVALID DATA
+    existingEntryId
+    detectedAt
+  }
+  enum WaitlistStatus {
+    WAITING
+    INCOMPLETE
+    CONFIRMED
+    TRANSFERRED_TO_BOOKING
+    REMOVED
+  }
+}
+
+package "Other modules (through interfaces in sescam-common)" {
+  class "AccessControlService (C1)" as AC <<interface>> {
+    + canManageWaitlist(actorId, role)
+  }
+  class "AuditService (C1)" as AU <<interface>> {
+    + recordEvent(auditEvent)
+  }
+  class "PendingOrderGateway (C4)" as PO <<interface>> {
+    + listPendingOrders()
+    + transferToBooking(orderId, priority)
+  }
+  class "PatientEligibilityGateway (C6)" as PE <<interface>> {
+    + isPatientEligible(patientId)
+  }
+  class "WaitlistPolicyGateway (C2 policies)" as WP <<interface>> {
+    + priorityOrder()
+    + capacityLookaheadDays()
+  }
+  class "ScheduleService (C3)" as SC <<interface>> {
+    + findCompatibleSlots(modality, from, to)
+  }
+}
+
+Staff --> WaitlistView
+Staff --> PriorityCorrectionForm
+Staff --> RemovalForm
+
+WaitlistView --> WaitlistController
+PriorityCorrectionForm --> WaitlistController
+RemovalForm --> WaitlistController
+
+WaitlistController --> WaitlistService
+WaitlistService --> WaitlistOrdering : orders active entries
+WaitlistService --> WaitlistEntry : creates, reads, changes
+WaitlistService --> WaitlistIntakeIssue : records rejected requests (A1)
+
+WaitlistEntry "1" *-- "0..*" PriorityCorrection : correction history (A3)
+WaitlistEntry --> WaitlistStatus
+WaitlistIntakeIssue ..> WaitlistEntry : existing entry (A1)
+
+WaitlistService ..> AC : <<include>> check role (A5)
+WaitlistService ..> AU : <<include>> record audit event (NFR-11)
+WaitlistService ..> PO : pending requests in;\neligible request out to booking (UC-AAD-05)
+WaitlistService ..> PE : patient valid?
+WaitlistService ..> SC : capacity available? (A4)
+WaitlistOrdering ..> WP : reads priority order
+
+Phy ..> PO : creates orders\n(UC-PHY-01 / UC-PHY-02)
+Admin ..> WP : configures policy\n(UC-ADM-01, not in this UC)
+
+note bottom of WaitlistEntry
+  Active = WAITING, CONFIRMED or INCOMPLETE.
+  Queue position only for WAITING and CONFIRMED.
+  INCOMPLETE (no priority) cannot be promoted (A2);
+  a priority correction turns it into WAITING.
+  Only CONFIRMED entries can go to booking.
+end note
+
+note bottom of WaitlistIntakeIssue
+  A pending request is not added when the patient
+  already has an active entry for the same examination
+  (DUPLICATE_WAITLIST_ENTRY, A1) or when patient or
+  examination data are not valid (INVALID_WAITLIST_DATA).
+end note
+
+note bottom of WP
+  Read-only for Admissions Staff:
+  the System Administrator configures it,
+  so policy and queue operations stay separate.
+end note
+@enduml
