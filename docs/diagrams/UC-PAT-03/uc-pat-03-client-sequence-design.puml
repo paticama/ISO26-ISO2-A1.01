@@ -1,0 +1,46 @@
+@startuml uc-pat-03-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-03: Notify Patient - Client Design Sequence Diagram (C8 v1.0.0)
+
+actor "Patient / Admissions Staff" as User
+participant "notifications/inbox.html\n/ detail.html / channel-issues.html" as View
+participant "NotificationViewController" as Ctrl
+participant "NotificationApiClient" as Client
+participant "Server (/api/v1/notifications)" as Server
+
+User -> Ctrl : GET /notifications (X-Actor-Id, X-Actor-Role)
+alt actor is not PATIENT
+    Ctrl --> View : render inbox with failure prompt
+else authenticated PATIENT
+    Ctrl -> Client : listMyNotifications(actorId, actorRole)
+    Client -> Server : GET /api/v1/notifications/my
+    Server --> Client : 200 OK (List<NotificationDTO>)
+    Ctrl --> View : render inbox with channel status & deep links
+end
+
+User -> Ctrl : GET /notifications/{id}
+Ctrl -> Client : getNotification(id, actorId, actorRole)
+Client -> Server : GET /api/v1/notifications/my/{id}
+alt 200 OK
+    Server --> Client : NotificationDTO
+    Ctrl --> View : render notification detail & channel breakdown
+else 403 / 404 error
+    Server --> Client : NotificationErrorResponse
+    Client --> Ctrl : throw NotificationClientException
+    Ctrl --> View : render failure banner
+end
+
+User -> Ctrl : POST /notifications/{id}/read
+Ctrl -> Client : markAsRead(id, actorId, actorRole)
+Client -> Server : POST /api/v1/notifications/my/{id}/read
+Server --> Client : 200 OK (NotificationDTO read=true)
+Ctrl --> View : redirect /notifications/{id}
+
+User -> Ctrl : GET /notifications/channel-issues (Admissions/Admin)
+Ctrl -> Client : listChannelIssues(actorId, actorRole)
+Client -> Server : GET /api/v1/notifications/channel-issues
+Server --> Client : 200 OK (List<NotificationDTO>)
+Ctrl --> View : render missing-channel flags for Admissions
+@enduml

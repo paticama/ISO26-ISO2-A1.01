@@ -37,8 +37,8 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify notification triggers, reminder offsets, message content, channels, and delivery tracking.
-- [x] Analysis: Define event publication between modules and the messaging gateway adapter ([Analysis Class Diagram](../diagrams/UC-PAT-03/uc-pat-03-class-analysis.puml)).
-- [x] Design: Define notification events, templates, scheduling, and idempotency contracts ([Design Class Diagram](../diagrams/UC-PAT-03/uc-pat-03-class-design.puml), [Sequence Diagram](../diagrams/UC-PAT-03/uc-pat-03-sequence-design.puml)).
+- [x] Analysis: Define event publication between modules and the messaging gateway adapter ([Analysis Class Diagram](../diagrams/UC-PAT-03/uc-pat-03-class-analysis.puml), [Normal Communication](../diagrams/UC-PAT-03/uc-pat-03-comm-normal.puml), [A1](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a1.puml), [A2](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a2.puml), [A3](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a3.puml), [A4](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a4.puml), [A5](../diagrams/UC-PAT-03/uc-pat-03-comm-alt-a5.puml)).
+- [x] Design: Define notification events, templates, scheduling, and idempotency contracts ([Server Design Class](../diagrams/UC-PAT-03/uc-pat-03-class-design.puml), [Server Sequence](../diagrams/UC-PAT-03/uc-pat-03-sequence-design.puml), [Client Design Class](../diagrams/UC-PAT-03/uc-pat-03-client-class-design.puml), [Client Sequence](../diagrams/UC-PAT-03/uc-pat-03-client-sequence-design.puml)).
 - [ ] Implementation: Implement the notification scheduler, event consumers, and gateway adapter (server slice implemented in `sescam-communication` `v1.0.0`; client slice pending).
 - [ ] Testing: Tests for reminder timing, suppression after cancellation, idempotency, retries, and absence of clinical content in external messages (server tests passing; client tests pending).
 
