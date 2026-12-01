@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,8 +35,8 @@ class WorklistViewControllerTest {
     void loadsAuthorizedMedicalWorklistWithServerRoleAndOperationalStatus() throws Exception {
         LocalDate date = LocalDate.of(2026, 12, 1);
         WorklistItemDTO item = item("BKG-1", WorklistStatus.ARRIVED);
-        when(apiClient.listWorklist(eq(date), eq(null), eq(null), eq(null), eq("staff-1"), eq("MEDICAL_STAFF")))
-                .thenReturn(List.of(item));
+        when(apiClient.listWorklist(eq(date), eq(null), eq(null), eq(WorklistStatus.ARRIVED),
+                eq("staff-1"), eq("MEDICAL_STAFF"))).thenReturn(List.of(item));
 
         mockMvc.perform(get("/worklist").param("date", date.toString()).param("status", "ARRIVED")
                         .header("X-Actor-Id", "staff-1").header("X-Actor-Role", "MEDICAL_STAFF"))
