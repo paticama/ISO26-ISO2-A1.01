@@ -1,6 +1,7 @@
 @startuml uc-pat-02-comm-normal
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
+top to bottom direction
 
 title UC-PAT-02: Communication Diagram - Normal Flow (Consult History & Finalized Report)
 
@@ -10,28 +11,21 @@ object ":PatientHistoryApiClient" as Client
 object ":PatientHistoryRestController" as Rest
 object ":PatientHistoryServiceImpl" as Svc
 object ":AccessControlService" as RBAC
+object ":EhrDiagnosticHistoryGateway" as EHR
 object ":ExecutionRepository" as ExecRepo
 object ":ReportRepository" as RepRepo
-object ":EhrDiagnosticHistoryGateway" as EHR
 object ":AuditService" as Audit
 
-Patient -> UI : 1. open My Diagnostic History(filter)
-UI -> Client : 2. listMyHistory(from, to, modality, actorId, actorRole)
-Client -> Rest : 2.1 GET /api/v1/patient/diagnostics
-Rest -> Svc : 2.2 listMyHistory(filter, actorId, actorRole)
-Svc -> RBAC : 2.3 canConsultDiagnosticHistory(actorId, actorRole)
-Svc -> EHR : 2.4 findExternalReports(patientId)
-Svc -> ExecRepo : 2.5 findByPatientId(patientId)
-Svc -> RepRepo : 2.6 findByExecutionId(executionId)
-Svc -> Audit : 2.7 recordEvent(DIAGNOSTIC_HISTORY_VIEWED)
-UI --> Patient : 3. display reverse-chronological history
+Patient -down-> UI : 1. open My Diagnostic History(filter)\n4. select procedure(executionId)
+UI .up.> Patient : 3. display reverse-chronological history\n6. display procedure details & finalized report
 
-Patient -> UI : 4. select procedure(executionId)
-UI -> Client : 5. getProcedureDetail(executionId, actorId, actorRole)
-Client -> Rest : 5.1 GET /api/v1/patient/diagnostics/{executionId}
-Rest -> Svc : 5.2 getProcedureDetail(executionId, actorId, actorRole)
-Svc -> ExecRepo : 5.3 findById(executionId)
-Svc -> RepRepo : 5.4 findByExecutionId(executionId)
-Svc -> Audit : 5.5 recordEvent(DIAGNOSTIC_REPORT_CONSULTED)
-UI --> Patient : 6. display procedure details and finalized report
+UI -down-> Client : 2. listMyHistory(from, to, modality, actorId, actorRole)\n5. getProcedureDetail(executionId, actorId, actorRole)
+Client -down-> Rest : 2.1 GET /api/v1/patient/diagnostics\n5.1 GET /api/v1/patient/diagnostics/{executionId}
+Rest -down-> Svc : 2.2 listMyHistory(filter, actorId, actorRole)\n5.2 getProcedureDetail(executionId, actorId, actorRole)
+
+Svc -down-> RBAC : 2.3 / 5.3 canConsultDiagnosticHistory(actorId, actorRole)
+Svc -down-> EHR : 2.4 / 5.5 findExternalReports(patientId)
+Svc -down-> ExecRepo : 2.5 findByPatientId(patientId)\n5.4 findById(executionId)
+Svc -down-> RepRepo : 2.6 / 5.6 findByExecutionId(executionId)
+Svc -down-> Audit : 2.7 recordEvent(DIAGNOSTIC_HISTORY_VIEWED)\n5.7 recordEvent(DIAGNOSTIC_REPORT_CONSULTED)
 @enduml
