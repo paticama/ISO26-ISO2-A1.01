@@ -4,6 +4,7 @@ import com.sescam.radiodiagnostics.common.admissions.BookingDTO;
 import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
 import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.admissions.WorklistItemDTO;
+import com.sescam.radiodiagnostics.common.admissions.WorklistStatus;
 import com.sescam.radiodiagnostics.common.schedules.SlotDTO;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -153,7 +154,7 @@ public class BookingViewController {
                     ? apiClient.findCompatibleSlots(orderId.trim(), actorId, actorRole)
                     : List.of();
             model.addAttribute("slots", slots);
-            List<WorklistItemDTO> worklist = apiClient.listWorklist(date, actorId, actorRole);
+            List<WorklistItemDTO> worklist = apiClient.listWorklist(date, null, null, null, actorId, actorRole);
             model.addAttribute("worklist", worklist);
         } catch (BookingClientException ex) {
             model.addAttribute("pendingOrders", List.of());

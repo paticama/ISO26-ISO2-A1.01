@@ -6,6 +6,7 @@ import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
 import com.sescam.radiodiagnostics.common.admissions.NotificationStatus;
 import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.admissions.WorklistItemDTO;
+import com.sescam.radiodiagnostics.common.admissions.WorklistStatus;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
 import com.sescam.radiodiagnostics.common.schedules.SlotDTO;
 import org.junit.jupiter.api.BeforeEach;
@@ -88,12 +89,16 @@ class BookingApiClientTest {
         assertEquals("BKG-1", client.cancelBooking("BKG-1",
                 new BookingApiClient.CancelPayload(1L, "Cancel"), "adm-1", "ADMISSIONS_STAFF").bookingId());
 
-        WorklistItemDTO item = new WorklistItemDTO("WL-1", "BKG-1", "ORD-1", "PAT-1", "CT-1", "CT",
-                slot.start(), slot.end(), BookingStatus.BOOKED);
+        WorklistItemDTO worklistItem = new WorklistItemDTO("WL-1", "BKG-1", "ORD-1", "PAT-1", "CT-1", "CT",
+                slot.start(), slot.end(), BookingStatus.BOOKED, WorklistStatus.SCHEDULED, 1L, List.of());
         server.reset();
-        server.expect(requestTo("http://localhost:8080/api/v1/bookings/worklist?date=2026-12-01"))
-                .andRespond(withSuccess(mapper.writeValueAsString(List.of(item)), MediaType.APPLICATION_JSON));
-        assertEquals(1, client.listWorklist(LocalDate.of(2026, 12, 1), "adm-1", "ADMISSIONS_STAFF").size());
+        server.expect(requestTo("http://localhost:8080/api/v1/worklist?date=2026-12-01"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("X-Actor-Id", "adm-1"))
+                .andExpect(header("X-Actor-Role", "ADMISSIONS_STAFF"))
+                .andRespond(withSuccess(mapper.writeValueAsString(List.of(worklistItem)), MediaType.APPLICATION_JSON));
+        assertEquals(1, client.listWorklist(LocalDate.of(2026, 12, 1), null, null, null,
+                "adm-1", "ADMISSIONS_STAFF").size());
 
         String conflictJson = """
                 {"code":"SLOT_UNAVAILABLE","message":"Slot full","invalidFields":[],"alternativeSlots":%s}

@@ -5,6 +5,7 @@ import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
 import com.sescam.radiodiagnostics.common.admissions.NotificationStatus;
 import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.admissions.WorklistItemDTO;
+import com.sescam.radiodiagnostics.common.admissions.WorklistStatus;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
 import com.sescam.radiodiagnostics.common.schedules.SlotDTO;
 import org.junit.jupiter.api.Test;
@@ -60,9 +61,11 @@ class BookingViewControllerTest {
                         PriorityLevel.STAT_URGENT, Instant.now())));
         when(apiClient.findCompatibleSlots("ORD-1", "adm-1", "ADMISSIONS_STAFF"))
                 .thenReturn(List.of(sampleSlot("SLOT-1")));
-        when(apiClient.listWorklist(eq(LocalDate.of(2026, 12, 1)), eq("adm-1"), eq("ADMISSIONS_STAFF")))
+        when(apiClient.listWorklist(eq(LocalDate.of(2026, 12, 1)), eq(null), eq(null), eq(null),
+                eq("adm-1"), eq("ADMISSIONS_STAFF")))
                 .thenReturn(List.of(new WorklistItemDTO("WL-1", "BKG-1", "ORD-1", "PAT-1", "CT-1", "CT",
-                        LocalDateTime.of(2026, 12, 1, 9, 0), LocalDateTime.of(2026, 12, 1, 9, 30), BookingStatus.BOOKED)));
+                        LocalDateTime.of(2026, 12, 1, 9, 0), LocalDateTime.of(2026, 12, 1, 9, 30),
+                        BookingStatus.BOOKED, WorklistStatus.SCHEDULED, 1L, List.of())));
 
         mockMvc.perform(get("/bookings").param("orderId", "ORD-1").param("date", "2026-12-01")
                         .header("X-Actor-Id", "adm-1")
