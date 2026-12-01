@@ -1,0 +1,19 @@
+@startuml uc-pat-02-comm-alt-a2
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-02: Communication Diagram - A2 (Report Pending / Draft Concealed)
+
+object ":Patient" as Patient
+object ":PatientHistoryViewController" as UI
+object ":PatientHistoryServiceImpl" as Svc
+object ":ReportRepository" as RepRepo
+object ":AuditService" as Audit
+
+Patient -> UI : 1. select procedure(executionId)
+UI -> Svc : 2. getProcedureDetail(executionId, actorId, actorRole)
+Svc -> RepRepo : 2.1 findByExecutionId(executionId) [missing or DRAFT]
+Note right of Svc : Draft content is never exposed;\nreportStatus = PENDING, report = null
+Svc -> Audit : 2.2 recordEvent(DIAGNOSTIC_REPORT_CONSULTED, PENDING)
+UI --> Patient : 3. display procedure with Pending status (no draft content)
+@enduml

@@ -385,8 +385,8 @@ class PatientAppointmentServiceImplTest {
         verify(scheduleService).releaseSlot("SLOT-BKG-1", "BKG-1");
         assertTrue(orders.listPendingOrders().stream().anyMatch(o -> o.orderId().equals(ROUTINE_ORDER)),
                 "the order goes back to pending, as in a staff cancellation (UC-AAD-05)");
-        assertEquals(BookingStatus.CANCELLED,
-                worklist.findByDate(booking.getScheduledStart().toLocalDate()).get(0).toDTO().status());
+        assertTrue(worklist.findByDate(booking.getScheduledStart().toLocalDate()).isEmpty(),
+                "cancelled bookings no longer appear in findByDate");
         assertEquals(List.of(BookingStatus.CANCELLED), notifications.sentStatuses);
         assertEquals(NotificationStatus.SENT, bookings.findById("BKG-1").orElseThrow().toDTO().notificationStatus());
         assertEquals(BookingStatus.CANCELLED, published.get(0).status());

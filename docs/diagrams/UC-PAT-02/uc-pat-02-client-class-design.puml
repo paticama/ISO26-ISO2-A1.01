@@ -1,0 +1,35 @@
+@startuml uc-pat-02-client-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title UC-PAT-02: Consult My Diagnostic History and Reports - Client Design Class Diagram (C7 v1.2.0)
+
+package "sescam-client-app :: client.diagnostics" {
+    class PatientHistoryViewController {
+        - apiClient: PatientHistoryApiClient
+        + listHistory(from, to, modality, actorId, actorRole, model): String
+        + detail(executionId, actorId, actorRole, model): String
+    }
+    class PatientHistoryApiClient {
+        - restClient: RestClient
+        - objectMapper: ObjectMapper
+        + listMyHistory(from, to, modality, actorId, actorRole): DiagnosticHistoryResultDTO
+        + getProcedureDetail(executionId, actorId, actorRole): PatientProcedureDetailDTO
+    }
+    class PatientHistoryClientException {
+        - code: String
+        - statusCode: int
+    }
+
+    PatientHistoryViewController --> PatientHistoryApiClient
+    PatientHistoryApiClient ..> PatientHistoryClientException
+}
+
+package "Templates (Thymeleaf)" {
+    class "patient-history/index.html" as HistoryListView
+    class "patient-history/detail.html" as HistoryDetailView
+    PatientHistoryViewController ..> HistoryListView
+    PatientHistoryViewController ..> HistoryDetailView
+}
+@enduml

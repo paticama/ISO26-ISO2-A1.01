@@ -1,0 +1,18 @@
+@startuml uc-pat-02-comm-alt-a1
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-02: Communication Diagram - A1 (No Completed Procedures)
+
+object ":Patient" as Patient
+object ":PatientHistoryViewController" as UI
+object ":PatientHistoryServiceImpl" as Svc
+object ":ExecutionRepository" as ExecRepo
+object ":AuditService" as Audit
+
+Patient -> UI : 1. open My Diagnostic History
+UI -> Svc : 2. listMyHistory(filter, actorId, actorRole)
+Svc -> ExecRepo : 2.1 findByPatientId(patientId) [empty]
+Svc -> Audit : 2.2 recordEvent(DIAGNOSTIC_HISTORY_VIEWED, 0 items)
+UI --> Patient : 3. display empty-state message (no completed procedures yet)
+@enduml
