@@ -79,7 +79,8 @@ class WorklistViewControllerTest {
                         .param("expectedVersion", "1").param("reason", "Patient present")
                         .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(view().name("redirect:/worklist?date=2026-12-01"));
+                .andExpect(view().name("redirect:/worklist"))
+                .andExpect(model().attribute("date", date));
         verify(apiClient).updateWorklistStatus("BKG-1", WorklistStatus.ARRIVED, 1L,
                 "Patient present", "adm-1", "ADMISSIONS_STAFF");
     }
