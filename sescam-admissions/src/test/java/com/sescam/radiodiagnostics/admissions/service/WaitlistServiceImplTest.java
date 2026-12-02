@@ -53,7 +53,7 @@ class WaitlistServiceImplTest {
 
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     private FakePendingOrders orders;
-    private InMemoryWaitlistRepository repository;
+    private FailingWaitlistRepository repository;
     private ScheduleService scheduleService;
     private AuditService audit;
     private WaitlistServiceImpl service;
@@ -61,7 +61,7 @@ class WaitlistServiceImplTest {
     @BeforeEach
     void setUp() {
         orders = new FakePendingOrders();
-        repository = new InMemoryWaitlistRepository();
+        repository = new FailingWaitlistRepository();
         scheduleService = mock(ScheduleService.class);
         audit = mock(AuditService.class);
         // Real role rules of AccessControlService; only canManageConfiguration is a lambda.
@@ -80,7 +80,7 @@ class WaitlistServiceImplTest {
         orders.add(order("ORD-3", "PAT-3", "CT-HEAD", PriorityLevel.ROUTINE, "2026-11-10T09:00:00Z"));
         orders.add(order("ORD-4", "PAT-4", "CT-HEAD", PriorityLevel.PREFERENTIAL, "2026-11-29T09:00:00Z"));
 
-        WaitlistSnapshotDTO snapshot = service.getWaitlist(null, STAFF, STAFF_ROLE);
+        WaitlistSnapshotDTO snapshot = open(null);
 
         assertEquals(List.of("ORD-2", "ORD-4", "ORD-3", "ORD-1"),
                 snapshot.entries().stream().map(WaitlistEntryDTO::orderId).toList());
@@ -95,8 +95,8 @@ class WaitlistServiceImplTest {
         orders.add(order("ORD-B", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
         orders.add(order("ORD-A", "PAT-2", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
 
-        List<String> first = orderIds(service.getWaitlist(null, STAFF, STAFF_ROLE));
-        List<String> second = orderIds(service.getWaitlist(null, STAFF, STAFF_ROLE));
+        List<String> first = orderIds(open(null));
+        List<String> second = orderIds(open(null));
 
         assertEquals(List.of("ORD-A", "ORD-B"), first);
         assertEquals(first, second);
@@ -106,8 +106,8 @@ class WaitlistServiceImplTest {
     void eachPendingRequestEntersTheWaitlistOnlyOnce() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
 
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
-        WaitlistSnapshotDTO again = service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
+        WaitlistSnapshotDTO again = open(null);
 
         assertEquals(1, again.entries().size());
         assertEquals(1, auditedActions().stream().filter("WAITLIST_ENTRY_ADDED"::equals).count());
@@ -118,7 +118,7 @@ class WaitlistServiceImplTest {
         orders.add(order("ORD-1", "PAT-1", "CT-HEAD", PriorityLevel.STAT_URGENT, "2026-11-20T09:00:00Z", "CT"));
         orders.add(order("ORD-2", "PAT-2", "MRI-BRAIN", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z", "MRI"));
 
-        WaitlistSnapshotDTO mri = service.getWaitlist(" mri ", STAFF, STAFF_ROLE);
+        WaitlistSnapshotDTO mri = open(" mri ");
 
         assertEquals(List.of("ORD-2"), orderIds(mri));
         assertEquals(2, mri.entries().get(0).queuePosition());
@@ -129,7 +129,7 @@ class WaitlistServiceImplTest {
         orders.add(order("ORD-1", "PAT-BLOCKED", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
         orders.add(order("ORD-2", "PAT-2", " ", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
 
-        WaitlistSnapshotDTO snapshot = service.getWaitlist(null, STAFF, STAFF_ROLE);
+        WaitlistSnapshotDTO snapshot = open(null);
 
         assertTrue(snapshot.entries().isEmpty());
         assertEquals(List.of(WaitlistErrorCode.INVALID_WAITLIST_DATA, WaitlistErrorCode.INVALID_WAITLIST_DATA),
@@ -143,8 +143,8 @@ class WaitlistServiceImplTest {
         orders.add(order("ORD-1", "PAT-1", "CT-HEAD", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
         orders.add(order("ORD-2", "PAT-1", "ct-head", PriorityLevel.STAT_URGENT, "2026-11-25T09:00:00Z"));
 
-        WaitlistSnapshotDTO snapshot = service.getWaitlist(null, STAFF, STAFF_ROLE);
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        WaitlistSnapshotDTO snapshot = open(null);
+        open(null);
 
         assertEquals(List.of("ORD-1"), orderIds(snapshot));
         WaitlistIntakeIssueDTO issue = snapshot.intakeIssues().get(0);
@@ -162,7 +162,7 @@ class WaitlistServiceImplTest {
         orders.add(order("ORD-1", "PAT-1", "CT", null, "2026-11-01T09:00:00Z"));
         orders.add(order("ORD-2", "PAT-2", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
 
-        WaitlistSnapshotDTO snapshot = service.getWaitlist(null, STAFF, STAFF_ROLE);
+        WaitlistSnapshotDTO snapshot = open(null);
         WaitlistEntryDTO incomplete = snapshot.entries().get(1);
 
         assertEquals("ORD-1", incomplete.orderId());
@@ -184,7 +184,7 @@ class WaitlistServiceImplTest {
     @Test
     void confirmChangesStateKeepsPositionAndAudits() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistEntryDTO confirmed = service.confirmEntry(action("WAIT-ORD-1", 1L, null));
 
@@ -197,7 +197,7 @@ class WaitlistServiceImplTest {
     @Test
     void staleVersionIsRejectedAsInvalidRequestState() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistException ex = assertThrows(WaitlistException.class,
                 () -> service.confirmEntry(action("WAIT-ORD-1", 7L, null)));
@@ -223,7 +223,7 @@ class WaitlistServiceImplTest {
     void a3CorrectionStoresOriginalNewReasonActorAndTimeAndReordersTheQueue() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.STAT_URGENT, "2026-11-20T09:00:00Z"));
         orders.add(order("ORD-2", "PAT-2", "CT", PriorityLevel.ROUTINE, "2026-11-25T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistEntryDTO corrected = service.correctPriority(new CorrectPriorityRequestDTO("WAIT-ORD-2",
                 PriorityLevel.STAT_URGENT, 1L, " clinical worsening ", STAFF, STAFF_ROLE));
@@ -250,7 +250,7 @@ class WaitlistServiceImplTest {
     @Test
     void a3CorrectionOfIncompleteEntryMakesItWaitingWithAPosition() {
         orders.add(order("ORD-1", "PAT-1", "CT", null, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistEntryDTO corrected = service.correctPriority(new CorrectPriorityRequestDTO("WAIT-ORD-1",
                 PriorityLevel.PREFERENTIAL, 1L, "priority confirmed by physician", STAFF, STAFF_ROLE));
@@ -263,7 +263,7 @@ class WaitlistServiceImplTest {
     @Test
     void correctionWithoutReasonOrWithSamePriorityIsRejected() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistException noReason = assertThrows(WaitlistException.class, () -> service.correctPriority(
                 new CorrectPriorityRequestDTO("WAIT-ORD-1", PriorityLevel.STAT_URGENT, 1L, " ", STAFF, STAFF_ROLE)));
@@ -282,7 +282,7 @@ class WaitlistServiceImplTest {
     @Test
     void removalNeedsAReasonIsAuditedAndTheOrderDoesNotComeBack() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistException noReason = assertThrows(WaitlistException.class,
                 () -> service.removeEntry(action("WAIT-ORD-1", 1L, "  ")));
@@ -291,7 +291,7 @@ class WaitlistServiceImplTest {
         assertEquals(WaitlistErrorCode.INVALID_WAITLIST_DATA, noReason.getCode());
         assertEquals(WaitlistStatus.REMOVED, removed.status());
         assertNull(removed.queuePosition());
-        assertTrue(service.getWaitlist(null, STAFF, STAFF_ROLE).entries().isEmpty());
+        assertTrue(open(null).entries().isEmpty());
         AuditEventDTO event = auditEvent("WAITLIST_ENTRY_REMOVED");
         assertEquals("WAITING", event.previousValue());
         assertEquals("REMOVED", event.newValue());
@@ -303,7 +303,7 @@ class WaitlistServiceImplTest {
     @Test
     void confirmedRequestIsTransferredToBookingWithItsPriorityContext() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
         service.correctPriority(new CorrectPriorityRequestDTO("WAIT-ORD-1", PriorityLevel.PREFERENTIAL, 1L,
                 "pain increased", STAFF, STAFF_ROLE));
         service.confirmEntry(action("WAIT-ORD-1", 2L, null));
@@ -319,13 +319,13 @@ class WaitlistServiceImplTest {
         // Looks for capacity from now to now + 14 days (default policy).
         LocalDateTime from = LocalDateTime.ofInstant(NOW, ZoneOffset.UTC);
         verify(scheduleService).findCompatibleSlots("CT", from, from.plusDays(14));
-        assertTrue(service.getWaitlist(null, STAFF, STAFF_ROLE).entries().isEmpty());
+        assertTrue(open(null).entries().isEmpty());
     }
 
     @Test
     void onlyConfirmedEntriesCanBeTransferred() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistException ex = assertThrows(WaitlistException.class,
                 () -> service.transferToBooking(action("WAIT-ORD-1", 1L, null)));
@@ -337,7 +337,7 @@ class WaitlistServiceImplTest {
     @Test
     void a4WithoutCapacityTheRequestKeepsWaitingAndNothingIsTransferred() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
         service.confirmEntry(action("WAIT-ORD-1", 1L, null));
         when(scheduleService.findCompatibleSlots(any(), any(), any())).thenReturn(List.of());
 
@@ -345,7 +345,7 @@ class WaitlistServiceImplTest {
                 () -> service.transferToBooking(action("WAIT-ORD-1", 2L, null)));
 
         assertEquals(WaitlistErrorCode.CAPACITY_UNAVAILABLE, ex.getCode());
-        WaitlistEntryDTO entry = service.getWaitlist(null, STAFF, STAFF_ROLE).entries().get(0);
+        WaitlistEntryDTO entry = open(null).entries().get(0);
         assertEquals(WaitlistStatus.CONFIRMED, entry.status());
         assertEquals(1, entry.queuePosition());
         assertNull(orders.transferredOrderId);
@@ -357,14 +357,14 @@ class WaitlistServiceImplTest {
     @Test
     void a5UnauthorizedPriorityChangeIsDeniedAndTheQueueRemainsUnchanged() {
         orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
-        service.getWaitlist(null, STAFF, STAFF_ROLE);
+        open(null);
 
         WaitlistException physician = assertThrows(WaitlistException.class, () -> service.correctPriority(
                 new CorrectPriorityRequestDTO("WAIT-ORD-1", PriorityLevel.STAT_URGENT, 1L, "urgent",
                         "phy-1", "PHYSICIAN")));
 
         assertEquals(WaitlistErrorCode.UNAUTHORIZED_OPERATION, physician.getCode());
-        WaitlistEntryDTO unchanged = service.getWaitlist(null, STAFF, STAFF_ROLE).entries().get(0);
+        WaitlistEntryDTO unchanged = open(null).entries().get(0);
         assertEquals(PriorityLevel.ROUTINE, unchanged.priority());
         assertEquals(1L, unchanged.version());
         assertTrue(auditedActions().contains("WAITLIST_ACCESS_DENIED"));
@@ -409,7 +409,110 @@ class WaitlistServiceImplTest {
         assertTrue(gateway.findByOrderId("UNKNOWN").isEmpty());
     }
 
+    // --- Review of PR #216: read without side effects, audit before change, hand-off before save --------------
+
+    @Test
+    void readingTheWaitlistNeverChangesIt() {
+        orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
+
+        WaitlistSnapshotDTO snapshot = service.getWaitlist(null, STAFF, STAFF_ROLE);
+
+        assertTrue(snapshot.entries().isEmpty());
+        assertTrue(repository.findActive().isEmpty());
+        assertEquals(List.of("WAITLIST_VIEWED"), auditedActions());
+    }
+
+    @Test
+    void intakeIsExplicitReturnsHowManyWereAddedAndIsIdempotent() {
+        orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
+        orders.add(order("ORD-2", "PAT-2", "CT", null, "2026-11-21T09:00:00Z"));
+
+        assertEquals(2, service.receivePendingRequests(STAFF, STAFF_ROLE));
+        assertEquals(0, service.receivePendingRequests(STAFF, STAFF_ROLE));
+        assertEquals(WaitlistErrorCode.UNAUTHORIZED_OPERATION, assertThrows(WaitlistException.class,
+                () -> service.receivePendingRequests("phy-1", "PHYSICIAN")).getCode());
+    }
+
+    @Test
+    void intakeAuditFailureAddsNothing() {
+        orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
+        failAuditOf("WAITLIST_ENTRY_ADDED");
+
+        assertThrows(IllegalStateException.class, () -> service.receivePendingRequests(STAFF, STAFF_ROLE));
+
+        assertTrue(repository.findByOrderId("ORD-1").isEmpty());
+    }
+
+    @Test
+    void auditFailureOnASuccessfulChangeLeavesTheStoredEntryUnchanged() {
+        orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
+        open(null);
+        failAuditOf("WAITLIST_ENTRY_CONFIRMED", "WAITLIST_PRIORITY_CORRECTED", "WAITLIST_ENTRY_REMOVED");
+
+        assertThrows(IllegalStateException.class, () -> service.confirmEntry(action("WAIT-ORD-1", 1L, null)));
+        assertThrows(IllegalStateException.class, () -> service.correctPriority(new CorrectPriorityRequestDTO(
+                "WAIT-ORD-1", PriorityLevel.STAT_URGENT, 1L, "worse", STAFF, STAFF_ROLE)));
+        assertThrows(IllegalStateException.class, () -> service.removeEntry(action("WAIT-ORD-1", 1L, "moved")));
+
+        var stored = repository.findById("WAIT-ORD-1").orElseThrow();
+        assertEquals(WaitlistStatus.WAITING, stored.getStatus());
+        assertEquals(PriorityLevel.ROUTINE, stored.getPriority());
+        assertEquals(1L, stored.getVersion());
+        // A retry with the same version is still accepted once the audit works again.
+        org.mockito.Mockito.reset(audit);
+        assertEquals(WaitlistStatus.CONFIRMED, service.confirmEntry(action("WAIT-ORD-1", 1L, null)).status());
+    }
+
+    @Test
+    void saveFailureAfterTheAuditRecordsACompensatingEvent() {
+        orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
+        open(null);
+        repository.failSaves = true;
+
+        assertThrows(IllegalStateException.class, () -> service.confirmEntry(action("WAIT-ORD-1", 1L, null)));
+
+        List<String> actions = auditedActions();
+        assertTrue(actions.indexOf("WAITLIST_ENTRY_CONFIRMED") < actions.indexOf("WAITLIST_ENTRY_CONFIRM_FAILED"));
+        assertEquals(WaitlistStatus.WAITING, repository.findById("WAIT-ORD-1").orElseThrow().getStatus());
+    }
+
+    @Test
+    void failedHandOffToBookingKeepsTheEntryConfirmedInTheQueue() {
+        orders.add(order("ORD-1", "PAT-1", "CT", PriorityLevel.ROUTINE, "2026-11-20T09:00:00Z"));
+        open(null);
+        service.confirmEntry(action("WAIT-ORD-1", 1L, null));
+        when(scheduleService.findCompatibleSlots(any(), any(), any())).thenReturn(List.of(slot()));
+        orders.failHandOff = true;
+
+        assertThrows(IllegalStateException.class, () -> service.transferToBooking(action("WAIT-ORD-1", 2L, null)));
+
+        WaitlistEntryDTO entry = open(null).entries().get(0);
+        assertEquals(WaitlistStatus.CONFIRMED, entry.status());
+        assertEquals(2L, entry.version());
+        assertTrue(auditedActions().contains("WAITLIST_TRANSFER_FAILED"));
+        // Once booking is reachable again, the same request can be transferred.
+        orders.failHandOff = false;
+        assertEquals(WaitlistStatus.TRANSFERRED_TO_BOOKING,
+                service.transferToBooking(action("WAIT-ORD-1", 2L, null)).status());
+    }
+
     // --- Helpers ---------------------------------------------------------------------------------------------
+
+    /** What the client does when Admissions Staff open the page: intake (POST) and then the read-only view (GET). */
+    private WaitlistSnapshotDTO open(String modality) {
+        service.receivePendingRequests(STAFF, STAFF_ROLE);
+        return service.getWaitlist(modality, STAFF, STAFF_ROLE);
+    }
+
+    /** Makes the audit service fail only for the given actions. */
+    private void failAuditOf(String... actions) {
+        List<String> failing = List.of(actions);
+        org.mockito.Mockito.doAnswer(invocation -> {
+            AuditEventDTO event = invocation.getArgument(0);
+            if (failing.contains(event.action())) throw new IllegalStateException("audit down");
+            return null;
+        }).when(audit).recordEvent(any());
+    }
 
     private static PendingExamRequestDTO order(String orderId, String patientId, String examTypeCode,
                                                PriorityLevel priority, String orderedAt) {
@@ -460,6 +563,8 @@ class WaitlistServiceImplTest {
         private final List<PendingExamRequestDTO> pending = new ArrayList<>();
         private String transferredOrderId;
         private PriorityLevel transferredPriority;
+        /** When true, the hand-off to booking fails (booking unreachable). */
+        private boolean failHandOff;
 
         void add(PendingExamRequestDTO order) {
             pending.add(order);
@@ -487,8 +592,21 @@ class WaitlistServiceImplTest {
 
         @Override
         public void transferToBooking(String orderId, PriorityLevel priority) {
+            if (failHandOff) throw new IllegalStateException("booking unreachable");
             transferredOrderId = orderId;
             transferredPriority = priority;
+        }
+    }
+
+    /** In-memory repository whose save can be made to fail, to test the compensating audit event. */
+    private static final class FailingWaitlistRepository extends InMemoryWaitlistRepository {
+        private boolean failSaves;
+
+        @Override
+        public com.sescam.radiodiagnostics.admissions.domain.WaitlistEntry save(
+                com.sescam.radiodiagnostics.admissions.domain.WaitlistEntry entry) {
+            if (failSaves) throw new IllegalStateException("storage down");
+            return super.save(entry);
         }
     }
 }

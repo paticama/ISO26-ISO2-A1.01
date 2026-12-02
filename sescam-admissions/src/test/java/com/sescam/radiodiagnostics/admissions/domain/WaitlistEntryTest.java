@@ -95,6 +95,23 @@ class WaitlistEntryTest {
     }
 
     @Test
+    void copyIsIndependentOfTheOriginal() {
+        WaitlistEntry original = entry(PriorityLevel.ROUTINE);
+        original.correctPriority(PriorityLevel.PREFERENTIAL, "first", 1L, "adm-1", NOW);
+
+        WaitlistEntry copy = original.copy();
+        copy.correctPriority(PriorityLevel.STAT_URGENT, "second", 2L, "adm-1", NOW);
+        copy.confirm(3L);
+
+        assertEquals(WaitlistStatus.WAITING, original.getStatus());
+        assertEquals(PriorityLevel.PREFERENTIAL, original.getPriority());
+        assertEquals(2L, original.getVersion());
+        assertEquals(1, original.toDTO(1).corrections().size());
+        assertEquals(2, copy.toDTO(1).corrections().size());
+        assertEquals(original.getEntryId(), copy.getEntryId());
+    }
+
+    @Test
     void correctionNeedsPriorityAndReason() {
         WaitlistEntry entry = entry(PriorityLevel.ROUTINE);
 

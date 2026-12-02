@@ -3,7 +3,7 @@ skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 8
 
-title UC-AAD-03: Manage Waitlist and Priority (C5 v1.2.0)\nCommunication Diagram - Alternative Flow A5: Unauthorized Priority Change
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.4.0)\nCommunication Diagram - Alternative Flow A5: Unauthorized Priority Change
 
 actor ":User without admissions role\n(e.g. Physician, System Administrator)" as user
 boundary ":PriorityCorrectionForm" as ui

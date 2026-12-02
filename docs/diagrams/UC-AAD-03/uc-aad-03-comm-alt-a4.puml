@@ -3,7 +3,7 @@ skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 8
 
-title UC-AAD-03: Manage Waitlist and Priority (C5 v1.2.0)\nCommunication Diagram - Alternative Flow A4: Capacity Unavailable
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.4.0)\nCommunication Diagram - Alternative Flow A4: Capacity Unavailable
 
 actor ":Admissions Staff" as staff
 boundary ":WaitlistUI" as ui
@@ -23,7 +23,7 @@ ctrl -- srv : 3: transferToBooking(WaitlistActionRequestDTO) >
 
 srv -- c1 : 3.1: canManageWaitlist(actorId, role) >
 
-srv -- entry : 3.2: findById(entryId)\n3.2.1: requireTransferable(expectedVersion) [CONFIRMED, ok] >
+srv -- entry : 3.2: findById(entryId)\n3.2.1: copy().transferToBooking(expectedVersion) [checks ok] >
 
 srv -- pol : 3.3: capacityLookaheadDays() >
 
@@ -32,7 +32,8 @@ srv -- c3 : 3.4: findCompatibleSlots(modality, now, now + lookahead) -> [] >
 srv -- audit : 3.5: recordEvent(WAITLIST_CAPACITY_UNAVAILABLE, entryId) >
 
 note bottom of entry
-  Not changed: it stays CONFIRMED and waiting.
+  The copy is discarded and nothing is saved:
+  the stored entry stays CONFIRMED and waiting.
   Its queue position is recalculated the next
   time the waitlist is read (GET waitlist).
 end note

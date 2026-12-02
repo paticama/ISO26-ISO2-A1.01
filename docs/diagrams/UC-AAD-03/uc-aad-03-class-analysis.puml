@@ -5,7 +5,7 @@ skinparam roundcorner 8
 skinparam classAttributeIconSize 0
 allowmixing
 
-title UC-AAD-03: Manage Waitlist and Priority\nAnalysis Class Diagram (module C5 sescam-admissions v1.2.0)
+title UC-AAD-03: Manage Waitlist and Priority\nAnalysis Class Diagram (module C5 sescam-admissions v1.4.0)
 
 ' Entity placement (ADR-014): the waitlist belongs to C5 (sescam-admissions), next to
 ' Booking (UC-AAD-05) and the worklist (UC-AAD-04). Pending examination requests are
