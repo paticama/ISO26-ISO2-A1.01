@@ -49,4 +49,18 @@ public class InMemoryPendingOrderGateway implements PendingOrderGateway {
     public void markOrderPending(String orderId) {
         bookedOrderIds.remove(orderId);
     }
+
+    /**
+     * UC-AAD-03 step 7: stores the waitlist priority in the order, so UC-AAD-05 lists and books it with the
+     * (possibly corrected) priority. Unknown orders and null priorities are ignored.
+     */
+    @Override
+    public void transferToBooking(String orderId, PriorityLevel priority) {
+        if (orderId == null || priority == null) {
+            return;
+        }
+        orders.computeIfPresent(orderId, (id, order) -> new PendingExamRequestDTO(order.orderId(),
+                order.orderNumber(), order.patientId(), order.examTypeCode(), order.examTypeName(),
+                order.modality(), priority, order.orderedAt()));
+    }
 }

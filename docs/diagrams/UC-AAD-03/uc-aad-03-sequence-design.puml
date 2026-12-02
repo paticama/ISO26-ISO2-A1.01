@@ -1,0 +1,161 @@
+@startuml uc-aad-03-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+hide footbox
+
+title UC-AAD-03: Design Sequence Diagram – server (main flow, A1-A5, removal)\nC5 sescam-admissions v1.4.0
+
+participant "client-app\n(see client diagram)" as UI
+participant "WaitlistRestController\n(server-app)" as RC
+participant "WaitlistServiceImpl\n(sescam-admissions)" as S
+participant "AccessControlService\n(C1)" as AC
+participant "PendingOrderGateway\n(C4)" as PO
+participant "PatientEligibilityGateway\n(C6)" as PE
+participant "WaitlistRepository" as WR
+participant "WaitlistEntry\n(copy)" as E
+participant "WaitlistOrdering" as O
+participant "WaitlistPolicyGateway\n(C2)" as WP
+participant "ScheduleService\n(C3)" as SC
+participant "AuditService\n(C1)" as AU
+
+group authorize(actorId, role, target): first step of every operation (A5)
+  S -> AC : canManageWaitlist(actorId, role)
+  alt actorId blank or role without admissions permission
+    S -> AU : recordEvent(WAITLIST_ACCESS_DENIED, target, role)
+    S --> RC : throw WaitlistException(UNAUTHORIZED_OPERATION)
+    RC --> UI : 403 UNAUTHORIZED_OPERATION (queue unchanged)
+  end
+end
+
+group changedCopy(entryId, change) + audit + saveOrAuditFailure: every change (NFR-11, audit before change)
+  S -> WR : findById(entryId)
+  alt not found
+    S -> AU : recordEvent(WAITLIST_OPERATION_REJECTED, WAITLIST_ENTRY_NOT_FOUND)
+    RC --> UI : 404
+  end
+  S -> E : copy = entry.copy(); change(copy)
+  alt the entry refuses (wrong state, stale version, missing priority...)
+    E --> S : throw WaitlistException(code)
+    S -> AU : recordEvent(WAITLIST_OPERATION_REJECTED, code)
+    RC --> UI : 400 / 409 + code (stored entry unchanged)
+  end
+  S -> AU : recordEvent(<change event>)
+  note right of S : if this audit fails, nothing is saved
+  S -> WR : save(copy)
+  alt save fails
+    S -> AU : recordEvent(<change>_FAILED) [compensating event]
+  end
+end
+
+== Step 2: intake of pending requests (+A1, A2) – explicit, POST ==
+UI -> RC : POST /api/v1/waitlist/intake [X-Actor-Id, X-Actor-Role]
+RC -> S : receivePendingRequests(actorId, role)
+S -> S : authorize(actorId, role, "waitlist-intake")
+S -> PO : listPendingOrders()
+PO --> S : List<PendingExamRequestDTO>
+loop each request, oldest orderedAt first
+  S -> WR : findByOrderId(orderId) / hasIntakeIssue(orderId)
+  alt already known (entry or issue)
+    note right of S : skipped, nothing changes
+  else patient blank or not eligible, or examTypeCode blank
+    S -> PE : isPatientEligible(patientId)
+    S -> AU : recordEvent(WAITLIST_REQUEST_REJECTED, orderId)
+    S -> WR : saveIntakeIssue(orderId, INVALID_WAITLIST_DATA)
+  else active entry for same patient and examTypeCode (A1)
+    S -> WR : findActiveByPatientAndExam(patientId, examTypeCode)
+    S -> AU : recordEvent(WAITLIST_DUPLICATE_REJECTED, orderId)
+    S -> WR : saveIntakeIssue(orderId, DUPLICATE_WAITLIST_ENTRY, existingEntryId)
+  else valid new request
+    S -> E : fromPendingRequest(entryId, request)\n[WAITING, or INCOMPLETE if priority is null (A2)]
+    S -> AU : recordEvent(WAITLIST_ENTRY_ADDED or WAITLIST_ENTRY_INCOMPLETE)
+    S -> WR : save(entry) [else WAITLIST_ENTRY_ADD_FAILED]
+  end
+end
+S --> RC : number of entries added
+RC --> UI : 200 {added}
+
+== Steps 1 and 3: view the waitlist – read-only, GET ==
+UI -> RC : GET /api/v1/waitlist?modality=
+RC -> S : getWaitlist(modality, actorId, role)
+S -> S : authorize(actorId, role, "waitlist")
+S -> WR : findActive()
+S -> O : positions(activeEntries)
+S -> O : order(activeEntries)
+O -> WP : priorityOrder()
+note right of O
+  priority (policy order) -> requestedAt -> orderId;
+  positions 1..n for WAITING / CONFIRMED,
+  INCOMPLETE last without position (A2)
+end note
+S -> WR : findIntakeIssues()
+S -> AU : recordEvent(WAITLIST_VIEWED, number of entries)
+S --> RC : WaitlistSnapshotDTO(entries [filtered by modality], intakeIssues)
+RC --> UI : 200 OK
+
+== Step 4: confirm entry ==
+UI -> RC : POST /api/v1/waitlist/{entryId}/confirm [expectedVersion]
+RC -> S : confirmEntry(WaitlistActionRequestDTO)
+S -> S : authorize(...)
+S -> E : changedCopy: copy.confirm(expectedVersion)\n[INCOMPLETE -> MISSING_PRIORITY (A2);\nnot WAITING or stale -> INVALID_REQUEST_STATE]
+S -> AU : recordEvent(WAITLIST_ENTRY_CONFIRMED)
+S -> WR : save(copy) [else WAITLIST_ENTRY_CONFIRM_FAILED]
+S -> O : positions(activeEntries)
+S --> RC : WaitlistEntryDTO (CONFIRMED)
+RC --> UI : 200 OK
+
+== Step 4 / A3: priority correction ==
+UI -> RC : POST /api/v1/waitlist/{entryId}/priority-corrections\n[newPriority, expectedVersion, reason]
+RC -> S : correctPriority(CorrectPriorityRequestDTO)
+S -> S : authorize(...)
+alt newPriority null or reason blank
+  S -> AU : recordEvent(WAITLIST_OPERATION_REJECTED, INVALID_WAITLIST_DATA)
+  RC --> UI : 400 INVALID_WAITLIST_DATA
+else valid data
+  S -> E : changedCopy: copy.correctPriority(newPriority, reason,\nexpectedVersion, actorId, now)\n[adds PriorityCorrection; INCOMPLETE -> WAITING;\nsame priority -> INVALID_WAITLIST_DATA]
+  S -> AU : recordEvent(WAITLIST_PRIORITY_CORRECTED, previous, new, reason)
+  S -> WR : save(copy) [else WAITLIST_PRIORITY_CORRECTION_FAILED]
+  S -> O : positions(activeEntries)
+  S --> RC : WaitlistEntryDTO (new position)
+  RC --> UI : 200 OK
+end
+
+== Removal (postcondition 2: auditable removal) ==
+UI -> RC : POST /api/v1/waitlist/{entryId}/remove [expectedVersion, reason]
+RC -> S : removeEntry(WaitlistActionRequestDTO)
+S -> S : authorize(...) + reason not blank (else 400 INVALID_WAITLIST_DATA)
+S -> E : changedCopy: copy.remove(expectedVersion)\n[not active or stale -> 409 INVALID_REQUEST_STATE]
+S -> AU : recordEvent(WAITLIST_ENTRY_REMOVED, reason)
+S -> WR : save(copy) [else WAITLIST_ENTRY_REMOVAL_FAILED]
+S --> RC : WaitlistEntryDTO (no position)
+RC --> UI : 200 OK
+
+== Steps 6-7: transfer to booking (+A2, A4) ==
+UI -> RC : POST /api/v1/waitlist/{entryId}/transfer-to-booking [expectedVersion]
+RC -> S : transferToBooking(WaitlistActionRequestDTO)
+S -> S : authorize(...)
+S -> E : changedCopy: copy.transferToBooking(expectedVersion)\n[INCOMPLETE -> MISSING_PRIORITY (A2);\nnot CONFIRMED or stale -> INVALID_REQUEST_STATE]
+S -> WP : capacityLookaheadDays()
+S -> SC : findCompatibleSlots(modality, now, now + lookahead)
+alt no slots (A4)
+  S -> AU : recordEvent(WAITLIST_CAPACITY_UNAVAILABLE, entryId)
+  S --> RC : throw WaitlistException(CAPACITY_UNAVAILABLE)
+  RC --> UI : 409 CAPACITY_UNAVAILABLE (nothing saved, entry stays CONFIRMED)
+else capacity available
+  S -> AU : recordEvent(WAITLIST_TRANSFERRED_TO_BOOKING, priority)
+  S -> PO : transferToBooking(orderId, priority) [hand-off FIRST]
+  alt hand-off fails
+    S -> AU : recordEvent(WAITLIST_TRANSFER_FAILED)
+    S --> RC : rethrow (copy not saved, entry stays CONFIRMED in the queue)
+    RC --> UI : 500
+  else hand-off done
+    S -> WR : save(copy) [TRANSFERRED_TO_BOOKING; else WAITLIST_TRANSFER_FAILED]
+    S --> RC : WaitlistEntryDTO (priority context kept)
+    RC --> UI : 200 OK
+  end
+end
+
+note over RC, S
+  WaitlistExceptionHandler maps WaitlistErrorCode to HTTP status + {code, message}.
+  The actor comes from the X-Actor-Id / X-Actor-Role headers, as in the other admissions endpoints.
+end note
+@enduml
