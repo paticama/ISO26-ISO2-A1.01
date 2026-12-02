@@ -24,6 +24,11 @@ alt not a patient
   S --> RC : throw UnauthorizedIncidentAccessException (403)
 else patient
   S -> G : listRecentItems(patientId = actorId)
+  S -> AU : recordEvent(PATIENT_INCIDENT_FORM_VIEWED)
+  note right of AU
+    Patient data access: if this audit fails,
+    nothing is returned.
+  end note
   S --> RC : IncidentFormDataDTO(categories, recentItems)
   RC --> UI : 200
 end
