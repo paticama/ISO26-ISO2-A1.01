@@ -22,6 +22,7 @@ else (yes)
   |Server|
   :Load the incident categories and the
   patient's recent appointments and procedures;
+  :Audit PATIENT_INCIDENT_FORM_VIEWED;
 endif
 
 |Client|

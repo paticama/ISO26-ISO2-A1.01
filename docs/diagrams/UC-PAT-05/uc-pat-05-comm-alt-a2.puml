@@ -1,0 +1,40 @@
+@startuml uc-pat-05-comm-alt-a2
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-05: Submit Incident Report (C8 v1.1.0)\nCommunication Diagram - Alternative Flow A2: Clinical Concern Selected
+
+actor ":Patient" as pat
+boundary ":ReportIncidentUI" as ui
+boundary ":EmergencyNotice" as notice
+control ":PatientIncidentForm" as form
+control ":PatientIncidentController" as ctrl
+control ":PatientIncidentService" as srv
+control ":IncidentRules" as rules
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: selectCategory(CLINICAL_CONCERN)\n2: submit()\n6: acknowledgeNotEmergencyChannel()\n7: submit() >
+
+ui -- form : 3: validate(today) -> [emergencyNoticeAcknowledged missing] >
+
+ui -- notice : 4: show(emergencyPhone 112, servicePhone) >
+
+notice -- pat : < 5: displayNotEmergencyChannelWarning()
+
+ui -- ctrl : 8: POST patient-incidents (CLINICAL_CONCERN,\nemergencyNoticeAcknowledged = true) >\n< 12: HTTP 201 (PatientIncidentDTO)
+
+ctrl -- srv : 9: submitIncident(SubmitIncidentDTO) >
+
+srv -- rules : 10: invalidFields(request, today) -> [none] >
+
+srv -- audit : 11: recordEvent(PATIENT_INCIDENT_SUBMITTED) >
+
+note bottom of rules
+  The server rejects a CLINICAL_CONCERN without
+  emergencyNoticeAcknowledged (400, field
+  emergencyNoticeAcknowledged), so the warning
+  cannot be skipped. 11 continues as in the normal flow
+  (save, publish; the event flags isClinicalConcern()).
+end note
+@enduml
