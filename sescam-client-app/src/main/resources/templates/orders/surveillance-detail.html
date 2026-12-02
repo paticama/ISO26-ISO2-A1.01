@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Surveillance plan – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        main { padding: 16px; max-width: 900px; margin: 0 auto; }
+        form { display: grid; gap: 12px; margin-bottom: 12px; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+        input, select, textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+        textarea { min-height: 70px; }
+        .field-error { color: var(--error); font-size: .8rem; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; font: inherit; cursor: pointer; }
+        button.primary { background: #0969da; color: #fff; border-color: #0969da; }
+        button.danger { background: var(--warn); color: #fff; border-color: var(--warn); }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.warn { border-color: var(--warn); color: var(--warn); }
+        .message.ok { border-color: var(--ok); color: var(--ok); }
+        .hint { color: var(--muted); font-size: .8rem; }
+        .exam-info { color: var(--muted); font-size: .85rem; }
+        ul.constraints { margin: 6px 0; padding-left: 18px; }
+    </style>
+    <style>
+        table.roadmap { border-collapse: collapse; margin-top: 8px; }
+        table.roadmap th, table.roadmap td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Surveillance plan</h1>
+</header>
+<main>
+    <div th:if="${failure != null}" class="message error" id="failure" role="alert" th:text="${failure.message}"></div>
+    <section th:if="${plan != null}" id="plan">
+        <h2 th:text="${plan.planNumber()}"></h2>
+        <div th:text="|${plan.examTypeName()} for patient ${plan.patientId()} – ${plan.surveillanceProtocol()}|"></div>
+        <div th:text="|Every ${plan.recurrenceInterval().months()} months from ${plan.startDate()}, priority ${plan.priority()}|"></div>
+        <div class="exam-info" th:text="|Indication: ${plan.clinicalIndication()}|"></div>
+        <div class="exam-info" th:if="${plan.sourceReportId() != null}" th:text="|Recommended by report ${plan.sourceReportId()}|"></div>
+        <div class="exam-info" th:if="${plan.baselineOrderId() != null}" th:text="|Baseline order ${plan.baselineOrderId()}|"></div>
+        <table class="roadmap" id="roadmap">
+            <thead><tr><th>#</th><th>Due date</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="f : ${plan.followUps()}">
+                <td th:text="${f.sequence()}"></td>
+                <td th:text="${f.dueDate()}"></td>
+                <td th:text="${f.status()}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+    <p><a th:href="@{/orders/surveillance/new}">Prescribe a surveillance plan</a></p>
+</main>
+</body>
+</html>

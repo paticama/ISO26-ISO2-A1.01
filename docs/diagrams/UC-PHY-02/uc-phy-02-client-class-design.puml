@@ -1,0 +1,57 @@
+@startuml uc-phy-02-client-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance - Client Design Class Diagram\nsescam-client-app (C4 v1.1.0)
+
+package "sescam-client-app :: client.orders" {
+    class SurveillanceViewController <<controller>> {
+        + newPlan(patientId?, examTypeCode?, sourceReportId?): "orders/surveillance-new"
+        + submit(form): "orders/surveillance-new"
+        + cancel(): "orders/surveillance-new"
+        + detail(planId): "orders/surveillance-detail"
+    }
+    class SurveillancePlanForm {
+        - patientId, examTypeCode, surveillanceProtocol
+        - clinicalIndication, clinicalJustification
+        - priority, recurrenceInterval, occurrences
+        - sourceReportId, baselineOrderId
+        - overrideJustification, acknowledgedConstraintIds
+        + validate(eligibleCodes): Map<field, message>
+        + isIneligible(eligibleCodes): boolean
+        + toPayload(): PlanPayload
+    }
+    class SurveillanceApiClient {
+        + listEligibleExamTypes(actorId, role): List<ExamTypeDTO>
+        + createPlan(payload, actorId, role): SurveillancePlanDTO
+        + getPlan(planId, actorId, role): SurveillancePlanDTO
+    }
+    class PlanPayload <<record>>
+    class SurveillanceClientException {
+        + kind: FORBIDDEN | INVALID_DATA | NOT_FOUND | INELIGIBLE_EXAM | SAFETY_ALERT | FAILED | SERVER_UNREACHABLE
+        + constraints, invalidFields
+    }
+}
+
+package "templates/orders" {
+    class "surveillance-new.html" as newHtml <<view>>
+    class "surveillance-detail.html" as detailHtml <<view>>
+}
+
+package "sescam-common :: common.orders" {
+    class SurveillancePlanDTO <<record>>
+    enum RecurrenceInterval
+}
+
+SurveillanceViewController --> SurveillanceApiClient
+SurveillanceViewController --> SurveillancePlanForm
+SurveillanceViewController ..> newHtml
+SurveillanceViewController ..> detailHtml
+SurveillancePlanForm ..> PlanPayload
+SurveillancePlanForm --> RecurrenceInterval : maxOccurrences()
+SurveillanceApiClient ..> SurveillancePlanDTO
+SurveillanceApiClient ..> SurveillanceClientException : throws
+newHtml ..> "/orders/new (UC-PHY-01)" : 3a link
+@enduml
