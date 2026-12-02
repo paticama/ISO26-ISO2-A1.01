@@ -10,10 +10,10 @@
         <relativePath>../pom.xml</relativePath>
     </parent>
     <artifactId>sescam-admissions</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
     <packaging>jar</packaging>
     <name>SESCAM Admissions Module (C5)</name>
-    <description>C5 domain module: booking, patient appointments, waitlists, and daily worklist management (UC-AAD-04).</description>
+    <description>C5 domain module: booking, patient appointments, waitlists, and daily worklist management (UC-AAD-03, UC-AAD-04).</description>
     <dependencies>
         <dependency>
             <groupId>com.sescam.radiodiagnostics</groupId>

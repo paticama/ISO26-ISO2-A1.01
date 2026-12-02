@@ -3,7 +3,7 @@ skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 hide footbox
 
-title UC-AAD-03: Design Sequence Diagram – client slice (sescam-client-app)\nC5 sescam-admissions v1.2.0
+title UC-AAD-03: Design Sequence Diagram – client slice (sescam-client-app)\nC5 sescam-admissions v1.4.0
 
 actor "Admissions Staff" as Staff
 participant "WaitlistViewController\n(client-app)" as VC
@@ -16,6 +16,10 @@ Staff -> VC : GET /waitlist?modality=
 alt role without admissions permission (A5)
   VC --> Staff : waitlists/index.html + "not authorized" (no server call)
 else admissions role
+  VC -> API : receivePendingRequests(actorId, actorRole)
+  API -> RC : POST /api/v1/waitlist/intake [X-Actor-Id, X-Actor-Role]
+  RC --> API : 200 {added}
+  note right of VC : step 2 (intake) is a POST;\nthe server GET below never changes the waitlist
   VC -> API : getWaitlist(modality, actorId, actorRole)
   API -> RC : GET /api/v1/waitlist?modality= [X-Actor-Id, X-Actor-Role]
   alt 200 OK

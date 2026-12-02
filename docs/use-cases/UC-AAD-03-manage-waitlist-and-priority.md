@@ -1,4 +1,4 @@
-# UC-AAD-03 – Manage Waitlist and Priority (C5 v1.2.0)
+# UC-AAD-03 – Manage Waitlist and Priority (C5 v1.4.0)
 
 ## Use Case
 - **UC:** `UC-AAD-03`
@@ -6,7 +6,7 @@
 - **Phase:** Construction
 - **Iteration:** 3
 - **Priority:** Medium
-- **Module:** `sescam-admissions` (C5, v1.2.0)
+- **Module:** `sescam-admissions` (C5, v1.4.0)
 - **Minutes:** [Meeting #4 Minutes](https://github.com/paticama/ISO26-ISO2-A1.01/wiki/Minutes-of-meetings#meeting-4-extraordinary-meeting--requisites-and-use-cases-restructuring)
 - **GitHub Issue:** [#86](https://github.com/paticama/ISO26-ISO2-A1.01/issues/86)
 - **Actor:** Admissions Staff

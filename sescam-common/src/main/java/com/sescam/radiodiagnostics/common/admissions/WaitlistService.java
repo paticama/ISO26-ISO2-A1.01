@@ -7,8 +7,17 @@ package com.sescam.radiodiagnostics.common.admissions;
 public interface WaitlistService {
 
     /**
-     * Steps 1-3: receives the new pending requests (A1 duplicates and A2 missing priority are handled here) and
-     * returns the active entries ordered by priority and waiting time, with their queue positions.
+     * Step 2 (intake): validates the pending requests that are not in the waitlist yet and adds the valid ones.
+     * A1 duplicates and invalid requests are recorded as intake issues; A2 requests without priority are added
+     * as INCOMPLETE. Each order is processed once, so calling it again changes nothing for known orders.
+     *
+     * @return number of new entries added to the waitlist
+     */
+    int receivePendingRequests(String actorId, String actorRole);
+
+    /**
+     * Steps 1 and 3: read-only view of the active entries ordered by priority and waiting time, with their queue
+     * positions, plus the intake issues (A1). It does not change the waitlist.
      *
      * @param modality optional display filter; null or blank returns every modality
      */

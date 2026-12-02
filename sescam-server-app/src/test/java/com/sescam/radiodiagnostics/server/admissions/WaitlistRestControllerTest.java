@@ -62,6 +62,16 @@ class WaitlistRestControllerTest {
     }
 
     @Test
+    void intakeIsAPostAndReturnsHowManyEntriesWereAdded() throws Exception {
+        when(waitlistService.receivePendingRequests("adm-1", "ADMISSIONS_STAFF")).thenReturn(2);
+
+        mockMvc.perform(post("/api/v1/waitlist/intake")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.added").value(2));
+    }
+
+    @Test
     void confirmPassesEntryVersionAndActor() throws Exception {
         when(waitlistService.confirmEntry(any())).thenReturn(entry(WaitlistStatus.CONFIRMED, 2L));
 

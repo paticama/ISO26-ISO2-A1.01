@@ -6,11 +6,12 @@ skinparam classAttributeIconSize 0
 set separator none
 left to right direction
 
-title UC-AAD-03: Design Class Diagram (sescam-common, sescam-admissions, sescam-server-app)\nC5 sescam-admissions v1.2.0 – <<NEW>> = added by AAD-03, the rest already exists
+title UC-AAD-03: Design Class Diagram (sescam-common, sescam-admissions, sescam-server-app)\nC5 sescam-admissions v1.4.0 – <<NEW>> = added by AAD-03, the rest already exists
 
 package "sescam-common contracts (com.sescam.radiodiagnostics.common.admissions)" {
   interface WaitlistService <<NEW>> {
-    + getWaitlist(modality, actorId, actorRole) : WaitlistSnapshotDTO
+    + receivePendingRequests(actorId, actorRole) : int  <<intake, step 2>>
+    + getWaitlist(modality, actorId, actorRole) : WaitlistSnapshotDTO  <<read-only>>
     + confirmEntry(WaitlistActionRequestDTO) : WaitlistEntryDTO
     + correctPriority(CorrectPriorityRequestDTO) : WaitlistEntryDTO
     + removeEntry(WaitlistActionRequestDTO) : WaitlistEntryDTO
@@ -135,7 +136,8 @@ package "sescam-admissions module (com.sescam.radiodiagnostics.admissions)" {
     - accessControlService : AccessControlService
     - auditService : AuditService
     - clock : Clock
-    - receivePendingRequests(actorId) : void
+    - changedCopy(entryId, actorId, change) : WaitlistEntry
+    - saveOrAuditFailure(entry, failedAction, actorId) : void
     - loadEntry(entryId, actorId) : WaitlistEntry
     - toDTO(WaitlistEntry) : WaitlistEntryDTO
   }
@@ -170,6 +172,7 @@ package "sescam-admissions module (com.sescam.radiodiagnostics.admissions)" {
     - status : WaitlistStatus
     - version : long
     + {static} fromPendingRequest(entryId, PendingExamRequestDTO) : WaitlistEntry
+    + copy() : WaitlistEntry
     + confirm(expectedVersion) : void
     + correctPriority(newPriority, reason, expectedVersion, actorId, now) : void
     + remove(expectedVersion) : void
@@ -190,6 +193,7 @@ package "sescam-admissions module (com.sescam.radiodiagnostics.admissions)" {
 package "sescam-server-app (com.sescam.radiodiagnostics.server.admissions)" {
   class WaitlistRestController <<NEW>> {
     - waitlistService : WaitlistService
+    POST /api/v1/waitlist/intake
     GET /api/v1/waitlist?modality=
     POST /api/v1/waitlist/{entryId}/confirm
     POST /api/v1/waitlist/{entryId}/priority-corrections
@@ -265,12 +269,16 @@ note bottom of WaitlistEntry
 end note
 
 note top of WaitlistServiceImpl
-  Every operation: canManageWaitlist first (A5), audit after the change.
+  Every operation: canManageWaitlist first (A5).
+  Audit before change (NFR-11): the change is applied to entry.copy(),
+  audited, then saved; save failure -> compensating ..._FAILED event.
+  getWaitlist is read-only; intake is the explicit receivePendingRequests.
   Transfer checks capacity with ScheduleService.findCompatibleSlots
   (now .. now + capacityLookaheadDays); empty -> CAPACITY_UNAVAILABLE,
   the entry stays CONFIRMED in the queue (A4).
   On transfer, PendingOrderGateway.transferToBooking(orderId, priority)
-  keeps the (corrected) priority for UC-AAD-05.
+  keeps the (corrected) priority for UC-AAD-05. It is called BEFORE
+  saving the entry as transferred; if it fails the entry stays CONFIRMED.
 end note
 
 note bottom of WaitlistExceptionHandler

@@ -30,7 +30,15 @@ public class WaitlistRestController {
         this.waitlistService = waitlistService;
     }
 
-    /** Steps 1-3: active entries in queue order, plus the requests that could not enter (A1). */
+    /** Step 2: receives the new pending requests into the waitlist (explicit, so a GET never changes it). */
+    @PostMapping("/intake")
+    public ResponseEntity<IntakeResult> receivePendingRequests(
+            @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
+            @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
+        return ResponseEntity.ok(new IntakeResult(waitlistService.receivePendingRequests(actorId, actorRole)));
+    }
+
+    /** Steps 1 and 3 (read-only): active entries in queue order, plus the requests that could not enter (A1). */
     @GetMapping
     public ResponseEntity<WaitlistSnapshotDTO> getWaitlist(
             @RequestParam(value = "modality", required = false) String modality,
@@ -82,6 +90,9 @@ public class WaitlistRestController {
         return ResponseEntity.ok(waitlistService.transferToBooking(
                 new WaitlistActionRequestDTO(entryId, version, null, actorId, actorRole)));
     }
+
+    /** JSON answer of the intake: how many new entries were added. */
+    public record IntakeResult(int added) { }
 
     /** JSON body of confirm and transfer. */
     public record VersionPayload(long expectedVersion) { }

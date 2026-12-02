@@ -56,9 +56,33 @@ public class WaitlistEntry {
         this.version = 1L;
     }
 
+    /** Copy constructor used by {@link #copy()}. PriorityCorrection is immutable, so copying the list is enough. */
+    private WaitlistEntry(WaitlistEntry other) {
+        this.entryId = other.entryId;
+        this.orderId = other.orderId;
+        this.patientId = other.patientId;
+        this.examTypeCode = other.examTypeCode;
+        this.examTypeName = other.examTypeName;
+        this.modality = other.modality;
+        this.originalPriority = other.originalPriority;
+        this.requestedAt = other.requestedAt;
+        this.priority = other.priority;
+        this.status = other.status;
+        this.version = other.version;
+        this.corrections.addAll(other.corrections);
+    }
+
     /** Step 2: creates the entry for a valid pending request (WAITING, or INCOMPLETE when it has no priority). */
     public static WaitlistEntry fromPendingRequest(String entryId, PendingExamRequestDTO request) {
         return new WaitlistEntry(entryId, Objects.requireNonNull(request));
+    }
+
+    /**
+     * Independent copy of this entry. The service applies a change to a copy, audits it and only then saves the
+     * copy, so the stored entry never shows a change that has not been audited (NFR-11).
+     */
+    public WaitlistEntry copy() {
+        return new WaitlistEntry(this);
     }
 
     /** Step 4: Admissions Staff confirm the entry after reviewing its priority and queue position. */
