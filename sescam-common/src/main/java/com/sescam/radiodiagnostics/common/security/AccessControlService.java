@@ -61,6 +61,15 @@ public interface AccessControlService {
     }
 
     /**
+     * UC-AAD-03: only admissions roles may view and operate the waitlist (confirm, correct priority, remove,
+     * transfer). Physicians and System Administrators are refused (A5): the administrator configures the priority
+     * policy, but does not operate the queue.
+     */
+    default boolean canManageWaitlist(String actorId, String role) {
+        return canManageBookings(actorId, role);
+    }
+
+    /**
      * Checks whether the authenticated patient may consult their own portal notifications (UC-PAT-03).
      */
     default boolean canConsultNotifications(String actorId, String role) {

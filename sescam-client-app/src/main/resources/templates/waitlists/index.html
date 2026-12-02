@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Waitlist and Priority – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --ok: #1a7f37; --bg: #f6f8fa; --warn: #9a6700; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        main { padding: 16px; max-width: 1300px; margin: 0 auto; }
+        form { margin: 0; }
+        .filter { display: flex; align-items: end; gap: 12px; margin: 16px 0; }
+        label { display: grid; gap: 4px; }
+        input, select, button { padding: 6px; border: 1px solid var(--border); border-radius: 4px; }
+        button { background: #0969da; color: white; cursor: pointer; }
+        button.secondary { background: #57606a; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+        th { background: var(--bg); }
+        .error { padding: 12px; color: var(--error); border: 1px solid var(--error); border-radius: 6px; margin: 8px 0; }
+        .ok { padding: 12px; color: var(--ok); border: 1px solid var(--ok); border-radius: 6px; margin: 8px 0; }
+        .incomplete { background: #fff8c5; }
+        .tag { font-size: .85em; color: var(--warn); font-weight: 600; }
+        .actions { display: grid; gap: 8px; min-width: 230px; }
+        .actions form { display: grid; gap: 4px; }
+        .history { font-size: .85em; color: #57606a; margin: 4px 0 0; padding-left: 16px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Waitlist and Priority (UC-AAD-03)</h1>
+    <a th:href="@{/bookings}">Admissions bookings (UC-AAD-05)</a> ·
+    <a th:href="@{/worklist}">Daily worklist (UC-AAD-04)</a>
+</header>
+<main>
+    <!-- A5: roles without admissions permission do not see the queue or its actions -->
+    <div th:if="${accessDenied}" class="error" role="alert" id="waitlist-access-denied">
+        Your role is not authorized to manage the waitlist.
+    </div>
+    <div th:if="${failure != null}" class="error" role="alert" id="waitlist-failure" th:text="${failure}"></div>
+    <div th:if="${actionError != null}" class="error" role="alert" id="waitlist-action-error" th:text="${actionError}"></div>
+    <div th:if="${actionMessage != null}" class="ok" role="status" id="waitlist-action-message">
+        <span th:text="${actionMessage}"></span>
+        <a th:if="${transferredOrderId != null}" th:href="@{/bookings}">
+            Book order <span th:text="${transferredOrderId}"></span> now
+        </a>
+    </div>
+
+    <th:block th:unless="${accessDenied}">
+        <form method="get" th:action="@{/waitlist}" class="filter" id="waitlist-filter-form">
+            <label>Modality <input type="text" name="modality" th:value="${modality}" placeholder="all"/></label>
+            <button type="submit">Refresh waitlist</button>
+        </form>
+
+        <!-- A1: requests that were not added (duplicate or invalid data) -->
+        <section th:if="${!intakeIssues.isEmpty()}" id="waitlist-intake-issues">
+            <h2>Requests not added to the waitlist</h2>
+            <ul>
+                <li th:each="issue : ${intakeIssues}">
+                    Order <strong th:text="${issue.orderId()}"></strong>
+                    (patient <span th:text="${issue.patientId()}"></span>):
+                    <span th:text="${issue.code()}"></span>
+                    <span th:if="${issue.existingEntryId() != null}">
+                        – already in the waitlist as <strong th:text="${issue.existingEntryId()}"></strong>
+                    </span>
+                </li>
+            </ul>
+        </section>
+
+        <table aria-label="Waitlist">
+            <thead>
+            <tr>
+                <th>Position</th><th>Priority</th><th>Waiting since</th><th>Examination</th>
+                <th>Modality</th><th>Patient</th><th>Order</th><th>State</th><th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="entry : ${entries}" th:classappend="${entry.status().name() == 'INCOMPLETE'} ? 'incomplete'">
+                <td th:text="${entry.queuePosition() != null} ? ${entry.queuePosition()} : '–'"></td>
+                <td>
+                    <span th:text="${entry.priority() != null} ? ${entry.priority()} : 'missing'"></span>
+                    <!-- A3: correction history -->
+                    <ul class="history" th:if="${!entry.corrections().isEmpty()}">
+                        <li th:each="c : ${entry.corrections()}"
+                            th:text="${c.previousPriority()} + ' → ' + ${c.newPriority()} + ' by ' + ${c.correctedBy()} + ': ' + ${c.reason()}"></li>
+                    </ul>
+                </td>
+                <td th:text="${entry.requestedAt()}"></td>
+                <td th:text="${entry.examTypeName()}"></td>
+                <td th:text="${entry.modality()}"></td>
+                <td th:text="${entry.patientId()}"></td>
+                <td th:text="${entry.orderId()}"></td>
+                <td>
+                    <span th:text="${entry.status()}"></span>
+                    <span class="tag" th:if="${entry.status().name() == 'INCOMPLETE'}">Priority missing: cannot be promoted</span>
+                </td>
+                <td class="actions">
+                    <form method="post" th:if="${entry.status().name() == 'WAITING'}"
+                          th:action="@{/waitlist/{id}/confirm(id=${entry.entryId()})}">
+                        <input type="hidden" name="expectedVersion" th:value="${entry.version()}"/>
+                        <input type="hidden" name="modality" th:value="${modality}"/>
+                        <button type="submit">Confirm</button>
+                    </form>
+                    <form method="post" th:if="${entry.status().name() == 'CONFIRMED'}"
+                          th:action="@{/waitlist/{id}/transfer(id=${entry.entryId()})}">
+                        <input type="hidden" name="expectedVersion" th:value="${entry.version()}"/>
+                        <input type="hidden" name="modality" th:value="${modality}"/>
+                        <button type="submit">Transfer to booking</button>
+                    </form>
+                    <form method="post" th:action="@{/waitlist/{id}/priority(id=${entry.entryId()})}">
+                        <input type="hidden" name="expectedVersion" th:value="${entry.version()}"/>
+                        <input type="hidden" name="modality" th:value="${modality}"/>
+                        <label>New priority
+                            <select name="newPriority" required>
+                                <option value="">–</option>
+                                <option th:each="p : ${priorityOptions}" th:value="${p.name()}" th:text="${p}"></option>
+                            </select>
+                        </label>
+                        <input type="text" name="reason" maxlength="500" placeholder="Reason (required)" required/>
+                        <button type="submit" class="secondary">Correct priority</button>
+                    </form>
+                    <form method="post" th:action="@{/waitlist/{id}/remove(id=${entry.entryId()})}">
+                        <input type="hidden" name="expectedVersion" th:value="${entry.version()}"/>
+                        <input type="hidden" name="modality" th:value="${modality}"/>
+                        <input type="text" name="reason" maxlength="500" placeholder="Reason (required)" required/>
+                        <button type="submit" class="secondary">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            <tr th:if="${entries.isEmpty() and failure == null}">
+                <td colspan="9">No pending examination requests in the waitlist.</td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</main>
+</body>
+</html>
