@@ -35,7 +35,10 @@ public class WaitlistViewController {
         this.apiClient = apiClient;
     }
 
-    /** Steps 1-3: shows the queue in order, INCOMPLETE entries (A2) and rejected requests (A1). */
+    /**
+     * Steps 1-3: receives the new pending requests (intake, POST) and shows the queue in order,
+     * INCOMPLETE entries (A2) and rejected requests (A1).
+     */
     @GetMapping
     public String index(@RequestParam(value = "modality", required = false) String modality,
                         @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
@@ -52,6 +55,8 @@ public class WaitlistViewController {
             return WAITLIST_VIEW;
         }
         try {
+            // Step 2 (intake) first, as an explicit POST; then the read-only view of the queue.
+            apiClient.receivePendingRequests(actorId, actorRole);
             WaitlistSnapshotDTO snapshot = apiClient.getWaitlist(modality, actorId, actorRole);
             model.addAttribute("entries", snapshot.entries());
             model.addAttribute("intakeIssues", snapshot.intakeIssues());

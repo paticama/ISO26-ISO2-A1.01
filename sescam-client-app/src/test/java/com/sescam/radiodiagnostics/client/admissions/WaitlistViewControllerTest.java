@@ -63,6 +63,10 @@ class WaitlistViewControllerTest {
                 .andExpect(content().string(containsString("Priority missing: cannot be promoted")))
                 .andExpect(content().string(containsString("already in the waitlist as")))
                 .andExpect(content().string(containsString("Confirm")));
+        // Intake (POST) first, then the read-only GET.
+        org.mockito.InOrder inOrder = org.mockito.Mockito.inOrder(apiClient);
+        inOrder.verify(apiClient).receivePendingRequests(STAFF, ROLE);
+        inOrder.verify(apiClient).getWaitlist("CT", STAFF, ROLE);
     }
 
     @Test

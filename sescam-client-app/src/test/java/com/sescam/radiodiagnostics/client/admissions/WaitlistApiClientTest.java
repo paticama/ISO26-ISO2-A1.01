@@ -63,6 +63,18 @@ class WaitlistApiClientTest {
     }
 
     @Test
+    void intakeIsAPostToTheIntakeEndpoint() {
+        server.expect(requestTo(BASE + "/intake")).andExpect(method(HttpMethod.POST))
+                .andExpect(header("X-Actor-Id", "adm-1"))
+                .andRespond(withSuccess("{\"added\":2}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE + "/intake")).andRespond(withSuccess());
+
+        assertEquals(2, client.receivePendingRequests("adm-1", "ADMISSIONS_STAFF"));
+        assertEquals(0, client.receivePendingRequests("adm-1", "ADMISSIONS_STAFF"));
+        server.verify();
+    }
+
+    @Test
     void getsTheWholeWaitlistWithoutModality() throws Exception {
         server.expect(requestTo(BASE)).andExpect(header("X-Actor-Id", ""))
                 .andRespond(withSuccess(mapper.writeValueAsString(new WaitlistSnapshotDTO(List.of(), List.of())),

@@ -37,7 +37,19 @@ public class WaitlistApiClient {
         this.objectMapper = objectMapper;
     }
 
-    /** Steps 1-3: active entries in queue order and the requests that could not enter (A1). */
+    /** Step 2: asks the server to receive the new pending requests (POST, the server GET never changes data). */
+    public int receivePendingRequests(String actorId, String actorRole) {
+        IntakeResult result = call(() -> restClient.post()
+                .uri(WAITLIST_PATH + "/intake")
+                .header("X-Actor-Id", nullToEmpty(actorId))
+                .header("X-Actor-Role", nullToEmpty(actorRole))
+                .retrieve()
+                .onStatus(HttpStatusCode::isError, (req, res) -> { throw toException(res); })
+                .body(IntakeResult.class));
+        return result == null ? 0 : result.added();
+    }
+
+    /** Steps 1 and 3 (read-only): active entries in queue order and the requests that could not enter (A1). */
     public WaitlistSnapshotDTO getWaitlist(String modality, String actorId, String actorRole) {
         return call(() -> restClient.get()
                 .uri(uriBuilder -> {
@@ -72,6 +84,9 @@ public class WaitlistApiClient {
     public WaitlistEntryDTO transferToBooking(String entryId, long expectedVersion, String actorId, String actorRole) {
         return post(entryId, "/transfer-to-booking", new VersionPayload(expectedVersion), actorId, actorRole);
     }
+
+    /** JSON answer of the intake: how many new entries were added. */
+    public record IntakeResult(int added) { }
 
     /** JSON body of confirm and transfer. */
     public record VersionPayload(long expectedVersion) { }
