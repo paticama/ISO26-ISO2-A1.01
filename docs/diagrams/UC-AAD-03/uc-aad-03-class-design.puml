@@ -1,0 +1,291 @@
+@startuml uc-aad-03-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+set separator none
+left to right direction
+
+title UC-AAD-03: Design Class Diagram (sescam-common, sescam-admissions, sescam-server-app)\nC5 sescam-admissions v1.4.0 – <<NEW>> = added by AAD-03, the rest already exists
+
+package "sescam-common contracts (com.sescam.radiodiagnostics.common.admissions)" {
+  interface WaitlistService <<NEW>> {
+    + receivePendingRequests(actorId, actorRole) : int  <<intake, step 2>>
+    + getWaitlist(modality, actorId, actorRole) : WaitlistSnapshotDTO  <<read-only>>
+    + confirmEntry(WaitlistActionRequestDTO) : WaitlistEntryDTO
+    + correctPriority(CorrectPriorityRequestDTO) : WaitlistEntryDTO
+    + removeEntry(WaitlistActionRequestDTO) : WaitlistEntryDTO
+    + transferToBooking(WaitlistActionRequestDTO) : WaitlistEntryDTO
+  }
+
+  class WaitlistSnapshotDTO <<record, NEW>> {
+    + entries : List<WaitlistEntryDTO>
+    + intakeIssues : List<WaitlistIntakeIssueDTO>
+  }
+  class WaitlistEntryDTO <<record, NEW>> {
+    + entryId : String
+    + orderId : String
+    + patientId : String
+    + examTypeCode : String
+    + examTypeName : String
+    + modality : String
+    + priority : PriorityLevel
+    + originalPriority : PriorityLevel
+    + requestedAt : Instant
+    + status : WaitlistStatus
+    + queuePosition : Integer
+    + version : long
+    + corrections : List<PriorityCorrectionDTO>
+  }
+  class PriorityCorrectionDTO <<record, NEW>> {
+    + previousPriority : PriorityLevel
+    + newPriority : PriorityLevel
+    + reason : String
+    + correctedBy : String
+    + correctedAt : Instant
+  }
+  class WaitlistIntakeIssueDTO <<record, NEW>> {
+    + orderId : String
+    + patientId : String
+    + code : WaitlistErrorCode
+    + existingEntryId : String
+    + detectedAt : Instant
+  }
+  class WaitlistActionRequestDTO <<record, NEW>> {
+    + entryId : String
+    + expectedVersion : long
+    + reason : String
+    + actorId : String
+    + actorRole : String
+  }
+  class CorrectPriorityRequestDTO <<record, NEW>> {
+    + entryId : String
+    + newPriority : PriorityLevel
+    + expectedVersion : long
+    + reason : String
+    + actorId : String
+    + actorRole : String
+  }
+
+  enum WaitlistStatus <<NEW>> {
+    WAITING
+    INCOMPLETE
+    CONFIRMED
+    TRANSFERRED_TO_BOOKING
+    REMOVED
+  }
+  enum WaitlistErrorCode <<NEW>> {
+    DUPLICATE_WAITLIST_ENTRY
+    MISSING_PRIORITY
+    INVALID_REQUEST_STATE
+    CAPACITY_UNAVAILABLE
+    UNAUTHORIZED_OPERATION
+    INVALID_WAITLIST_DATA
+    WAITLIST_ENTRY_NOT_FOUND
+  }
+  class WaitlistException <<exception, NEW>> {
+    - code : WaitlistErrorCode
+    + getCode() : WaitlistErrorCode
+  }
+
+  interface WaitlistPolicyGateway <<NEW>> {
+    + priorityOrder() : List<PriorityLevel>
+    + capacityLookaheadDays() : int
+  }
+  interface PendingOrderGateway {
+    + listPendingOrders() : List<PendingExamRequestDTO>
+    + findByOrderId(orderId) : Optional<PendingExamRequestDTO>
+    + transferToBooking(orderId, PriorityLevel) : void  <<default, NEW>>
+  }
+  interface PatientEligibilityGateway {
+    + isPatientEligible(patientId) : boolean
+  }
+  class PendingExamRequestDTO <<record>> {
+    + orderId, patientId
+    + examTypeCode, examTypeName, modality
+    + priority : PriorityLevel
+    + orderedAt : Instant
+  }
+}
+
+package "sescam-common (other packages)" {
+  enum "PriorityLevel\n(common.orders)" as PL {
+    STAT_URGENT
+    PREFERENTIAL
+    ROUTINE
+  }
+  interface "ScheduleService\n(common.schedules, C3)" as SS {
+    + findCompatibleSlots(modality, from, to) : List<SlotDTO>
+  }
+  interface "AccessControlService\n(common.security, C1)" as ACS {
+    + canManageWaitlist(actorId, role) : boolean  <<default, NEW>>
+  }
+  interface "AuditService\n(common.security, C1)" as AUS {
+    + recordEvent(AuditEventDTO) : void
+  }
+}
+
+package "sescam-admissions module (com.sescam.radiodiagnostics.admissions)" {
+  class WaitlistServiceImpl <<NEW>> {
+    - waitlistRepository : WaitlistRepository
+    - pendingOrderGateway : PendingOrderGateway
+    - patientEligibilityGateway : PatientEligibilityGateway
+    - scheduleService : ScheduleService
+    - policyGateway : WaitlistPolicyGateway
+    - ordering : WaitlistOrdering
+    - accessControlService : AccessControlService
+    - auditService : AuditService
+    - clock : Clock
+    - changedCopy(entryId, actorId, change) : WaitlistEntry
+    - saveOrAuditFailure(entry, failedAction, actorId) : void
+    - loadEntry(entryId, actorId) : WaitlistEntry
+    - toDTO(WaitlistEntry) : WaitlistEntryDTO
+  }
+  class WaitlistOrdering <<NEW>> {
+    - policy : WaitlistPolicyGateway
+    + comparator() : Comparator<WaitlistEntry>
+    + order(List<WaitlistEntry>) : List<WaitlistEntry>
+    + positions(List<WaitlistEntry>) : Map<String, Integer>
+  }
+  interface WaitlistRepository <<NEW>> {
+    + save(WaitlistEntry) : WaitlistEntry
+    + findById(entryId) : Optional<WaitlistEntry>
+    + findByOrderId(orderId) : Optional<WaitlistEntry>
+    + findActive() : List<WaitlistEntry>
+    + findActiveByPatientAndExam(patientId, examTypeCode) : Optional<WaitlistEntry>
+    + saveIntakeIssue(WaitlistIntakeIssueDTO) : void
+    + hasIntakeIssue(orderId) : boolean
+    + findIntakeIssues() : List<WaitlistIntakeIssueDTO>
+  }
+  class InMemoryWaitlistRepository <<NEW>>
+  class DefaultWaitlistPolicyGateway <<NEW>>
+  class InMemoryPendingOrderGateway {
+    + transferToBooking(orderId, PriorityLevel) : void  <<NEW>>
+  }
+
+  class WaitlistEntry <<entity, NEW>> {
+    - entryId, orderId, patientId
+    - examTypeCode, examTypeName, modality
+    - priority : PriorityLevel
+    - originalPriority : PriorityLevel
+    - requestedAt : Instant
+    - status : WaitlistStatus
+    - version : long
+    + {static} fromPendingRequest(entryId, PendingExamRequestDTO) : WaitlistEntry
+    + copy() : WaitlistEntry
+    + confirm(expectedVersion) : void
+    + correctPriority(newPriority, reason, expectedVersion, actorId, now) : void
+    + remove(expectedVersion) : void
+    + requireTransferable(expectedVersion) : void
+    + transferToBooking(expectedVersion) : void
+    + isActive() : boolean
+    + isQueued() : boolean
+    + toDTO(queuePosition) : WaitlistEntryDTO
+  }
+  class PriorityCorrection <<entity, NEW>> {
+    - previousPriority, newPriority : PriorityLevel
+    - reason, correctedBy : String
+    - correctedAt : Instant
+    + toDTO() : PriorityCorrectionDTO
+  }
+}
+
+package "sescam-server-app (com.sescam.radiodiagnostics.server.admissions)" {
+  class WaitlistRestController <<NEW>> {
+    - waitlistService : WaitlistService
+    POST /api/v1/waitlist/intake
+    GET /api/v1/waitlist?modality=
+    POST /api/v1/waitlist/{entryId}/confirm
+    POST /api/v1/waitlist/{entryId}/priority-corrections
+    POST /api/v1/waitlist/{entryId}/remove
+    POST /api/v1/waitlist/{entryId}/transfer-to-booking
+  }
+  class WaitlistExceptionHandler <<NEW>> {
+    + handle(WaitlistException) : ResponseEntity<WaitlistErrorResponse>
+    ~ {static} statusFor(WaitlistErrorCode) : HttpStatus
+  }
+  class WaitlistWiringConfig <<NEW>> {
+    + waitlistRepository()
+    + waitlistPolicyGateway()
+    + waitlistService(...)
+  }
+}
+
+WaitlistRestController --> WaitlistService
+WaitlistExceptionHandler ..> WaitlistException
+WaitlistWiringConfig ..> WaitlistServiceImpl : creates
+
+WaitlistServiceImpl ..|> WaitlistService
+WaitlistServiceImpl --> WaitlistRepository
+WaitlistServiceImpl --> WaitlistOrdering
+WaitlistServiceImpl --> PendingOrderGateway
+WaitlistServiceImpl --> PatientEligibilityGateway
+WaitlistServiceImpl --> SS
+WaitlistServiceImpl --> ACS
+WaitlistServiceImpl --> AUS
+WaitlistServiceImpl ..> WaitlistEntry : creates
+WaitlistServiceImpl ..> WaitlistException : <<throws>>
+WaitlistOrdering --> WaitlistPolicyGateway
+WaitlistRepository <|.. InMemoryWaitlistRepository
+WaitlistPolicyGateway <|.. DefaultWaitlistPolicyGateway
+PendingOrderGateway <|.. InMemoryPendingOrderGateway
+InMemoryWaitlistRepository o-- WaitlistEntry
+
+WaitlistEntry "1" *-- "0..*" PriorityCorrection
+WaitlistEntry --> WaitlistStatus
+WaitlistEntry --> PL
+WaitlistEntry ..> WaitlistException : <<throws>>
+
+WaitlistSnapshotDTO o-- "0..*" WaitlistEntryDTO
+WaitlistSnapshotDTO o-- "0..*" WaitlistIntakeIssueDTO
+WaitlistEntryDTO o-- "0..*" PriorityCorrectionDTO
+WaitlistException --> WaitlistErrorCode
+
+' Layout only: stack the contracts so the diagram stays narrow
+WaitlistService -[hidden]down- WaitlistSnapshotDTO
+WaitlistSnapshotDTO -[hidden]right- WaitlistEntryDTO
+WaitlistSnapshotDTO -[hidden]down- WaitlistActionRequestDTO
+WaitlistActionRequestDTO -[hidden]right- CorrectPriorityRequestDTO
+WaitlistActionRequestDTO -[hidden]down- WaitlistStatus
+WaitlistStatus -[hidden]right- WaitlistErrorCode
+
+note bottom of WaitlistOrdering
+  1. priority rank = index in policy.priorityOrder()
+     (STAT_URGENT, PREFERENTIAL, ROUTINE)
+  2. requestedAt ascending (longest waiting first)
+  3. orderId (tie-break, deterministic)
+  Positions 1..n only for WAITING / CONFIRMED;
+  INCOMPLETE entries go last with no position (A2).
+end note
+
+note bottom of WaitlistEntry
+  confirm: WAITING -> CONFIRMED
+  correctPriority: WAITING / CONFIRMED / INCOMPLETE,
+    INCOMPLETE -> WAITING, other states keep their state
+  remove: any active state -> REMOVED
+  transferToBooking: CONFIRMED -> TRANSFERRED_TO_BOOKING
+  Wrong state or stale version -> INVALID_REQUEST_STATE,
+  no priority -> MISSING_PRIORITY (A2).
+end note
+
+note top of WaitlistServiceImpl
+  Every operation: canManageWaitlist first (A5).
+  Audit before change (NFR-11): the change is applied to entry.copy(),
+  audited, then saved; save failure -> compensating ..._FAILED event.
+  getWaitlist is read-only; intake is the explicit receivePendingRequests.
+  Transfer checks capacity with ScheduleService.findCompatibleSlots
+  (now .. now + capacityLookaheadDays); empty -> CAPACITY_UNAVAILABLE,
+  the entry stays CONFIRMED in the queue (A4).
+  On transfer, PendingOrderGateway.transferToBooking(orderId, priority)
+  keeps the (corrected) priority for UC-AAD-05. It is called BEFORE
+  saving the entry as transferred; if it fails the entry stays CONFIRMED.
+end note
+
+note bottom of WaitlistExceptionHandler
+  UNAUTHORIZED_OPERATION -> 403
+  WAITLIST_ENTRY_NOT_FOUND -> 404
+  INVALID_WAITLIST_DATA -> 400
+  MISSING_PRIORITY, INVALID_REQUEST_STATE,
+  CAPACITY_UNAVAILABLE, DUPLICATE_WAITLIST_ENTRY -> 409
+end note
+@enduml

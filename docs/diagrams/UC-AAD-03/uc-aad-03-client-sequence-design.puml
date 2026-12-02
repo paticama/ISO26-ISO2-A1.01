@@ -1,0 +1,91 @@
+@startuml uc-aad-03-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+hide footbox
+
+title UC-AAD-03: Design Sequence Diagram – client slice (sescam-client-app)\nC5 sescam-admissions v1.4.0
+
+actor "Admissions Staff" as Staff
+participant "WaitlistViewController\n(client-app)" as VC
+participant "WaitlistActionForm" as F
+participant "WaitlistApiClient\n(client-app)" as API
+participant "WaitlistRestController\n(server-app, see server diagram)" as RC
+
+== Steps 1-3: open waitlist (+A1, A2, A5) ==
+Staff -> VC : GET /waitlist?modality=
+alt role without admissions permission (A5)
+  VC --> Staff : waitlists/index.html + "not authorized" (no server call)
+else admissions role
+  VC -> API : receivePendingRequests(actorId, actorRole)
+  API -> RC : POST /api/v1/waitlist/intake [X-Actor-Id, X-Actor-Role]
+  RC --> API : 200 {added}
+  note right of VC : step 2 (intake) is a POST;\nthe server GET below never changes the waitlist
+  VC -> API : getWaitlist(modality, actorId, actorRole)
+  API -> RC : GET /api/v1/waitlist?modality= [X-Actor-Id, X-Actor-Role]
+  alt 200 OK
+    RC --> API : WaitlistSnapshotDTO
+    API --> VC : snapshot
+    VC --> Staff : waitlists/index.html\nqueue in order with positions,\nINCOMPLETE rows marked (A2),\nrejected requests with existing entry (A1)
+  else 403 / 503
+    API --> VC : throw WaitlistClientException(code)
+    VC --> Staff : index.html + error message, empty queue
+  end
+end
+
+== Step 4: confirm ==
+Staff -> VC : POST /waitlist/{entryId}/confirm [expectedVersion]
+VC -> API : confirm(entryId, expectedVersion, actorId, actorRole)
+API -> RC : POST /api/v1/waitlist/{entryId}/confirm
+alt 200 OK
+  RC --> API : WaitlistEntryDTO (CONFIRMED)
+  VC --> Staff : redirect /waitlist + "Entry confirmed"
+else 409 MISSING_PRIORITY (A2) / INVALID_REQUEST_STATE
+  API --> VC : throw WaitlistClientException(code)
+  VC --> Staff : redirect /waitlist + error (queue reloaded)
+end
+
+== A3: priority correction ==
+Staff -> VC : POST /waitlist/{entryId}/priority [newPriority, reason, expectedVersion]
+VC -> F : validateCorrection()
+alt priority not valid or reason blank
+  VC --> Staff : redirect /waitlist + field error (nothing sent)
+else valid
+  VC -> F : toCorrectionPayload()
+  VC -> API : correctPriority(entryId, PriorityCorrectionPayload, actorId, actorRole)
+  API -> RC : POST /api/v1/waitlist/{entryId}/priority-corrections
+  alt 200 OK
+    RC --> API : WaitlistEntryDTO (new priority + correction history)
+    VC --> Staff : redirect /waitlist + "Priority corrected"
+  else 403 UNAUTHORIZED_OPERATION (A5) / 409 / 400
+    API --> VC : throw WaitlistClientException(code)
+    VC --> Staff : redirect /waitlist + error, queue unchanged
+  end
+end
+
+== Removal ==
+Staff -> VC : POST /waitlist/{entryId}/remove [reason, expectedVersion]
+VC -> F : validateRemoval()
+alt reason blank
+  VC --> Staff : redirect /waitlist + field error (nothing sent)
+else valid
+  VC -> API : remove(entryId, RemovalPayload, actorId, actorRole)
+  API -> RC : POST /api/v1/waitlist/{entryId}/remove
+  RC --> API : WaitlistEntryDTO (REMOVED)
+  VC --> Staff : redirect /waitlist + "Entry removed"
+end
+
+== Steps 6-7: transfer to booking (+A2, A4) ==
+Staff -> VC : POST /waitlist/{entryId}/transfer [expectedVersion]
+VC -> API : transferToBooking(entryId, expectedVersion, actorId, actorRole)
+API -> RC : POST /api/v1/waitlist/{entryId}/transfer-to-booking
+alt 200 OK
+  RC --> API : WaitlistEntryDTO (TRANSFERRED_TO_BOOKING)
+  VC --> Staff : redirect /waitlist + "Sent to booking" + link to /bookings (UC-AAD-05)
+else 409 CAPACITY_UNAVAILABLE (A4)
+  API --> VC : throw WaitlistClientException(CAPACITY_UNAVAILABLE)
+  VC --> Staff : redirect /waitlist + "No capacity: the request keeps waiting"
+else 409 MISSING_PRIORITY (A2) / INVALID_REQUEST_STATE
+  API --> VC : throw WaitlistClientException(code)
+  VC --> Staff : redirect /waitlist + error
+end
+@enduml
