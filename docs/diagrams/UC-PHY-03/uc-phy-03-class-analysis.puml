@@ -1,0 +1,72 @@
+@startuml uc-phy-03-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules (C4 v1.2.0)\nAnalysis Class Diagram
+
+actor Physician
+
+class "OrderTrackingView" as view <<boundary>>
+class "ExecutionScheduleView" as schedView <<boundary>>
+class "OrderTrackingController" as ctrl <<control>>
+class "OrderStatusSynchronizer" as sync <<control>>
+
+class DiagnosticOrder <<entity>> {
+  orderNumber
+  patientId
+  examType / modality
+  priority
+  clinicalIndication
+  clinicalJustification
+  status
+  cancellationReason
+  version
+}
+class "OrderHistoryEntry" as hist <<entity>> {
+  at
+  event
+  fromStatus / toStatus
+  actorId
+  detail
+}
+class "AssignedAppointment" as appt <<entity>> {
+  bookingId
+  slotId
+  scheduledStart
+}
+class "ExecutionSchedule" as sched <<entity>> {
+  date
+  modality / room / location
+  start / end
+  free capacity
+}
+
+class "Booking (C5)" as booking <<entity>>
+class "Schedule (C3)" as c3 <<entity>>
+class "Procedure execution / report (C7)" as c7 <<entity>>
+class "Audit trail (C1)" as audit <<entity>>
+
+Physician -- view
+Physician -- schedView
+view ..> ctrl
+schedView ..> ctrl
+ctrl --> DiagnosticOrder : lists, filters,\nmodifies, cancels
+ctrl ..> sched : consults
+sched ..> c3 : read from
+ctrl ..> audit : records every\nchange / refusal
+ctrl ..> booking : releases slot (3a)
+sync --> DiagnosticOrder : updates status
+booking ..> sync : booked / cancelled
+c7 ..> sync : executed / reported
+DiagnosticOrder "1" *-- "1..*" hist : tracking history
+DiagnosticOrder "1" o-- "0..1" appt : assigned slot
+
+note bottom of DiagnosticOrder
+  Statuses of the spec mapped to OrderStatus:
+  Ordered = PENDING_SCHEDULING, Scheduled = SCHEDULED,
+  Completed = EXECUTED_PENDING_REPORT (or INCOMPLETE_INCIDENT),
+  Reported = REPORTED, Cancelled = CANCELLED.
+  Only PENDING_SCHEDULING and SCHEDULED can be modified or cancelled.
+end note
+@enduml

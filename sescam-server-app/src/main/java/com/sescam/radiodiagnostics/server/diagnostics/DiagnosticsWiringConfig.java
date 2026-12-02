@@ -16,7 +16,6 @@ import com.sescam.radiodiagnostics.diagnostics.internal.InMemoryPacsGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.InMemoryScheduledProcedureGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpEhrDiagnosticHistoryGateway;
 import com.sescam.radiodiagnostics.diagnostics.internal.NoOpFhirDiagnosticReportGateway;
-import com.sescam.radiodiagnostics.diagnostics.internal.NoOpProcedureEventPublisher;
 import com.sescam.radiodiagnostics.diagnostics.repository.ExecutionRepository;
 import com.sescam.radiodiagnostics.diagnostics.repository.InMemoryExecutionRepository;
 import com.sescam.radiodiagnostics.diagnostics.repository.InMemoryReportRepository;
@@ -24,6 +23,7 @@ import com.sescam.radiodiagnostics.diagnostics.repository.ReportRepository;
 import com.sescam.radiodiagnostics.diagnostics.service.DiagnosticReportingServiceImpl;
 import com.sescam.radiodiagnostics.diagnostics.service.PatientHistoryServiceImpl;
 import com.sescam.radiodiagnostics.diagnostics.service.ProcedureExecutionServiceImpl;
+import com.sescam.radiodiagnostics.server.orders.OrderStatusEventBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -47,8 +47,9 @@ public class DiagnosticsWiringConfig {
     }
 
     @Bean
-    public ProcedureEventPublisher procedureEventPublisher() {
-        return new NoOpProcedureEventPublisher();
+    public ProcedureEventPublisher procedureEventPublisher(OrderStatusEventBridge orderStatusEventBridge) {
+        // UC-PHY-03: the order in C4 follows its execution. Admissions does not subscribe yet.
+        return orderStatusEventBridge::onExecutionRecorded;
     }
 
     @Bean
@@ -77,8 +78,13 @@ public class DiagnosticsWiringConfig {
     }
 
     @Bean
-    public ReportEventPublisher reportEventPublisher(NotificationService notificationService) {
-        return notificationService::handleReportAvailable;
+    public ReportEventPublisher reportEventPublisher(NotificationService notificationService,
+                                                     OrderStatusEventBridge orderStatusEventBridge) {
+        return event -> {
+            notificationService.handleReportAvailable(event);
+            // UC-PHY-03: the order in C4 becomes REPORTED.
+            orderStatusEventBridge.onReportAvailable(event);
+        };
     }
 
     @Bean

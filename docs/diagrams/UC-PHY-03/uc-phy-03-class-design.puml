@@ -1,0 +1,105 @@
+@startuml uc-phy-03-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules - Server Design Class Diagram (C4 v1.2.0)
+
+package "sescam-common :: common.orders" {
+  interface OrderTrackingService {
+    + listMyOrders(OrderFilterDTO, actorId, actorRole) : List<OrderResponseDTO>
+    + getOrderTracking(orderId, actorId, actorRole) : OrderTrackingDTO
+    + updatePendingOrder(UpdateOrderRequestDTO) : OrderTrackingDTO
+    + cancelOrder(CancelOrderRequestDTO) : OrderTrackingDTO
+    + consultExecutionSchedules(ExecutionScheduleQueryDTO, actorId, actorRole) : List<ExecutionScheduleDTO>
+  }
+  interface OrderStatusSync {
+    + onAppointmentAssigned(orderId, bookingId, slotId, scheduledStart, at)
+    + onAppointmentReleased(orderId, bookingId, at)
+    + onProcedureExecuted(orderId, completed, detail, at)
+    + onReportAvailable(orderId, at)
+  }
+  interface OrderBookingGateway <<port>> {
+    + releaseAppointment(orderId, bookingId, reason)
+  }
+  class OrderFilterDTO <<record>> {
+    status; from; to; patientId; modality; priority
+  }
+  class OrderTrackingDTO <<record>> {
+    order : OrderResponseDTO
+    appointment : AssignedAppointmentDTO
+    history : List<OrderHistoryEntryDTO>
+    modifiable : boolean
+  }
+  class UpdateOrderRequestDTO <<record>>
+  class CancelOrderRequestDTO <<record>>
+  class ExecutionScheduleQueryDTO <<record>> {
+    from; to; modality; locationId
+    MAX_DAYS = 14
+  }
+  class ExecutionScheduleDTO <<record>>
+  class OrderNotFoundException
+  class OrderNotModifiableException
+  class ConcurrentOrderChangeException
+  class AppointmentReleaseException
+}
+
+package "sescam-orders" {
+  class OrderTrackingServiceImpl
+  class DiagnosticOrder {
+    - status : OrderStatus
+    - appointment : AssignedAppointmentDTO
+    - history : List<OrderHistoryEntryDTO>
+    + isModifiable() : boolean
+    + changesFor(...) : List<String>
+    + modify(...) / cancel(reason, actorId, at)
+    + assignAppointment(...) / releaseAppointment(...)
+    + recordExecution(...) / recordReport(at)
+    + toTrackingDTO() : OrderTrackingDTO
+  }
+  interface OrderRepository {
+    + findByOrderedBy(actorId) : List<DiagnosticOrder>
+  }
+  class NoOpOrderBookingGateway
+}
+
+package "sescam-server-app :: server.orders" {
+  class OrderTrackingRestController
+  class OrderTrackingExceptionHandler
+  class OrderStatusEventBridge <<component>> {
+    + onBookingChanged(BookingChangedEvent)
+    + onExecutionRecorded(ProcedureExecutionEvent)
+    + onReportAvailable(ReportAvailabilityEvent)
+  }
+  class BookingServiceOrderGateway
+}
+
+interface "AccessControlService (C1)" as acl
+interface "AuditService (C1)" as audit
+interface "ScheduleService (C3)" as c3
+interface "BookingService (C5)" as c5
+
+OrderTrackingServiceImpl ..|> OrderTrackingService
+OrderTrackingServiceImpl ..|> OrderStatusSync
+OrderTrackingServiceImpl --> OrderRepository
+OrderTrackingServiceImpl --> OrderBookingGateway
+OrderTrackingServiceImpl --> acl
+OrderTrackingServiceImpl --> audit
+OrderTrackingServiceImpl --> c3
+OrderRepository --> DiagnosticOrder
+NoOpOrderBookingGateway ..|> OrderBookingGateway
+BookingServiceOrderGateway ..|> OrderBookingGateway
+BookingServiceOrderGateway --> c5 : @Lazy (avoids C4/C5 cycle)
+OrderTrackingRestController --> OrderTrackingService
+OrderStatusEventBridge --> OrderStatusSync
+OrderTrackingExceptionHandler ..> OrderNotFoundException : 404
+OrderTrackingExceptionHandler ..> OrderNotModifiableException : 409
+OrderTrackingExceptionHandler ..> ConcurrentOrderChangeException : 409
+OrderTrackingExceptionHandler ..> AppointmentReleaseException : 409
+note right of OrderStatusEventBridge
+  Called by the C5 booking publisher and
+  the C7 execution and report publishers
+  (BookingWiringConfig, DiagnosticsWiringConfig).
+  Best effort: failures are only logged.
+end note
+@enduml

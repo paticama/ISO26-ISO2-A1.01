@@ -1,0 +1,26 @@
+@startuml uc-phy-03-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules (C4 v1.2.0)\nCommunication Diagram - Main Success Scenario
+
+actor ":Physician" as phy
+boundary ":OrderTrackingView" as ui
+control ":OrderTrackingRestController" as ctrl
+control ":OrderTrackingServiceImpl" as srv
+control ":AccessControlService (C1)" as acl
+database ":OrderRepository" as repo
+entity ":DiagnosticOrder" as order
+control ":ScheduleService (C3)" as c3
+control ":AuditService (C1)" as audit
+
+phy -- ui : 1: openOrderTracking() >\n3: applyFilters(status, dates, patient) >\n3.4: selectOrder() >\n4: requestExecutionSchedules(dates, modality) >\n< 6: renderScheduleMatrix()
+ui -- ctrl : 1.1: GET /orders?status&from&to&patientId >\n3.5: GET /orders/{orderId} >\n4.1: GET /orders/execution-schedules >
+ctrl -- srv : 1.2: listMyOrders(filter) >\n3.6: getOrderTracking(orderId) >\n4.2: consultExecutionSchedules(query) >
+srv -- acl : 1.3 / 3.7 / 4.3: canOrderProcedures() >
+srv -- repo : 2: findByOrderedBy(actorId) >\n3.8: findById(orderId) >
+srv -- order : 2.1: matches(filter), toDTO() >\n3.9: toTrackingDTO() (history, appointment, modifiable) >
+srv -- audit : 2.2: recordEvent(ORDERS_TRACKING_VIEWED) >\n3.10: recordEvent(ORDER_TRACKING_VIEWED) >
+srv -- c3 : 5: searchSchedules(day, location) per day (<= 14 days) >
+@enduml
