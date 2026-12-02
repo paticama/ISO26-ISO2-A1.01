@@ -1,12 +1,13 @@
 package com.sescam.radiodiagnostics.server.communication;
 
+import com.sescam.radiodiagnostics.common.admissions.PatientAppointmentService;
 import com.sescam.radiodiagnostics.common.communication.PatientCareItemGateway;
 import com.sescam.radiodiagnostics.common.communication.PatientIncidentEventPublisher;
 import com.sescam.radiodiagnostics.common.communication.PatientIncidentService;
+import com.sescam.radiodiagnostics.common.diagnostics.PatientHistoryService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.communication.internal.IncidentRules;
-import com.sescam.radiodiagnostics.communication.internal.InMemoryPatientCareItemGateway;
 import com.sescam.radiodiagnostics.communication.internal.NoOpPatientIncidentEventPublisher;
 import com.sescam.radiodiagnostics.communication.repository.InMemoryPatientIncidentRepository;
 import com.sescam.radiodiagnostics.communication.repository.PatientIncidentRepository;
@@ -18,10 +19,12 @@ import java.time.Clock;
 import java.time.ZoneId;
 
 /**
- * Wiring of UC-PAT-05 (patient incident reports, C8 v1.1.0) with stand-ins for C5/C7 and the staff consumer.
+ * Wiring of UC-PAT-05 (patient incident reports, C8 v1.1.0) over the real patient services of C5 and C7. Only the publisher for the staff consumer is a no-op.
  */
 @Configuration
 public class PatientIncidentWiringConfig {
+
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
 
     @Bean
     public PatientIncidentRepository patientIncidentRepository() {
@@ -29,8 +32,9 @@ public class PatientIncidentWiringConfig {
     }
 
     @Bean
-    public PatientCareItemGateway patientCareItemGateway() {
-        return new InMemoryPatientCareItemGateway();
+    public PatientCareItemGateway patientCareItemGateway(PatientAppointmentService appointments,
+                                                     PatientHistoryService history) {
+        return new PatientCareItemGatewayAdapter(appointments, history, MADRID);
     }
 
     @Bean
@@ -52,6 +56,6 @@ public class PatientIncidentWiringConfig {
                                                          IncidentRules rules) {
         // The patient's own calendar day decides whether an incident date is "in the future".
         return new PatientIncidentServiceImpl(repository, careItemGateway, eventPublisher, accessControlService,
-                auditService, rules, Clock.system(ZoneId.of("Europe/Madrid")));
+                auditService, rules, Clock.system(MADRID));
     }
 }

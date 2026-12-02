@@ -77,7 +77,7 @@ class IncidentRulesTest {
 
     @Test
     void linkedIdWithoutType() {
-        assertThat(check(req(PatientIncidentCategory.FACILITIES, TODAY, "x", null, "ORD-1", false)))
+        assertThat(check(req(PatientIncidentCategory.FACILITIES, TODAY, "x", null, "EXE-1", false)))
                 .containsExactly("linkedItemType");
     }
 

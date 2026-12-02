@@ -30,9 +30,14 @@ srv -- rules : 9.2: invalidFields(request, today) -> [none] >
 
 srv -- inc : 9.4: create(RECEIVED, trackingNumber, author = patient)\n9.6: save() >
 
-srv -- audit : 3.3: recordEvent(PATIENT_INCIDENT_FORM_VIEWED)\n9.5: recordEvent(PATIENT_INCIDENT_SUBMITTED) >
+srv -- audit : 3.3: recordEvent(PATIENT_INCIDENT_FORM_VIEWED)\n9.5: recordEvent(PATIENT_INCIDENT_SUBMITTED)\n9.8: recordEvent(PATIENT_INCIDENT_EVENT_FAILED) [if 9.7 fails, best effort] >
 
 srv -- ev : 9.7: publishIncidentReported(PatientIncidentReportedEvent) >
+
+note bottom of items
+  Appointments by bookingId (C5, from today on),
+  procedures by executionId (C7).
+end note
 
 note bottom of audit
   9.5 before 9.6 (NFR-11): if the audit fails nothing is stored;
@@ -42,5 +47,7 @@ end note
 note bottom of ev
   Reviewing staff (operational assumption).
   No-op until a subscriber exists (ADR-014).
+  If 9.7 fails the incident stays stored and
+  the patient still gets the tracking number.
 end note
 @enduml

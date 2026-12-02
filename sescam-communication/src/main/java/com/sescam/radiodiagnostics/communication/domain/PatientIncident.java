@@ -22,10 +22,12 @@ public class PatientIncident {
     private final String description;
     private final LinkedItemType linkedItemType;
     private final String linkedItemId;
-    private PatientIncidentStatus status;
-    private String staffResponse;
+    // Status changes (IN_REVIEW, CLOSED, staff response) come with the staff review use case, which is not in
+    // the plan yet; until then these fields never change after creation.
+    private final PatientIncidentStatus status;
+    private final String staffResponse;
     private final Instant submittedAt;
-    private Instant updatedAt;
+    private final Instant updatedAt;
 
     public PatientIncident(String incidentId, String trackingNumber, String patientId,
                            PatientIncidentCategory category, LocalDate occurredOn, String description,

@@ -5,7 +5,7 @@ import java.util.Optional;
 
 /**
  * Inbound port of C8: the patient's appointments (C5 admissions) and procedures (C7 diagnostics) that an incident
- * can refer to. C8 only reads them (ADR-014). Until those modules offer an adapter, the server wires a stand-in.
+ * can refer to. C8 only reads them (ADR-014). The server wires an adapter over the patient services of C5 and C7.
  */
 public interface PatientCareItemGateway {
 

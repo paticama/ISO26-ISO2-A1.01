@@ -9,7 +9,8 @@ participant "client-app\n(see client diagram)" as UI
 participant "PatientIncidentRestController\n(server-app)" as RC
 participant "PatientIncidentServiceImpl\n(sescam-communication)" as S
 participant "AccessControlService\n(C1)" as AC
-participant "PatientCareItemGateway\n(C5 + C7 / stand-in)" as G
+participant "PatientCareItemGatewayAdapter\n(server-app)" as G
+participant "PatientAppointmentService (C5)\nPatientHistoryService (C7)" as C57
 participant "IncidentRules" as RU
 participant "PatientIncidentRepository" as R
 participant "AuditService\n(C1)" as AU
@@ -24,6 +25,12 @@ alt not a patient
   S --> RC : throw UnauthorizedIncidentAccessException (403)
 else patient
   S -> G : listRecentItems(patientId = actorId)
+  G -> C57 : listMyAppointments(patientId, PATIENT)\nlistMyHistory(no filter, patientId, PATIENT)
+  note right of C57
+    Appointments as bookingId (from today on, UC-PAT-01),
+    procedures as executionId; most recent first.
+    A failing module only removes its own items.
+  end note
   S -> AU : recordEvent(PATIENT_INCIDENT_FORM_VIEWED)
   note right of AU
     Patient data access: if this audit fails,
@@ -48,13 +55,17 @@ else patient
   else valid
     opt linked item given
       S -> G : findPatientItem(patientId, type, itemId)
-      alt A3. empty (not found or not the patient's own)
+      G -> C57 : same lists as step 2
+      alt A3. empty (not among the patient's own items)
         S -> AU : recordEvent(PATIENT_INCIDENT_LINK_REJECTED) [best effort]
         S --> RC : throw LinkedItemNotOwnedException (403)
         RC --> UI : 403 {error: ACCESS_DENIED, invalidFields: [linkedItemId]}
       end
     end
-    S -> S : build PatientIncident(status = RECEIVED,\ntrackingNumber = INC-<year>-<8 hex>, author = patient)
+    loop until not taken (at most 5 attempts)
+      S -> R : existsByTrackingNumber(INC-<year>-<8 hex>)
+    end
+    S -> S : build PatientIncident(status = RECEIVED,\ntrackingNumber, author = patient)
     S -> AU : recordEvent(PATIENT_INCIDENT_SUBMITTED)
     note right of AU
       Audited before saving (NFR-11): if the audit fails,
@@ -66,6 +77,13 @@ else patient
       S --> RC : rethrow, nothing published
     end
     S -> EV : publishIncidentReported(PatientIncidentReportedEvent)
+    opt publish fails
+      S -> AU : recordEvent(PATIENT_INCIDENT_EVENT_FAILED) [best effort]
+      note right of AU
+        The incident is already stored: the patient still
+        gets the tracking number (no duplicate submissions).
+      end note
+    end
     S --> RC : PatientIncidentDTO
     RC --> UI : 201 Created (tracking number)
   end

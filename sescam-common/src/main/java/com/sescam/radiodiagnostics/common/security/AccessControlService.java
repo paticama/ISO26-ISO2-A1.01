@@ -69,7 +69,8 @@ public interface AccessControlService {
 
     /**
      * Checks whether the authenticated patient may report incidents and follow their own (UC-PAT-05): only patients,
-     * exact role name. Whether a linked appointment or procedure is the patient's own is checked by C8 (A3).
+     * role name trimmed and compared ignoring case, the same rule as UC-PAT-01 ({@code canManageOwnAppointments}).
+     * Whether a linked appointment or procedure is the patient's own is checked by C8 (A3).
      */
     default boolean canReportOwnIncidents(String actorId, String role) {
         return canManageOwnAppointments(actorId, role);

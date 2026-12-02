@@ -1,5 +1,10 @@
 package com.sescam.radiodiagnostics.server.communication;
 
+import com.sescam.radiodiagnostics.common.catalogue.ModalityType;
+import com.sescam.radiodiagnostics.common.diagnostics.ExecutionStatus;
+import com.sescam.radiodiagnostics.diagnostics.domain.ProcedureExecution;
+import com.sescam.radiodiagnostics.diagnostics.repository.ExecutionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -9,8 +14,10 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -31,6 +38,23 @@ class PatientIncidentRestControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private ExecutionRepository executionRepository;
+
+    @BeforeEach
+    void seedProcedures() {
+        saveExecution("EXE-DEMO-XR", "PAT-DEMO-1");
+        saveExecution("EXE-DEMO-CT", "PAT-DEMO-2");
+    }
+
+    private void saveExecution(String executionId, String patientId) {
+        Instant t = Instant.now().minusSeconds(86_400);
+        executionRepository.save(new ProcedureExecution(
+                executionId, "ORD-" + executionId, patientId, "Chest CT", ModalityType.CT,
+                t.minusSeconds(1200), t, "CT-1", null, null, 120.0, 10.0, null,
+                true, ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of(), "dr-1", t));
+    }
+
     private static String today() {
         return LocalDate.now(ZoneId.of("Europe/Madrid")).toString();
     }
@@ -48,12 +72,12 @@ class PatientIncidentRestControllerTest {
 
     @Test
     void submitReturns201WithTrackingNumber() throws Exception {
-        mockMvc.perform(postAs("PAT-DEMO-1", "PATIENT", body("WAITING_TIME", "Long wait", "APPOINTMENT", "BKG-DEMO-1")))
+        mockMvc.perform(postAs("PAT-DEMO-1", "PATIENT", body("WAITING_TIME", "Long wait", "PROCEDURE", "EXE-DEMO-XR")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.trackingNumber", startsWith("INC-")))
                 .andExpect(jsonPath("$.status", is("RECEIVED")))
                 .andExpect(jsonPath("$.patientId", is("PAT-DEMO-1")))
-                .andExpect(jsonPath("$.linkedItemId", is("BKG-DEMO-1")));
+                .andExpect(jsonPath("$.linkedItemId", is("EXE-DEMO-XR")));
     }
 
     @Test
@@ -67,7 +91,7 @@ class PatientIncidentRestControllerTest {
 
     @Test
     void otherPatientsItemReturns403WithLinkedItemField() throws Exception {
-        mockMvc.perform(postAs("PAT-DEMO-1", "PATIENT", body("FACILITIES", "x", "APPOINTMENT", "BKG-DEMO-2")))
+        mockMvc.perform(postAs("PAT-DEMO-1", "PATIENT", body("FACILITIES", "x", "PROCEDURE", "EXE-DEMO-CT")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error", is("ACCESS_DENIED")))
                 .andExpect(jsonPath("$.invalidFields[0]", is("linkedItemId")));
@@ -96,7 +120,7 @@ class PatientIncidentRestControllerTest {
         mockMvc.perform(get(BASE + "/form-data").header("X-Actor-Id", "PAT-DEMO-1").header("X-Actor-Role", "PATIENT"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.categories", hasSize(5)))
-                .andExpect(jsonPath("$.recentItems[*].itemId", hasItem("BKG-DEMO-1")));
+                .andExpect(jsonPath("$.recentItems[*].itemId", hasItem("EXE-DEMO-XR")));
     }
 
     @Test

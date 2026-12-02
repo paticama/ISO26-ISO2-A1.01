@@ -62,7 +62,7 @@ class PatientIncidentSupportTest {
     @Test
     void gatewayItemsPerPatientMostRecentFirst() {
         InMemoryPatientCareItemGateway gw = new InMemoryPatientCareItemGateway();
-        assertThat(gw.listRecentItems("PAT-DEMO-2")).extracting("itemId").containsExactly("ORD-DEMO-CT", "BKG-DEMO-2");
+        assertThat(gw.listRecentItems("PAT-DEMO-2")).extracting("itemId").containsExactly("EXE-DEMO-CT", "BKG-DEMO-2");
         assertThat(gw.listRecentItems("PAT-X")).isEmpty();
         assertThat(gw.findPatientItem("PAT-DEMO-1", LinkedItemType.APPOINTMENT, "BKG-DEMO-1")).isPresent();
         assertThat(gw.findPatientItem("PAT-DEMO-1", LinkedItemType.PROCEDURE, "BKG-DEMO-1")).isEmpty();
@@ -74,5 +74,23 @@ class PatientIncidentSupportTest {
         assertThatCode(() -> new NoOpPatientIncidentEventPublisher().publishIncidentReported(
                 new PatientIncidentReportedEvent("PIN-1", "INC-1", "PAT-1", PatientIncidentCategory.FACILITIES,
                         null, null, T0))).doesNotThrowAnyException();
+    }
+
+    @Test
+    void repositoryRejectsDuplicateTrackingNumberAndLeavesNoPartialEntry() {
+        InMemoryPatientIncidentRepository repo = new InMemoryPatientIncidentRepository();
+        repo.save(incident("PIN-1", "PAT-1", T0));
+        PatientIncident clash = new PatientIncident("PIN-2", "INC-2026-PIN-1", "PAT-1",
+                PatientIncidentCategory.FACILITIES, LocalDate.of(2026, 12, 1), "text", null, null, T0);
+
+        assertThatThrownBy(() -> repo.save(clash)).isInstanceOf(IllegalStateException.class);
+
+        assertThat(repo.count()).isEqualTo(1);
+        assertThat(repo.findByPatientId("PAT-1")).extracting(PatientIncident::getIncidentId).containsExactly("PIN-1");
+        assertThat(repo.existsByTrackingNumber("INC-2026-PIN-1")).isTrue();
+        assertThat(repo.existsByTrackingNumber("INC-2026-PIN-2")).isFalse();
+        // the id of the rejected incident is free again
+        repo.save(incident("PIN-2", "PAT-1", T0));
+        assertThat(repo.count()).isEqualTo(2);
     }
 }
