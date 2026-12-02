@@ -52,7 +52,7 @@ public class PatientIncidentViewController {
         this.apiClient = apiClient;
         this.clock = clock;
         this.emergencyPhone = emergencyPhone;
-        this.servicePhone = servicePhone;
+        this.servicePhone = servicePhone == null || servicePhone.isBlank() ? null : servicePhone.trim();
     }
 
     @GetMapping("/new")
@@ -160,6 +160,6 @@ public class PatientIncidentViewController {
     }
 
     private static boolean isPatient(String actorId, String actorRole) {
-        return actorId != null && !actorId.isBlank() && "PATIENT".equalsIgnoreCase(actorRole);
+        return actorId != null && !actorId.isBlank() && actorRole != null && "PATIENT".equalsIgnoreCase(actorRole.trim());
     }
 }

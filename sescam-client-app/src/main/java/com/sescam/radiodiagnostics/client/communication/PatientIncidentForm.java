@@ -24,7 +24,10 @@ public class PatientIncidentForm {
     public String getOccurredOn() { return occurredOn; }
     public void setOccurredOn(String occurredOn) { this.occurredOn = occurredOn; }
     public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
+    public void setDescription(String description) {
+        // Browsers send line breaks as CRLF but count them as one character (maxlength); count them as one too.
+        this.description = description == null ? null : description.replace("\r\n", "\n");
+    }
     public String getLinkedItem() { return linkedItem; }
     public void setLinkedItem(String linkedItem) { this.linkedItem = linkedItem; }
     public boolean isEmergencyNoticeAcknowledged() { return emergencyNoticeAcknowledged; }

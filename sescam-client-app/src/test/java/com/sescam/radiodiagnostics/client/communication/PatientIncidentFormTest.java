@@ -69,13 +69,21 @@ class PatientIncidentFormTest {
     }
 
     @Test
+    void lineBreaksSentAsCrlfCountAsOneCharacter() {
+        PatientIncidentForm form = valid();
+        form.setDescription("x".repeat(1000) + "\r\n" + "x".repeat(SubmitIncidentDTO.MAX_DESCRIPTION_LENGTH - 1001));
+        assertThat(form.getDescription()).doesNotContain("\r").hasSize(SubmitIncidentDTO.MAX_DESCRIPTION_LENGTH);
+        assertThat(form.validate(TODAY)).isEmpty();
+    }
+
+    @Test
     void badLinkedItemsAreRejected() {
         PatientIncidentForm form = valid();
         for (String bad : new String[] {"BOOKING", "FOO:1", "APPOINTMENT:", "APPOINTMENT:  "}) {
             form.setLinkedItem(bad);
             assertThat(form.validate(TODAY)).as(bad).containsKey("linkedItem");
         }
-        form.setLinkedItem("PROCEDURE:ORD-1");
+        form.setLinkedItem("PROCEDURE:EXE-1");
         assertThat(form.validate(TODAY)).isEmpty();
     }
 
@@ -120,10 +128,10 @@ class PatientIncidentFormTest {
     @Test
     void gettersReturnWhatWasSet() {
         PatientIncidentForm form = valid();
-        form.setLinkedItem("PROCEDURE:ORD-1");
+        form.setLinkedItem("PROCEDURE:EXE-1");
         assertThat(form.getCategory()).isEqualTo("WAITING_TIME");
         assertThat(form.getOccurredOn()).isEqualTo("2026-11-30");
-        assertThat(form.getLinkedItem()).isEqualTo("PROCEDURE:ORD-1");
+        assertThat(form.getLinkedItem()).isEqualTo("PROCEDURE:EXE-1");
         assertThat(form.getDescription()).startsWith("  Waited");
     }
 }

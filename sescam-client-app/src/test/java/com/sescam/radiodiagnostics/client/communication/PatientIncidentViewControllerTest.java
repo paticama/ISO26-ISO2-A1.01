@@ -51,7 +51,7 @@ class PatientIncidentViewControllerTest {
         when(apiClient.formData("PAT-1", "PATIENT")).thenReturn(new IncidentFormDataDTO(
                 List.of(PatientIncidentCategory.values()),
                 List.of(new LinkableItemDTO(LinkedItemType.APPOINTMENT, "BKG-1", LocalDate.of(2026, 11, 1), "Chest CT"),
-                        new LinkableItemDTO(LinkedItemType.PROCEDURE, "ORD-1", LocalDate.of(2026, 10, 1), "Knee MRI"))));
+                        new LinkableItemDTO(LinkedItemType.PROCEDURE, "EXE-1", LocalDate.of(2026, 10, 1), "Knee MRI"))));
     }
 
     private static MockHttpServletRequestBuilder patient(MockHttpServletRequestBuilder builder) {
@@ -93,7 +93,7 @@ class PatientIncidentViewControllerTest {
                 .andExpect(content().string(containsString("CLINICAL_CONCERN")))
                 .andExpect(content().string(containsString("value=\"APPOINTMENT:BKG-1\"")))
                 .andExpect(content().string(containsString("Chest CT (2026-11-01)")))
-                .andExpect(content().string(containsString("value=\"PROCEDURE:ORD-1\"")))
+                .andExpect(content().string(containsString("value=\"PROCEDURE:EXE-1\"")))
                 .andExpect(content().string(containsString("maxlength=\"2000\"")))
                 .andExpect(content().string(not(containsString("id=\"emergency-notice\""))));
     }

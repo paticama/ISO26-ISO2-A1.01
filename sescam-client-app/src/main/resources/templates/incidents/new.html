@@ -59,7 +59,7 @@
 
         <section th:if="${clinical}" id="emergency-notice" class="message notice" role="note">
             <p>This portal is not an emergency channel. For an emergency call <strong th:text="${emergencyPhone}"></strong>.
-               For questions about your care call the radiology service at <strong th:text="${servicePhone}"></strong>.</p>
+               <th:block th:if="${servicePhone != null}">For questions about your care call the radiology service at <strong th:text="${servicePhone}"></strong>.</th:block></p>
             <label><input type="checkbox" name="emergencyNoticeAcknowledged" value="true"
                           th:checked="${form.emergencyNoticeAcknowledged}" />
                 I understand that this is not an emergency channel</label>
