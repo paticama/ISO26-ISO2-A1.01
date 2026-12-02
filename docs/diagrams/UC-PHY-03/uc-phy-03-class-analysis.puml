@@ -2,12 +2,13 @@
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 8
+allowmixing
 
 title UC-PHY-03: Manage Orders and Consult Execution Schedules (C4 v1.2.0)\nAnalysis Class Diagram
 
 actor Physician
 
-class "OrderTrackingView" as view <<boundary>>
+class "OrderTrackingView" as trackView <<boundary>>
 class "ExecutionScheduleView" as schedView <<boundary>>
 class "OrderTrackingController" as ctrl <<control>>
 class "OrderStatusSynchronizer" as sync <<control>>
@@ -47,9 +48,10 @@ class "Schedule (C3)" as c3 <<entity>>
 class "Procedure execution / report (C7)" as c7 <<entity>>
 class "Audit trail (C1)" as audit <<entity>>
 
-Physician -- view
+
+Physician -- trackView
 Physician -- schedView
-view ..> ctrl
+trackView ..> ctrl
 schedView ..> ctrl
 ctrl --> DiagnosticOrder : lists, filters,\nmodifies, cancels
 ctrl ..> sched : consults

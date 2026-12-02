@@ -2,6 +2,7 @@
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam classAttributeIconSize 0
+left to right direction
 
 title UC-PHY-03: Manage Orders and Consult Execution Schedules - Server Design Class Diagram (C4 v1.2.0)
 
@@ -96,6 +97,11 @@ OrderTrackingExceptionHandler ..> OrderNotFoundException : 404
 OrderTrackingExceptionHandler ..> OrderNotModifiableException : 409
 OrderTrackingExceptionHandler ..> ConcurrentOrderChangeException : 409
 OrderTrackingExceptionHandler ..> AppointmentReleaseException : 409
+OrderFilterDTO -[hidden]down- UpdateOrderRequestDTO
+OrderTrackingDTO -[hidden]down- CancelOrderRequestDTO
+ExecutionScheduleQueryDTO -[hidden]down- ExecutionScheduleDTO
+OrderNotFoundException -[hidden]down- OrderNotModifiableException
+ConcurrentOrderChangeException -[hidden]down- AppointmentReleaseException
 note right of OrderStatusEventBridge
   Called by the C5 booking publisher and
   the C7 execution and report publishers
