@@ -44,7 +44,7 @@ class PatientIncidentContractsTest {
         assertThat(request(null, " ").hasLinkedItem()).isFalse();
         assertThat(request(LinkedItemType.APPOINTMENT, "BKG-1").hasLinkedItem()).isTrue();
         assertThat(request(LinkedItemType.PROCEDURE, null).hasLinkedItem()).isTrue();
-        assertThat(request(null, "ORD-1").hasLinkedItem()).isTrue();
+        assertThat(request(null, "EXE-1").hasLinkedItem()).isTrue();
         assertThat(SubmitIncidentDTO.MAX_DESCRIPTION_LENGTH).isEqualTo(2000);
     }
 

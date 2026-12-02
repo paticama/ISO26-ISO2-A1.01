@@ -60,8 +60,8 @@ package "sescam-common :: common.communication" {
     CLOSED
   }
   enum LinkedItemType {
-    APPOINTMENT
-    PROCEDURE
+    APPOINTMENT (bookingId)
+    PROCEDURE (executionId)
   }
   class InvalidIncidentDataException <<400 INVALID_INCIDENT_DATA>> {
     + getInvalidFields() : List<String>
@@ -76,6 +76,15 @@ package "sescam-common :: common.security" {
   }
   interface AuditService {
     + recordEvent(AuditEventDTO)
+  }
+}
+
+package "sescam-common :: C5 / C7 contracts (read only)" {
+  interface PatientAppointmentService <<C5, UC-PAT-01>> {
+    + listMyAppointments(actorId, actorRole) : List<AppointmentSummaryDTO>
+  }
+  interface PatientHistoryService <<C7, UC-PAT-02>> {
+    + listMyHistory(filter, actorId, actorRole) : DiagnosticHistoryResultDTO
   }
 }
 
@@ -96,18 +105,18 @@ package "sescam-communication (C8)" {
     - incidentId, trackingNumber, patientId
     - category, occurredOn, description
     - linkedItemType, linkedItemId
-    - status = RECEIVED
+    - status = RECEIVED {final until the staff review UC}
     - staffResponse
     - submittedAt, updatedAt
     + toDTO() : PatientIncidentDTO
   }
   interface PatientIncidentRepository {
     + save(PatientIncident) : PatientIncident
+    + existsByTrackingNumber(trackingNumber) : boolean
     + findByPatientId(patientId) : List<PatientIncident>
     + count() : long
   }
   class InMemoryPatientIncidentRepository
-  class InMemoryPatientCareItemGateway <<stand-in until C5/C7 adapters>>
   class NoOpPatientIncidentEventPublisher <<stand-in>>
 }
 
@@ -121,6 +130,10 @@ package "sescam-server-app" {
     400 / 403 with error code
   }
   class PatientIncidentWiringConfig
+  class PatientCareItemGatewayAdapter <<adapter>> {
+    + listRecentItems(patientId)
+    + findPatientItem(patientId, type, itemId)
+  }
 }
 
 PatientIncidentServiceImpl ..|> PatientIncidentService
@@ -132,7 +145,10 @@ PatientIncidentServiceImpl --> AuditService
 PatientIncidentServiceImpl --> PatientIncidentEventPublisher
 PatientIncidentServiceImpl ..> PatientIncident : creates
 InMemoryPatientIncidentRepository ..|> PatientIncidentRepository
-InMemoryPatientCareItemGateway ..|> PatientCareItemGateway
+PatientCareItemGatewayAdapter ..|> PatientCareItemGateway
+PatientCareItemGatewayAdapter --> PatientAppointmentService
+PatientCareItemGatewayAdapter --> PatientHistoryService
+PatientIncidentWiringConfig ..> PatientCareItemGatewayAdapter : wires
 NoOpPatientIncidentEventPublisher ..|> PatientIncidentEventPublisher
 PatientIncidentRestController --> PatientIncidentService
 PatientIncidentWiringConfig ..> PatientIncidentServiceImpl : wires

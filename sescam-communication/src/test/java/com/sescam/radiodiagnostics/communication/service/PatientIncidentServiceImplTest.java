@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Iterator;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -119,9 +120,9 @@ class PatientIncidentServiceImplTest {
     @Test
     void linkedOwnItemAccepted() {
         PatientIncidentDTO dto = service.submitIncident(req("PAT-DEMO-1", "PATIENT",
-                PatientIncidentCategory.CARE_RECEIVED, TODAY, "x", LinkedItemType.PROCEDURE, " ORD-DEMO-XR ", false));
+                PatientIncidentCategory.CARE_RECEIVED, TODAY, "x", LinkedItemType.PROCEDURE, " EXE-DEMO-XR ", false));
         assertThat(dto.linkedItemType()).isEqualTo(LinkedItemType.PROCEDURE);
-        assertThat(dto.linkedItemId()).isEqualTo("ORD-DEMO-XR");
+        assertThat(dto.linkedItemId()).isEqualTo("EXE-DEMO-XR");
     }
 
     @Test
@@ -212,7 +213,7 @@ class PatientIncidentServiceImplTest {
     void formDataHasCategoriesAndOwnItemsAndIsAudited() {
         IncidentFormDataDTO data = service.getIncidentFormData("PAT-DEMO-1", "PATIENT");
         assertThat(data.categories()).containsExactly(PatientIncidentCategory.values());
-        assertThat(data.recentItems()).extracting("itemId").containsExactlyInAnyOrder("BKG-DEMO-1", "ORD-DEMO-XR");
+        assertThat(data.recentItems()).extracting("itemId").containsExactlyInAnyOrder("BKG-DEMO-1", "EXE-DEMO-XR");
         assertThat(auditActions()).containsExactly("PATIENT_INCIDENT_FORM_VIEWED");
     }
 
@@ -299,5 +300,67 @@ class PatientIncidentServiceImplTest {
         PatientIncidentServiceImpl svc = new PatientIncidentServiceImpl(repository,
                 new InMemoryPatientCareItemGateway(), publisher, access(), audit);
         assertThat(svc.listMyIncidents("PAT-DEMO-1", "PATIENT")).isEmpty();
+    }
+
+    @Test
+    void publisherFailureStillReturnsStoredIncidentAndAuditsEventFailure() {
+        doThrow(new IllegalStateException("queue down")).when(publisher).publishIncidentReported(any());
+
+        PatientIncidentDTO dto = service.submitIncident(simple());
+
+        assertThat(repository.count()).isEqualTo(1);
+        assertThat(repository.findByPatientId("PAT-DEMO-1")).extracting(PatientIncident::getIncidentId)
+                .containsExactly(dto.incidentId());
+        ArgumentCaptor<AuditEventDTO> c = ArgumentCaptor.forClass(AuditEventDTO.class);
+        verify(audit, atLeastOnce()).recordEvent(c.capture());
+        AuditEventDTO failed = c.getAllValues().stream()
+                .filter(e -> e.action().equals("PATIENT_INCIDENT_EVENT_FAILED")).findFirst().orElseThrow();
+        assertThat(failed.actorId()).isEqualTo("PAT-DEMO-1");
+        assertThat(failed.resourceKey()).isEqualTo(dto.incidentId());
+        assertThat(failed.details()).isEqualTo("Incident stored; reviewing staff not notified: queue down");
+    }
+
+    @Test
+    void publisherFailureAndAuditFailureStillReturnsIncident() {
+        doThrow(new IllegalStateException("queue down")).when(publisher).publishIncidentReported(any());
+        doThrow(new IllegalStateException("audit down")).when(audit).recordEvent(
+                org.mockito.ArgumentMatchers.argThat(e -> e.action().equals("PATIENT_INCIDENT_EVENT_FAILED")));
+
+        PatientIncidentDTO dto = service.submitIncident(simple());
+
+        assertThat(dto.status()).isEqualTo(PatientIncidentStatus.RECEIVED);
+        assertThat(repository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void trackingNumberIsRegeneratedWhenAlreadyUsed() {
+        repository.save(new PatientIncident("PIN-OLD", "INC-2026-T1", "PAT-DEMO-2",
+                PatientIncidentCategory.FACILITIES, TODAY, "old", null, null, NOW));
+        Iterator<String> ids = List.of("NEW", "T1", "T2").iterator();
+        PatientIncidentServiceImpl svc = new PatientIncidentServiceImpl(repository,
+                new InMemoryPatientCareItemGateway(), publisher, access(), audit, new IncidentRules(), CLOCK,
+                ids::next);
+
+        PatientIncidentDTO dto = svc.submitIncident(simple());
+
+        assertThat(dto.incidentId()).isEqualTo("PIN-NEW");
+        assertThat(dto.trackingNumber()).isEqualTo("INC-2026-T2");
+        assertThat(repository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void failsWhenNoFreeTrackingNumberAfterFiveAttempts() {
+        PatientIncidentRepository full = mock(PatientIncidentRepository.class);
+        when(full.existsByTrackingNumber(any())).thenReturn(true);
+        PatientIncidentServiceImpl svc = new PatientIncidentServiceImpl(full,
+                new InMemoryPatientCareItemGateway(), publisher, access(), audit, new IncidentRules(), CLOCK,
+                () -> "SAME");
+
+        assertThatThrownBy(() -> svc.submitIncident(simple())).isInstanceOf(IllegalStateException.class);
+
+        verify(full, org.mockito.Mockito.times(5)).existsByTrackingNumber("INC-2026-SAME");
+        verify(full, never()).save(any());
+        assertThat(auditActions()).containsExactly("PATIENT_INCIDENT_SUBMISSION_FAILED");
+        verifyNoInteractions(publisher);
     }
 }

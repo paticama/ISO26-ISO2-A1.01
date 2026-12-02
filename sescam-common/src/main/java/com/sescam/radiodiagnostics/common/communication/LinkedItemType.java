@@ -4,6 +4,6 @@ package com.sescam.radiodiagnostics.common.communication;
 public enum LinkedItemType {
     /** A booking of C5 admissions ({@code bookingId}). */
     APPOINTMENT,
-    /** An executed procedure of C7 diagnostics ({@code orderId}). */
+    /** An executed procedure of C7 diagnostics ({@code executionId}). */
     PROCEDURE
 }

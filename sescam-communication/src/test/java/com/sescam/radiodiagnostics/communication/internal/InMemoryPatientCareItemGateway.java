@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Stand-in for the C5 (appointments) and C7 (procedures) adapters, with demo items per patient.
+ * Test double of PatientCareItemGateway, with demo items per patient.
  */
 public class InMemoryPatientCareItemGateway implements PatientCareItemGateway {
 
@@ -19,12 +19,12 @@ public class InMemoryPatientCareItemGateway implements PatientCareItemGateway {
             "PAT-DEMO-1", List.of(
                     new LinkableItemDTO(LinkedItemType.APPOINTMENT, "BKG-DEMO-1", LocalDate.of(2026, 11, 18),
                             "Chest X-ray"),
-                    new LinkableItemDTO(LinkedItemType.PROCEDURE, "ORD-DEMO-XR", LocalDate.of(2026, 11, 20),
+                    new LinkableItemDTO(LinkedItemType.PROCEDURE, "EXE-DEMO-XR", LocalDate.of(2026, 11, 20),
                             "Chest X-ray")),
             "PAT-DEMO-2", List.of(
                     new LinkableItemDTO(LinkedItemType.APPOINTMENT, "BKG-DEMO-2", LocalDate.of(2026, 11, 19),
                             "CT abdomen with contrast"),
-                    new LinkableItemDTO(LinkedItemType.PROCEDURE, "ORD-DEMO-CT", LocalDate.of(2026, 11, 20),
+                    new LinkableItemDTO(LinkedItemType.PROCEDURE, "EXE-DEMO-CT", LocalDate.of(2026, 11, 20),
                             "CT abdomen with contrast")));
 
     @Override

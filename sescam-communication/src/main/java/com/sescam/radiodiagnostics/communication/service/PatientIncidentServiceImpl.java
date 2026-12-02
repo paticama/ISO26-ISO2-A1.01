@@ -22,15 +22,19 @@ import com.sescam.radiodiagnostics.communication.repository.PatientIncidentRepos
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 /**
  * Realization of UC-PAT-05: Submit Incident Report (C8 sescam-communication v1.1.0).
  */
 public class PatientIncidentServiceImpl implements PatientIncidentService {
+
+    private static final int MAX_TRACKING_ATTEMPTS = 5;
 
     private final PatientIncidentRepository repository;
     private final PatientCareItemGateway careItemGateway;
@@ -39,6 +43,7 @@ public class PatientIncidentServiceImpl implements PatientIncidentService {
     private final AuditService auditService;
     private final IncidentRules rules;
     private final Clock clock;
+    private final Supplier<String> shortIds;
 
     public PatientIncidentServiceImpl(PatientIncidentRepository repository,
                                       PatientCareItemGateway careItemGateway,
@@ -46,7 +51,7 @@ public class PatientIncidentServiceImpl implements PatientIncidentService {
                                       AccessControlService accessControlService,
                                       AuditService auditService) {
         this(repository, careItemGateway, eventPublisher, accessControlService, auditService,
-                new IncidentRules(), Clock.systemUTC());
+                new IncidentRules(), Clock.system(ZoneId.of("Europe/Madrid")));
     }
 
     public PatientIncidentServiceImpl(PatientIncidentRepository repository,
@@ -56,6 +61,19 @@ public class PatientIncidentServiceImpl implements PatientIncidentService {
                                       AuditService auditService,
                                       IncidentRules rules,
                                       Clock clock) {
+        this(repository, careItemGateway, eventPublisher, accessControlService, auditService, rules, clock,
+                PatientIncidentServiceImpl::shortId);
+    }
+
+    /** Lets tests control the short ids used for incident and tracking numbers. */
+    PatientIncidentServiceImpl(PatientIncidentRepository repository,
+                               PatientCareItemGateway careItemGateway,
+                               PatientIncidentEventPublisher eventPublisher,
+                               AccessControlService accessControlService,
+                               AuditService auditService,
+                               IncidentRules rules,
+                               Clock clock,
+                               Supplier<String> shortIds) {
         this.repository = Objects.requireNonNull(repository);
         this.careItemGateway = Objects.requireNonNull(careItemGateway);
         this.eventPublisher = Objects.requireNonNull(eventPublisher);
@@ -63,6 +81,7 @@ public class PatientIncidentServiceImpl implements PatientIncidentService {
         this.auditService = Objects.requireNonNull(auditService);
         this.rules = Objects.requireNonNull(rules);
         this.clock = Objects.requireNonNull(clock);
+        this.shortIds = Objects.requireNonNull(shortIds);
     }
 
     @Override
@@ -97,10 +116,18 @@ public class PatientIncidentServiceImpl implements PatientIncidentService {
             }
         }
 
+        String incidentId = "PIN-" + shortIds.get();
+        String trackingNumber = newTrackingNumber(today);
+        if (trackingNumber == null) {
+            auditRefusal("PATIENT_INCIDENT_SUBMISSION_FAILED", patientId, incidentId,
+                    "No free tracking number after " + MAX_TRACKING_ATTEMPTS + " attempts");
+            throw new IllegalStateException("Could not generate a unique tracking number.");
+        }
+
         Instant now = clock.instant();
         PatientIncident incident = new PatientIncident(
-                "PIN-" + shortId(),
-                "INC-" + today.getYear() + "-" + shortId(),
+                incidentId,
+                trackingNumber,
                 patientId,
                 request.category(),
                 request.occurredOn(),
@@ -122,10 +149,27 @@ public class PatientIncidentServiceImpl implements PatientIncidentService {
         }
 
         PatientIncidentDTO dto = saved.toDTO();
-        eventPublisher.publishIncidentReported(new PatientIncidentReportedEvent(dto.incidentId(),
-                dto.trackingNumber(), dto.patientId(), dto.category(), dto.linkedItemType(),
-                dto.linkedItemId(), dto.submittedAt()));
+        try {
+            eventPublisher.publishIncidentReported(new PatientIncidentReportedEvent(dto.incidentId(),
+                    dto.trackingNumber(), dto.patientId(), dto.category(), dto.linkedItemType(),
+                    dto.linkedItemId(), dto.submittedAt()));
+        } catch (RuntimeException ex) {
+            // The incident is stored and audited: the patient gets the tracking number anyway.
+            auditRefusal("PATIENT_INCIDENT_EVENT_FAILED", patientId, dto.incidentId(),
+                    "Incident stored; reviewing staff not notified: " + ex.getMessage());
+        }
         return dto;
+    }
+
+    /** A tracking number no stored incident uses, or null after {@value #MAX_TRACKING_ATTEMPTS} clashes. */
+    private String newTrackingNumber(LocalDate today) {
+        for (int attempt = 0; attempt < MAX_TRACKING_ATTEMPTS; attempt++) {
+            String candidate = "INC-" + today.getYear() + "-" + shortIds.get();
+            if (!repository.existsByTrackingNumber(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     @Override
