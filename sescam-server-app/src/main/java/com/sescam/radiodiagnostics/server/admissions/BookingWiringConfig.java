@@ -28,6 +28,7 @@ import com.sescam.radiodiagnostics.common.patients.PatientStatus;
 import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
+import com.sescam.radiodiagnostics.server.orders.OrderStatusEventBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -79,8 +80,11 @@ public class BookingWiringConfig {
 
     @Bean
     public BookingEventPublisher bookingEventPublisher(NotificationService notificationService,
-                                                       PendingOrderGateway pendingOrderGateway) {
+                                                       PendingOrderGateway pendingOrderGateway,
+                                                       OrderStatusEventBridge orderStatusEventBridge) {
         return event -> {
+            // UC-PHY-03: keep the status of the order in C4 in step with its booking.
+            orderStatusEventBridge.onBookingChanged(event);
             if (event.status() == BookingStatus.BOOKED
                     || event.status() == BookingStatus.RESCHEDULED
                     || event.status() == BookingStatus.CANCELLED) {

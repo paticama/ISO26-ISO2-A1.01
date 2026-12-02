@@ -1,0 +1,35 @@
+@startuml uc-phy-03-comm-alt
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules (C4 v1.2.0)\nCommunication Diagram - 3a Modify or cancel a pending order
+
+actor ":Physician" as phy
+boundary ":OrderTrackingView" as ui
+control ":OrderTrackingRestController" as ctrl
+control ":OrderTrackingServiceImpl" as srv
+control ":AccessControlService (C1)" as acl
+database ":OrderRepository" as repo
+entity ":DiagnosticOrder" as order
+control ":AuditService (C1)" as audit
+control ":OrderBookingGateway" as gw
+control ":BookingService (C5)" as c5
+
+phy -- ui : 1: modify(priority, details, reason) >\n2: cancel(reason) >\n< 9: showUpdatedOrder()
+ui -- ctrl : 1.1: PATCH /orders/{orderId} >\n2.1: POST /orders/{orderId}/cancel >
+ctrl -- srv : 1.2: updatePendingOrder(req) >\n2.2: cancelOrder(req) >
+srv -- acl : 3: canOrderProcedures() >
+srv -- repo : 4: findById(orderId) >\n8: save(order) >
+srv -- order : 5: isModifiable(), version == expected ?,\nchangesFor(...) >\n7.2: modify(...) / cancel(reason) >
+srv -- audit : 6: recordEvent(ORDER_MODIFIED | ORDER_CANCELLED)\n(previous and new values, reason) >\n[refused: ORDER_MODIFICATION_REJECTED,\nORDER_CANCELLATION_REJECTED, ORDER_ACCESS_DENIED]
+srv -- gw : 7: releaseAppointment(orderId, bookingId, reason)\n[only when SCHEDULED] >
+gw -- c5 : 7.1: getBooking(), cancelBooking() >
+
+note bottom of order
+  Executed, reported or cancelled orders: 409 ORDER_NOT_MODIFIABLE.
+  Stale version: 409 CONCURRENT_MODIFICATION.
+  Admissions refuses the release: 409 APPOINTMENT_NOT_RELEASED,
+  ORDER_CANCELLATION_FAILED is audited and the order stays as it was.
+end note
+@enduml

@@ -1,0 +1,92 @@
+@startuml uc-phy-03-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules - Server Sequence Diagrams (C4 v1.2.0)
+
+participant ":OrderTrackingRestController" as ctrl
+participant ":OrderTrackingServiceImpl" as srv
+participant ":AccessControlService" as acl
+participant ":OrderRepository" as repo
+participant ":DiagnosticOrder" as order
+participant ":AuditService" as audit
+participant ":OrderBookingGateway" as gw
+participant ":ScheduleService" as c3
+participant ":OrderStatusEventBridge" as bridge
+
+== 3a. Cancel a pending order ==
+ctrl -> srv : cancelOrder(CancelOrderRequestDTO)
+srv -> acl : canOrderProcedures(actorId, role)
+alt not a physician
+    srv -> audit : recordEvent(ORDER_ACCESS_DENIED) [best effort]
+    srv --> ctrl : UnauthorizedOrderAccessException (403)
+end
+alt no reason
+    srv -> audit : recordEvent(ORDER_CANCELLATION_REJECTED) [best effort]
+    srv --> ctrl : InvalidOrderDataException (400)
+end
+srv -> repo : findById(orderId)
+alt missing or ordered by another physician
+    srv -> audit : recordEvent(ORDER_NOT_FOUND) [best effort]
+    srv --> ctrl : OrderNotFoundException (404)
+end
+srv -> order : isModifiable(), getVersion()
+alt executed / reported / cancelled, or stale version
+    srv -> audit : recordEvent(ORDER_CANCELLATION_REJECTED) [best effort]
+    srv --> ctrl : OrderNotModifiableException / ConcurrentOrderChangeException (409)
+end
+srv -> audit : recordEvent(ORDER_CANCELLED, previous status, reason)
+note right : audit first (NFR-11)
+opt order has an assigned appointment (SCHEDULED)
+    srv -> gw : releaseAppointment(orderId, bookingId, reason)
+    alt admissions refuses
+        srv -> audit : recordEvent(ORDER_CANCELLATION_FAILED) [best effort]
+        srv --> ctrl : AppointmentReleaseException (409)
+    end
+end
+srv -> order : cancel(reason, actorId, now)
+srv -> repo : save(order)
+srv --> ctrl : OrderTrackingDTO (status CANCELLED)
+
+== 3a. Modify a pending order ==
+ctrl -> srv : updatePendingOrder(UpdateOrderRequestDTO)
+srv -> acl : canOrderProcedures(actorId, role)
+srv -> repo : findById(orderId)
+srv -> order : isModifiable(), version, changesFor(priority, indication, justification)
+alt not modifiable, stale, or nothing changes
+    srv -> audit : recordEvent(ORDER_MODIFICATION_REJECTED) [best effort]
+    srv --> ctrl : 409 / 400
+end
+srv -> audit : recordEvent(ORDER_MODIFIED, previous values, new values)
+srv -> order : modify(...)
+srv -> repo : save(order)
+srv --> ctrl : OrderTrackingDTO
+
+== 4-5. Execution schedules ==
+ctrl -> srv : consultExecutionSchedules(query)
+srv -> acl : canOrderProcedures(actorId, role)
+alt range invalid or longer than 14 days
+    srv --> ctrl : InvalidOrderDataException (400)
+end
+loop each day of the range
+    srv -> c3 : searchSchedules(day, locationId)
+end
+srv -> srv : filter modality, sort by start
+srv --> ctrl : List<ExecutionScheduleDTO>
+
+== Status synchronization (C5 / C7 events) ==
+[-> bridge : BookingChangedEvent(BOOKED | RESCHEDULED | CONFIRMED)
+bridge -> srv : onAppointmentAssigned(orderId, bookingId, slotId, start)
+srv -> order : assignAppointment() : PENDING_SCHEDULING -> SCHEDULED
+srv -> repo : save(order)
+[-> bridge : BookingChangedEvent(CANCELLED)
+bridge -> srv : onAppointmentReleased(orderId, bookingId)
+srv -> order : releaseAppointment() : SCHEDULED -> PENDING_SCHEDULING
+[-> bridge : ProcedureExecutionEvent
+bridge -> srv : onProcedureExecuted(orderId, completed, detail)
+srv -> order : recordExecution() : -> EXECUTED_PENDING_REPORT | INCOMPLETE_INCIDENT
+[-> bridge : ReportAvailabilityEvent (not an addendum)
+bridge -> srv : onReportAvailable(orderId)
+srv -> order : recordReport() : EXECUTED_PENDING_REPORT -> REPORTED
+note over bridge : every call is best effort:\nfailures are logged, never thrown back to C5 / C7
+@enduml

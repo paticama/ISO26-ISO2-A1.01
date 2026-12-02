@@ -33,14 +33,23 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify order status tracking, modality schedule queries, and order modification/cancellation.
-- [ ] Analysis: Sequence diagram for status synchronization.
-- [ ] Design: Query interfaces and DTOs for schedule calendars.
-- [ ] Implementation: Filtering and cancellation service endpoints.
-- [ ] Testing: Test unexecuted order cancellation and status transitions.
+- [x] Analysis: [analysis class diagram](../diagrams/UC-PHY-03/uc-phy-03-class-analysis.puml) (`DiagnosticOrder` with its tracking history and assigned appointment in C4; bookings stay in C5, schedules in C3 and executions and reports in C7) and communication diagrams ([normal](../diagrams/UC-PHY-03/uc-phy-03-comm-normal.puml), [3a, modify or cancel](../diagrams/UC-PHY-03/uc-phy-03-comm-alt.puml)). The status synchronization sequence is in the [sequence diagram](../diagrams/UC-PHY-03/uc-phy-03-sequence-design.puml).
+- [x] Design: query interfaces and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-03/uc-phy-03-class-design.puml) and [sequence diagrams](../diagrams/UC-PHY-03/uc-phy-03-sequence-design.puml) (cancel, modify, execution schedules, status synchronization). Client design diagrams come with the client slice.
+- [ ] Implementation: server slice (`sescam-orders` 1.2.0 + `OrderTrackingRestController` and the event bridge) and client slice (`sescam-client-app` order tracking and schedule views).
+- [ ] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow, JaCoCo ≥ 80%.
 
 ## Contracts and Interfaces
-- `es.uclm.esi.sescam.orders.api.OrderTrackingService`
-- `OrderFilterDTO`, `ExecutionScheduleDTO`
+- `Tracking interface:` `com.sescam.radiodiagnostics.common.orders.OrderTrackingService` (C4): `listMyOrders(OrderFilterDTO)`, `getOrderTracking(orderId)`, `updatePendingOrder(UpdateOrderRequestDTO)`, `cancelOrder(CancelOrderRequestDTO)`, `consultExecutionSchedules(ExecutionScheduleQueryDTO)`. A physician only sees and manages the orders they prescribed.
+- DTOs in `common.orders`: `OrderFilterDTO` (status, date range, patient, modality, priority), `OrderTrackingDTO` (order, assigned appointment, history, modifiable), `OrderHistoryEntryDTO`, `AssignedAppointmentDTO`, `UpdateOrderRequestDTO`, `CancelOrderRequestDTO`, `ExecutionScheduleQueryDTO` (at most 14 days), `ExecutionScheduleDTO` (room, modality, time window and free capacity).
+- Status mapping of this spec to `OrderStatus`: `Ordered` = `PENDING_SCHEDULING`, `Scheduled` = `SCHEDULED`, `Completed` = `EXECUTED_PENDING_REPORT` (or `INCOMPLETE_INCIDENT` when the procedure was aborted), `Reported` = `REPORTED`, `Cancelled` = `CANCELLED`. Only `PENDING_SCHEDULING` and `SCHEDULED` orders can be modified or cancelled; both need a reason and the order version (optimistic locking).
+- Status synchronization (secondary actor: admissions): `OrderStatusSync`, fed by `OrderStatusEventBridge` in the server app from the existing publishers (ADR-014): `BookingChangedEvent` of C5 (booked, rescheduled or confirmed assigns the slot, cancelled releases it), `ProcedureExecutionEvent` and `ReportAvailabilityEvent` of C7 (addenda ignored). Best effort: a failure in C4 never breaks the booking, the execution or the report.
+- Slot release (3a): outbound port `OrderBookingGateway`, implemented in the server app by `BookingServiceOrderGateway` over `BookingService.cancelBooking` of C5 (called as the orders system). If admissions refuses, the order is not cancelled.
+- Schedules (C3): `ScheduleService.searchSchedules` per day, filtered by modality and room location.
+- Audit (C1, NFR-11, extension "Mandatory Order Cancellation Audit"): `ORDER_MODIFIED` and `ORDER_CANCELLED` with previous and new values are recorded before anything changes; refusals (`ORDER_MODIFICATION_REJECTED`, `ORDER_CANCELLATION_REJECTED`, `ORDER_ACCESS_DENIED`, `ORDER_NOT_FOUND`) and `ORDER_CANCELLATION_FAILED` are recorded best effort; consultations are recorded as `ORDERS_TRACKING_VIEWED` and `ORDER_TRACKING_VIEWED`.
+- `Errors:` 400 `INVALID_DATA` (missing reason, nothing to change, bad dates or range over 14 days), 403 `FORBIDDEN`, 404 `ORDER_NOT_FOUND`, 409 `ORDER_NOT_MODIFIABLE` (executed, reported or cancelled) / `CONCURRENT_MODIFICATION` / `APPOINTMENT_NOT_RELEASED` / `SCHEDULES_UNAVAILABLE`.
+- REST API (server-app): `GET /api/v1/orders?status&from&to&patientId&modality&priority`, `GET /api/v1/orders/{orderId}`, `PATCH /api/v1/orders/{orderId}` (`expectedVersion`, `priority`, `clinicalIndication`, `clinicalJustification`, `reason`), `POST /api/v1/orders/{orderId}/cancel` (`expectedVersion`, `reason`), `GET /api/v1/orders/execution-schedules?from&to&modality&locationId`.
+- Known limitation: admissions still books against its `PendingOrderGateway` stand-in (UC-AAD-05), so in the running app bookings only reach C4 orders once that gateway reads real orders.
+- Analysis and design diagrams: [`docs/diagrams/UC-PHY-03/`](../diagrams/UC-PHY-03/)
 
 ## Acceptance Criteria
 - [ ] Executed orders cannot be cancelled or modified.
