@@ -39,4 +39,19 @@ class StandInsTest {
                 new OrderCreatedEvent("o", "n", "p", "e", PriorityLevel.ROUTINE, false, Instant.now())))
                 .doesNotThrowAnyException();
     }
+
+    @Test
+    void catalogueFlagsSurveillanceEligibilityAndNoOpSurveillancePublisherAcceptsEvents() {
+        InMemoryExamTypeService catalogue = new InMemoryExamTypeService();
+
+        assertThat(catalogue.isEligibleForSurveillance(" xr-chest ")).isTrue();
+        assertThat(catalogue.isEligibleForSurveillance("MR-KNEE-C")).isFalse();
+        assertThat(catalogue.isEligibleForSurveillance(null)).isFalse();
+        assertThat(catalogue.listSurveillanceEligibleExamTypes()).extracting(ExamTypeDTO::code)
+                .containsExactlyInAnyOrder("XR-CHEST", "CT-ABD-C", "MR-BRAIN", "US-ABD");
+        assertThatCode(() -> new NoOpSurveillanceEventPublisher().publishFollowUpQueued(
+                new com.sescam.radiodiagnostics.common.orders.FollowUpQueuedEvent("p", "n", 1, "pat", "e",
+                        PriorityLevel.ROUTINE, false, java.time.LocalDate.now(), Instant.now())))
+                .doesNotThrowAnyException();
+    }
 }

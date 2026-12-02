@@ -1,0 +1,54 @@
+@startuml uc-phy-02-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance - Server Sequence Diagram (C4 v1.1.0)
+
+participant ":SurveillanceRestController" as ctrl
+participant ":SurveillanceServiceImpl" as srv
+participant ":AccessControlService" as acl
+participant ":ExamTypeService" as cat
+participant ":PatientSafetyGateway" as ehr
+participant ":SafetyRules" as rules
+participant ":RecurrenceCalculator" as calc
+participant ":AuditService" as audit
+participant ":SurveillancePlanRepository" as repo
+participant ":SurveillanceEventPublisher" as pub
+
+ctrl -> srv : createSurveillancePlan(PeriodicOrderDTO)
+srv -> acl : canOrderProcedures(actorId, role)
+alt not a physician
+    srv -> audit : recordEvent(SURVEILLANCE_ACCESS_DENIED) [best effort]
+    srv --> ctrl : UnauthorizedOrderAccessException (403)
+end
+srv -> srv : validate(mandatory fields, 1 <= n <= maxOccurrences)
+alt invalid
+    srv -> audit : recordEvent(SURVEILLANCE_PLAN_REJECTED) [best effort]
+    srv --> ctrl : InvalidOrderDataException (400)
+end
+srv -> cat : getActiveExamType(code)
+srv -> cat : isEligibleForSurveillance(code)
+alt 3a ineligible
+    srv -> audit : recordEvent(SURVEILLANCE_PLAN_INELIGIBLE_EXAM) [best effort]
+    srv --> ctrl : IneligibleSurveillanceExamException (422)
+end
+srv -> ehr : getActiveConstraints(patientId)
+srv -> rules : incompatibleConstraints(exam, constraints)
+alt incompatible and not (all acknowledged + justification)
+    srv -> audit : recordEvent(SURVEILLANCE_PLAN_SAFETY_ALERT) [best effort]
+    srv --> ctrl : SafetyAlertException (422)
+end
+srv -> calc : dueDates(today, interval, n)
+srv -> srv : new SurveillancePlan(details, followUps)
+srv -> audit : recordEvent(SURVEILLANCE_PLAN_CREATED | _OVERRIDE_APPROVED)
+note right : audit before save (NFR-11):\nif it fails nothing is stored or queued
+srv -> repo : save(plan)
+alt save fails
+    srv -> audit : recordEvent(SURVEILLANCE_PLAN_CREATION_FAILED) [best effort]
+    srv --> ctrl : rethrow
+end
+loop each follow-up
+    srv -> pub : publishFollowUpQueued(FollowUpQueuedEvent)
+end
+srv --> ctrl : SurveillancePlanDTO (201)
+@enduml

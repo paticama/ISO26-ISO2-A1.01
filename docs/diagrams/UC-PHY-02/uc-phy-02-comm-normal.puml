@@ -1,0 +1,34 @@
+@startuml uc-phy-02-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance (C4 v1.1.0)\nCommunication Diagram - Main Success Scenario
+
+actor ":Physician" as phy
+boundary ":SurveillancePlanView" as ui
+control ":SurveillanceRestController" as ctrl
+control ":SurveillanceServiceImpl" as srv
+control ":AccessControlService (C1)" as acl
+control ":ExamTypeService (C2)" as c2
+control ":PatientSafetyGateway (C9)" as c9
+control ":SafetyRules" as rules
+control ":RecurrenceCalculator" as calc
+entity ":SurveillancePlan" as plan
+database ":SurveillancePlanRepository" as repo
+control ":AuditService (C1)" as audit
+control ":SurveillanceEventPublisher (C5)" as c5
+
+phy -- ui : 1: selectPeriodicFollowUp() >\n3: selectExamAndProtocol() >\n4: enterIndicationPriorityInterval() >\n6: submit() >\n< 16: displayRoadmap()
+ui -- ctrl : 2: GET /surveillance-plans/eligible-exam-types >\n6.1: POST /surveillance-plans (PeriodicOrderDTO) >\n< 15: 201 SurveillancePlanDTO
+ctrl -- srv : 2.1: listEligibleExamTypes() >\n6.2: createSurveillancePlan(req) >
+srv -- acl : 2.2 / 7: canOrderProcedures() >
+srv -- c2 : 2.3: listSurveillanceEligibleExamTypes() >\n8: getActiveExamType(), isEligibleForSurveillance() >
+srv -- c9 : 9: getActiveConstraints(patientId) >
+srv -- rules : 10: incompatibleConstraints(exam, constraints) = [] >
+srv -- calc : 11: dueDates(start, interval, n) >
+srv -- plan : 12: new SurveillancePlan(details, followUps) >
+srv -- audit : 13: recordEvent(SURVEILLANCE_PLAN_CREATED) >
+srv -- repo : 13.1: save(plan) >
+srv -- c5 : 14: publishFollowUpQueued(event) x n >
+@enduml

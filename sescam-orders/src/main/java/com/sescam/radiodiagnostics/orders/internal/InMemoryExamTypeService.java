@@ -9,12 +9,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * TEMPORARY stand-in for the examination-type catalogue of C2 (sescam-catalogue), seeded with a few examinations so
  * UC-PHY-01 can run end to end. Remove it when C2 implements {@link ExamTypeService}.
+ *
+ * <p>UC-PHY-02: chest X-ray (pulmonary nodule surveillance), abdominal CT (oncological restaging), brain MRI and
+ * abdominal ultrasound (periodic screening) are flagged as eligible for periodic surveillance; knee MRI is not.
  */
 public class InMemoryExamTypeService implements ExamTypeService {
+
+    private static final Set<String> SURVEILLANCE_ELIGIBLE = Set.of("XR-CHEST", "CT-ABD-C", "MR-BRAIN", "US-ABD");
 
     private final Map<String, ExamTypeDTO> catalogue = new LinkedHashMap<>();
 
@@ -48,5 +54,10 @@ public class InMemoryExamTypeService implements ExamTypeService {
             throw new ExamTypeNotFoundException("Examination type '" + code + "' does not exist or is not active.");
         }
         return exam;
+    }
+
+    @Override
+    public boolean isEligibleForSurveillance(String code) {
+        return code != null && SURVEILLANCE_ELIGIBLE.contains(code.trim().toUpperCase(Locale.ROOT));
     }
 }

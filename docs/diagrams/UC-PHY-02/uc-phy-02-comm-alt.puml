@@ -1,0 +1,24 @@
+@startuml uc-phy-02-comm-alt
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance (C4 v1.1.0)\nCommunication Diagram - Alternative and Exception Flows
+
+actor ":Physician" as phy
+boundary ":SurveillancePlanView" as ui
+control ":SurveillanceRestController" as ctrl
+control ":SurveillanceServiceImpl" as srv
+control ":ExamTypeService (C2)" as c2
+control ":PatientSafetyGateway (C9)" as c9
+control ":AuditService (C1)" as audit
+boundary ":OrderView (UC-PHY-01)" as single
+
+phy -- ui : 1: selectIneligibleExam() >\n< 2: recurrence disabled [3a, client]
+ui -- single : 3: redirect to single order [3a] >
+ui -- ctrl : 4: POST /surveillance-plans (ineligible exam, forged request) >\n< 4.5: 422 INELIGIBLE_EXAM_TYPE\n\n5: POST (patient with incompatible constraint) >\n< 5.4: 422 SAFETY_ALERT (constraints)\n\n6: POST (acknowledged ids + overrideJustification) >\n< 6.3: 201 (overrideApproved)\n\n7: POST (missing data, > 24 months) >\n< 7.2: 400 INVALID_DATA
+ctrl -- srv : 4.1 / 5.1 / 6.1 / 7.1: createSurveillancePlan(req) >
+srv -- c2 : 4.2: isEligibleForSurveillance() = false >
+srv -- c9 : 5.2: getActiveConstraints() = [allergy] >
+srv -- audit : 4.3: SURVEILLANCE_PLAN_INELIGIBLE_EXAM >\n5.3: SURVEILLANCE_PLAN_SAFETY_ALERT >\n6.2: SURVEILLANCE_PLAN_OVERRIDE_APPROVED >\n7.1.1: SURVEILLANCE_PLAN_REJECTED >
+@enduml

@@ -1,0 +1,90 @@
+@startuml uc-phy-02-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance Procedure - Analysis Class Diagram\nTitular Module: C4 (sescam-orders v1.1.0)
+
+package "Client (sescam-client-app)" {
+    class SurveillancePlanView <<boundary>>
+}
+
+package "Server (sescam-server-app)" {
+    class SurveillanceController <<control>>
+}
+
+package "C4: sescam-orders (Titular Module)" {
+    class SurveillanceManager <<control>> {
+        list eligible examination types
+        validate plan and recurrence
+        verify safety (include)
+        compute due dates and queue follow-ups
+    }
+
+    class RecurrenceCalculator <<control>> {
+        start + n x interval
+    }
+
+    class SurveillancePlan <<entity>> {
+        - planId / planNumber
+        - patientId
+        - examTypeCode, modality
+        - surveillanceProtocol
+        - clinicalIndication / justification
+        - priority
+        - recurrenceInterval
+        - sourceReportId, baselineOrderId
+        - overrideJustification
+        - orderedBy, createdAt, startDate
+    }
+
+    class FollowUpOccurrence <<entity>> {
+        - sequence
+        - dueDate
+        - status: QUEUED | SCHEDULED | CANCELLED
+    }
+
+    enum RecurrenceInterval {
+        THREE_MONTHS
+        SIX_MONTHS
+        TWELVE_MONTHS
+    }
+}
+
+package "C2: sescam-catalogue" {
+    class ExamCatalogue <<boundary>> {
+        active types
+        surveillance eligibility
+    }
+}
+
+package "C9: sescam-integration (EHR)" {
+    class PatientSafetyProfile <<boundary>>
+}
+
+package "C1: sescam-security" {
+    class AccessControl <<boundary>>
+    class AuditTrail <<boundary>>
+}
+
+package "C5: sescam-admissions (UC-AAD-03 waitlist)" {
+    class Waitlist <<boundary>>
+}
+
+package "C7: sescam-diagnostics (UC-PHY-04)" {
+    class DiagnosticReport <<entity>>
+}
+
+SurveillancePlanView --> SurveillanceController
+SurveillanceController --> SurveillanceManager
+SurveillanceManager --> RecurrenceCalculator
+SurveillanceManager --> SurveillancePlan : creates
+SurveillancePlan "1" *-- "1..8" FollowUpOccurrence
+SurveillancePlan --> RecurrenceInterval
+SurveillanceManager --> ExamCatalogue : eligible types
+SurveillanceManager --> PatientSafetyProfile : constraints
+SurveillanceManager --> AccessControl : physician role
+SurveillanceManager --> AuditTrail : NFR-11
+SurveillanceManager ..> Waitlist : FollowUpQueuedEvent
+SurveillancePlan ..> DiagnosticReport : sourceReportId\n(extend FollowUpRecommendation)
+@enduml
