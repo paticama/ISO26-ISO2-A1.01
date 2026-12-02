@@ -59,6 +59,7 @@ else patient
       alt A3. empty (not among the patient's own items)
         S -> AU : recordEvent(PATIENT_INCIDENT_LINK_REJECTED) [best effort]
         S --> RC : throw LinkedItemNotOwnedException (403)
+        RC --> UI : 403 {error: ACCESS_DENIED, invalidFields: [linkedItemId]}
       end
     end
     loop until not taken (at most 5 attempts)

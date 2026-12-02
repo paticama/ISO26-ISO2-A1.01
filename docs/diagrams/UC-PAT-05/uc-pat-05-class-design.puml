@@ -127,7 +127,9 @@ package "sescam-server-app" {
     GET  /api/v1/patient-incidents/mine
   }
   class PatientIncidentExceptionHandler {
-    400 / 403 with error code
+    body {error, message, invalidFields}
+    400 INVALID_INCIDENT_DATA + fields
+    403 ACCESS_DENIED (A3: invalidFields = [linkedItemId])
   }
   class PatientIncidentWiringConfig
   class PatientCareItemGatewayAdapter <<adapter>> {

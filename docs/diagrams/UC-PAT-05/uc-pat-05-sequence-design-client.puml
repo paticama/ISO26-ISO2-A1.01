@@ -1,0 +1,62 @@
+@startuml uc-pat-05-sequence-design-client
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-05: Design Sequence Diagram – client (main flow, A1, A2, A3, A4)
+
+actor "Patient" as Pat
+participant "new.html /\nmine.html" as V
+participant "PatientIncidentViewController" as C
+participant "PatientIncidentForm" as F
+participant "PatientIncidentApiClient" as A
+participant "server-app\n/api/v1/patient-incidents" as S
+
+== Steps 1-2: open the form ==
+Pat -> C : GET /incidents/new [X-Actor-Id, X-Actor-Role]
+alt not a patient
+  C --> V : "Sign in as a patient to report an incident." (no form)
+else patient
+  C -> A : formData(actorId, role)
+  A -> S : GET /form-data
+  S --> A : IncidentFormDataDTO
+  C --> V : form with categories and recent appointments / procedures
+end
+
+== Steps 3-5: submit ==
+Pat -> C : POST /incidents (form)
+C -> F : validate(today)
+alt A1. missing or invalid data
+  C --> V : field errors, typed data kept (nothing sent)
+else A2. CLINICAL_CONCERN without acknowledgement
+  C --> V : emergency notice (112 + service phone)\n+ acknowledgement checkbox (nothing sent)
+else valid
+  C -> F : toPayload()
+  C -> A : submit(payload, actorId, role)
+  A -> S : POST (body without actor)
+  alt 201 Created
+    S --> A : PatientIncidentDTO
+    C --> Pat : redirect /incidents/mine (Post/Redirect/Get)\nflash "Incident received. Tracking number: ..."
+  else A3. 403 ACCESS_DENIED [linkedItemId]
+    A --> C : IncidentClientException(LINK_NOT_OWNED)
+    C --> V : "You can only link your own appointments or procedures."
+  else 400 INVALID_INCIDENT_DATA
+    A --> C : IncidentClientException(INVALID_DATA, fields)
+    C --> V : server field errors + message
+  else timeout / 5xx
+    A --> C : IncidentClientException(SERVER_UNREACHABLE | FAILED)
+    C --> V : "We could not confirm whether your report was received.\nCheck My incidents before sending it again." (data kept)
+  end
+end
+
+== A4: my incidents ==
+Pat -> C : GET /incidents/mine
+C -> A : listMine(actorId, role)
+A -> S : GET /mine
+S --> A : List<PatientIncidentDTO>
+C --> V : status, staff response ("No response yet"), or empty message
+
+note over C, A
+  The client never says a report was not recorded after a timeout or 5xx:
+  the server may have stored it (lesson from the review of UC-PHY-05, #188).
+end note
+@enduml

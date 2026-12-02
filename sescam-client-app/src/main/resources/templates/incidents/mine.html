@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Incidents – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, th { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 1000px; margin: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+    </style>
+</head>
+<body>
+<header><h1>My Incidents</h1><a th:href="@{/incidents/new}">Report an incident</a></header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+    <p th:if="${success != null}" class="message" role="status" th:text="${success}"></p>
+    <p th:if="${empty != null and empty}" id="no-incidents">You have not reported any incidents.</p>
+    <table th:if="${incidents != null and !incidents.isEmpty()}" id="incident-list">
+        <thead><tr><th>Tracking number</th><th>Category</th><th>Date</th><th>Status</th><th>Linked item</th><th>Staff response</th></tr></thead>
+        <tbody>
+        <tr th:each="i : ${incidents}">
+            <td th:text="${i.trackingNumber()}"></td>
+            <td th:text="${i.category()}"></td>
+            <td th:text="${i.occurredOn()}"></td>
+            <td th:text="${i.status()}"></td>
+            <td th:text="${i.linkedItemType() != null ? i.linkedItemType() + ' ' + i.linkedItemId() : '-'}"></td>
+            <td th:text="${i.staffResponse() != null ? i.staffResponse() : 'No response yet'}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
