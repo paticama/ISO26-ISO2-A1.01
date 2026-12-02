@@ -5,7 +5,7 @@
 - **RF:** `FR-PAT-14`
 - **Phase:** Construction
 - **Iteration:** 3
-- **Module:** `sescam-communication` (C8, v1.1.0)
+- **Module:** `sescam-communication` (C8, v1.1.0; 1.0.0 came with UC-PAT-03)
 - **Priority:** Medium (ISO/IEC/IEEE 29148:2018 / Inherited from FR-PAT-14)
 - **UML Relationships:**
   - Related Use Cases: UC-PHY-05 records clinical and operational incidents from the physician side using the same incident categories; UC-PAT-01 and UC-PAT-02 provide the appointments and procedures an incident can refer to.
@@ -34,10 +34,10 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify incident submission, categories, linking, and status tracking.
-- [ ] Analysis: Define the shared incident registry between `sescam-communication` (patient incidents) and `sescam-diagnostics` (clinical incidents).
-- [ ] Design: Define incident DTOs, categories, and states.
-- [ ] Implementation: Implement the patient incident service and portal views.
-- [ ] Testing: Tests for validation, ownership of linked items, emergency warning, and status tracking.
+- [x] Analysis: [activity diagram](../diagrams/UC-PAT-05/uc-pat-05-activity.puml) (client/server swimlanes, main flow + A1–A4) and [analysis class diagram](../diagrams/UC-PAT-05/uc-pat-05-class-analysis.puml); communication diagrams of the [normal flow](../diagrams/UC-PAT-05/uc-pat-05-comm-normal.puml), [A1](../diagrams/UC-PAT-05/uc-pat-05-comm-alt-a1.puml), [A2](../diagrams/UC-PAT-05/uc-pat-05-comm-alt-a2.puml), [A3](../diagrams/UC-PAT-05/uc-pat-05-comm-alt-a3.puml) and [A4](../diagrams/UC-PAT-05/uc-pat-05-comm-alt-a4.puml). Each diagram has its rendered `.png` next to the `.puml`. `PatientIncident` belongs to C8; appointments (C5) and procedures (C7) are only read. Relation with `ClinicalIncident` (C7): see the proposal under Decisions.
+- [x] Design: contracts in `sescam-common` (`common.communication`, see below), [design class diagram](../diagrams/UC-PAT-05/uc-pat-05-class-design.puml) and [design sequence diagram](../diagrams/UC-PAT-05/uc-pat-05-sequence-design.puml) of the server. The client design diagrams come with the client slice.
+- [ ] Implementation: **server slice done** – `sescam-communication` 1.1.0: `PatientIncident`, `PatientIncidentRepository` (in-memory, atomic save), `IncidentRules`, `PatientIncidentServiceImpl`; stand-in `NoOpPatientIncidentEventPublisher` (best effort: a failing publish is audited as `PATIENT_INCIDENT_EVENT_FAILED` and the stored incident is still confirmed); `sescam-server-app`: `PatientCareItemGatewayAdapter` (real C5 `PatientAppointmentService` and C7 `PatientHistoryService`), `PatientIncidentRestController`, `PatientIncidentExceptionHandler`, `PatientIncidentWiringConfig`. Client slice in its own branch.
+- [ ] Testing: **server** `IncidentRulesTest` (11), `PatientIncidentServiceImplTest` (23: main flow, A1, A2, A3 with another patient's and an unknown item, A4, non-patient and blank actor, audit failures and the compensating entry, failing event publisher, tracking number clashes), `PatientIncidentSupportTest` (6), `PatientCareItemGatewayAdapterTest` (10: C5 and C7 items, one module failing, A3 lookups), `PatientIncidentRestControllerTest` (7, MockMvc, real C7 wiring); `sescam-communication` 58 tests, line coverage 94.2%; `sescam-server-app` 78 tests, 90.9%.
 
 ## Contracts and Interfaces
 - `Client:` Patient portal (web and mobile) for incident form and incident list.
@@ -46,16 +46,28 @@
 - `Audit interface:` Records author, timestamp, and outcome.
 - `Errors:` `INVALID_INCIDENT_DATA` and `ACCESS_DENIED` are returned explicitly; no error is treated as success.
 
+**Design (in `sescam-common`, package `com.sescam.radiodiagnostics.common.communication`):**
+- `PatientIncidentService`: `getIncidentFormData(actorId, actorRole)` (step 2), `submitIncident(SubmitIncidentDTO)` (steps 4–5, A2, A3), `listMyIncidents(actorId, actorRole)` (A4).
+- Ports: `PatientCareItemGateway` (the patient's appointments from C5 and procedures from C7; adapter `PatientCareItemGatewayAdapter` in `sescam-server-app` over `PatientAppointmentService` and `PatientHistoryService`; an appointment is a `bookingId`, a procedure an `executionId`) and `PatientIncidentEventPublisher` (incident reported → reviewing staff, ADR-014; no-op until a subscriber exists).
+- DTOs: `SubmitIncidentDTO` (description at most 2000 characters, `emergencyNoticeAcknowledged` for A2), `PatientIncidentDTO`, `IncidentFormDataDTO`, `LinkableItemDTO`, `PatientIncidentReportedEvent`.
+- Enums: `PatientIncidentCategory` (`SCHEDULING`, `WAITING_TIME`, `FACILITIES`, `CARE_RECEIVED`, `CLINICAL_CONCERN`), `PatientIncidentStatus` (`RECEIVED`, `IN_REVIEW`, `CLOSED`), `LinkedItemType` (`APPOINTMENT`, `PROCEDURE`).
+- Exceptions: `InvalidIncidentDataException` (400 `INVALID_INCIDENT_DATA`, with the invalid fields), `UnauthorizedIncidentAccessException` (403 `ACCESS_DENIED`), `LinkedItemNotOwnedException` (403 `ACCESS_DENIED`, A3; a missing item and another patient's item get the same answer).
+- Access: default method `AccessControlService.canReportOwnIncidents` (only `PATIENT`; role name trimmed and compared ignoring case, the same rule as UC-PAT-01). **Needs the C1 owner's approval** and stays a temporary rule until #184.
+- The patient is the authenticated actor (`actorId` = patient id, as in UC-PAT-01).
+- REST (server slice): `GET /api/v1/patient-incidents/form-data`, `POST /api/v1/patient-incidents`, `GET /api/v1/patient-incidents/mine`.
+
 ## Acceptance Criteria
-- [ ] The patient can submit an incident with category, date, and description.
-- [ ] The incident can be linked only to the patient's own appointments or procedures.
+- [x] The patient can submit an incident with category, date, and description.
+- [x] The incident can be linked only to the patient's own appointments or procedures. *A missing item and another patient's item get the same 403, so a patient cannot probe other items. The items come from C5 (`listMyAppointments`, appointments from today on) and C7 (`listMyHistory`, completed procedures, identified by `executionId`); past appointments are not linkable until C5 lists them.*
 - [ ] Selecting a clinical concern shows the emergency warning before submission.
-- [ ] The patient receives a tracking identifier and can follow the incident status.
-- [ ] Every submitted incident is attributed to the authenticated patient and audited.
+- [x] The patient receives a tracking identifier and can follow the incident status. *Tracking number `INC-<year>-<8 hex>`, unique (checked before saving, the repository also refuses duplicates); status changes by staff (`IN_REVIEW`, `CLOSED`) need the staff review use case, which is not in the plan.*
+- [x] Every submitted incident is attributed to the authenticated patient and audited. *Audited before saving (`PATIENT_INCIDENT_SUBMITTED`), with `PATIENT_INCIDENT_SUBMISSION_FAILED` if the save fails; refusals, the form and the list are audited too.*
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
 - Operational assumption (pending ratification): patient incidents are reviewed by Admissions Staff, who forward clinical concerns to the responsible physician.
+- **Proposal for open decision #1 of PLAN18-11 §9 (to ratify at the meeting and record as an ADR): two entities.** `ClinicalIncident` (C7, UC-PHY-05) is logged by staff during an examination, with clinical types and severity. `PatientIncident` (C8, this use case) is a complaint or concern from the patient, with its own categories and review status. A patient incident may link the procedure (`LinkedItemType.PROCEDURE`, `executionId`, the same id `ClinicalIncident` uses), so staff can relate both, but they do not share an entity or a category list. This matches the module table of PLAN18-11 §3 (C7 owns `ClinicalIncident`, C8 owns `PatientIncident`).
+- **Dependency:** `sescam-communication` 1.0.0 was created by UC-PAT-03 (#212, #213); PAT-05 adds its own classes next to the notification ones and takes the module to 1.1.0.
 
 ## Effort Estimation
 - **Estimated effort without AI:** 5 hours

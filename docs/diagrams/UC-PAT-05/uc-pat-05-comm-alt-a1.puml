@@ -1,0 +1,38 @@
+@startuml uc-pat-05-comm-alt-a1
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-05: Submit Incident Report (C8 v1.1.0)\nCommunication Diagram - Alternative Flow A1: Missing Mandatory Data
+
+actor ":Patient" as pat
+boundary ":ReportIncidentUI" as ui
+control ":PatientIncidentForm" as form
+control ":PatientIncidentController" as ctrl
+control ":PatientIncidentService" as srv
+control ":IncidentRules" as rules
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: submit() [category, date or description missing] >\n< 4: highlightMissingFields(errors), keepTypedData()
+
+ui -- form : 2: validate(today) >\n< 3: errors {category, occurredOn, description}
+
+ui -- ctrl : 5: POST patient-incidents [only if the client check is skipped] >\n< 9: HTTP 400 INVALID_INCIDENT_DATA (invalidFields)
+
+ctrl -- srv : 6: submitIncident(SubmitIncidentDTO) >
+
+srv -- rules : 7: invalidFields(request, today) -> [fields] >
+
+srv -- audit : 8: recordEvent(PATIENT_INCIDENT_REJECTED) [best effort] >
+
+note bottom of form
+  Submission is blocked in the client: nothing is sent
+  until category, date (not in the future) and
+  description (at most 2000 characters) are valid.
+end note
+
+note bottom of rules
+  5-9: the server repeats the same checks,
+  so a request that skips the client is rejected too.
+end note
+@enduml

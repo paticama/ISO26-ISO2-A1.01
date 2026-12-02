@@ -1,0 +1,53 @@
+@startuml uc-pat-05-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-05: Submit Incident Report (C8 v1.1.0)\nCommunication Diagram - Main Success Scenario (Normal Flow)
+
+actor ":Patient" as pat
+boundary ":ReportIncidentUI" as ui
+control ":PatientIncidentController" as ctrl
+control ":PatientIncidentService" as srv
+control ":IncidentRules" as rules
+entity ":PatientIncident" as inc
+control ":AccessControlService (C1)" as c1
+control ":PatientCareItemGateway (C5 + C7)" as items
+control ":AuditService (C1)" as audit
+control ":PatientIncidentEventPublisher" as ev
+
+pat -- ui : 1: openReportAnIncident()\n6: selectCategory(), linkItem() [optional],\nenterDate(), enterDescription()\n7: submit() >\n< 5: displayForm(categories, recentItems)\n< 14: displayConfirmation(trackingNumber)
+
+ui -- ctrl : 2: GET patient-incidents/form-data\n8: POST patient-incidents (category, occurredOn,\ndescription, linkedItemType, linkedItemId) >\n< 4: HTTP 200 (IncidentFormDataDTO)\n< 13: HTTP 201 (PatientIncidentDTO, RECEIVED)
+
+ctrl -- srv : 3: getIncidentFormData(actorId, role)\n9: submitIncident(SubmitIncidentDTO) >
+
+srv -- c1 : 3.1: canReportOwnIncidents(actorId, role)\n9.1: canReportOwnIncidents(actorId, role) >
+
+srv -- items : 3.2: listRecentItems(patientId = actorId)\n9.3: findPatientItem(patientId, type, itemId) [if linked] >
+
+srv -- rules : 9.2: invalidFields(request, today) -> [none] >
+
+srv -- inc : 9.4: create(RECEIVED, trackingNumber, author = patient)\n9.6: save() >
+
+srv -- audit : 3.3: recordEvent(PATIENT_INCIDENT_FORM_VIEWED)\n9.5: recordEvent(PATIENT_INCIDENT_SUBMITTED)\n9.8: recordEvent(PATIENT_INCIDENT_EVENT_FAILED) [if 9.7 fails, best effort] >
+
+srv -- ev : 9.7: publishIncidentReported(PatientIncidentReportedEvent) >
+
+note bottom of items
+  Appointments by bookingId (C5, from today on),
+  procedures by executionId (C7).
+end note
+
+note bottom of audit
+  9.5 before 9.6 (NFR-11): if the audit fails nothing is stored;
+  if 9.6 fails, PATIENT_INCIDENT_SUBMISSION_FAILED is recorded.
+end note
+
+note bottom of ev
+  Reviewing staff (operational assumption).
+  No-op until a subscriber exists (ADR-014).
+  If 9.7 fails the incident stays stored and
+  the patient still gets the tracking number.
+end note
+@enduml

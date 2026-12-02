@@ -1,0 +1,173 @@
+@startuml uc-pat-05-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PAT-05: Submit Incident Report\nDesign Class Diagram – server (C8 sescam-communication v1.1.0)
+
+package "sescam-common :: common.communication" {
+  interface PatientIncidentService {
+    + getIncidentFormData(actorId, actorRole) : IncidentFormDataDTO
+    + submitIncident(SubmitIncidentDTO) : PatientIncidentDTO
+    + listMyIncidents(actorId, actorRole) : List<PatientIncidentDTO>
+  }
+  interface PatientCareItemGateway <<port, C5 + C7>> {
+    + listRecentItems(patientId) : List<LinkableItemDTO>
+    + findPatientItem(patientId, LinkedItemType, itemId) : Optional<LinkableItemDTO>
+  }
+  interface PatientIncidentEventPublisher <<port, ADR-014>> {
+    + publishIncidentReported(PatientIncidentReportedEvent)
+  }
+  class SubmitIncidentDTO <<record>> {
+    category, occurredOn, description
+    linkedItemType, linkedItemId
+    emergencyNoticeAcknowledged
+    actorId, actorRole
+    + {static} MAX_DESCRIPTION_LENGTH = 2000
+    + hasLinkedItem() : boolean
+  }
+  class PatientIncidentDTO <<record>> {
+    incidentId, trackingNumber, patientId
+    category, occurredOn, description
+    linkedItemType, linkedItemId
+    status, staffResponse
+    submittedAt, updatedAt
+  }
+  class IncidentFormDataDTO <<record>> {
+    categories : List<PatientIncidentCategory>
+    recentItems : List<LinkableItemDTO>
+  }
+  class LinkableItemDTO <<record>> {
+    type, itemId, date, label
+  }
+  class PatientIncidentReportedEvent <<record>> {
+    incidentId, trackingNumber, patientId
+    category, linkedItemType, linkedItemId
+    submittedAt
+    + isClinicalConcern() : boolean
+  }
+  enum PatientIncidentCategory {
+    SCHEDULING
+    WAITING_TIME
+    FACILITIES
+    CARE_RECEIVED
+    CLINICAL_CONCERN
+  }
+  enum PatientIncidentStatus {
+    RECEIVED
+    IN_REVIEW
+    CLOSED
+  }
+  enum LinkedItemType {
+    APPOINTMENT (bookingId)
+    PROCEDURE (executionId)
+  }
+  class InvalidIncidentDataException <<400 INVALID_INCIDENT_DATA>> {
+    + getInvalidFields() : List<String>
+  }
+  class UnauthorizedIncidentAccessException <<403 ACCESS_DENIED>>
+  class LinkedItemNotOwnedException <<403 ACCESS_DENIED, A3>>
+}
+
+package "sescam-common :: common.security" {
+  interface AccessControlService {
+    + canReportOwnIncidents(actorId, role) : boolean
+  }
+  interface AuditService {
+    + recordEvent(AuditEventDTO)
+  }
+}
+
+package "sescam-common :: C5 / C7 contracts (read only)" {
+  interface PatientAppointmentService <<C5, UC-PAT-01>> {
+    + listMyAppointments(actorId, actorRole) : List<AppointmentSummaryDTO>
+  }
+  interface PatientHistoryService <<C7, UC-PAT-02>> {
+    + listMyHistory(filter, actorId, actorRole) : DiagnosticHistoryResultDTO
+  }
+}
+
+package "sescam-communication (C8)" {
+  class PatientIncidentServiceImpl {
+    - repository : PatientIncidentRepository
+    - careItemGateway : PatientCareItemGateway
+    - accessControlService : AccessControlService
+    - auditService : AuditService
+    - eventPublisher : PatientIncidentEventPublisher
+    - rules : IncidentRules
+    - clock : Clock
+  }
+  class IncidentRules {
+    + invalidFields(SubmitIncidentDTO, LocalDate today) : List<String>
+  }
+  class PatientIncident <<entity>> {
+    - incidentId, trackingNumber, patientId
+    - category, occurredOn, description
+    - linkedItemType, linkedItemId
+    - status = RECEIVED {final until the staff review UC}
+    - staffResponse
+    - submittedAt, updatedAt
+    + toDTO() : PatientIncidentDTO
+  }
+  interface PatientIncidentRepository {
+    + save(PatientIncident) : PatientIncident
+    + existsByTrackingNumber(trackingNumber) : boolean
+    + findByPatientId(patientId) : List<PatientIncident>
+    + count() : long
+  }
+  class InMemoryPatientIncidentRepository
+  class NoOpPatientIncidentEventPublisher <<stand-in>>
+}
+
+package "sescam-server-app" {
+  class PatientIncidentRestController {
+    GET  /api/v1/patient-incidents/form-data
+    POST /api/v1/patient-incidents
+    GET  /api/v1/patient-incidents/mine
+  }
+  class PatientIncidentExceptionHandler {
+    400 / 403 with error code
+  }
+  class PatientIncidentWiringConfig
+  class PatientCareItemGatewayAdapter <<adapter>> {
+    + listRecentItems(patientId)
+    + findPatientItem(patientId, type, itemId)
+  }
+}
+
+PatientIncidentServiceImpl ..|> PatientIncidentService
+PatientIncidentServiceImpl --> IncidentRules
+PatientIncidentServiceImpl --> PatientIncidentRepository
+PatientIncidentServiceImpl --> PatientCareItemGateway
+PatientIncidentServiceImpl --> AccessControlService
+PatientIncidentServiceImpl --> AuditService
+PatientIncidentServiceImpl --> PatientIncidentEventPublisher
+PatientIncidentServiceImpl ..> PatientIncident : creates
+InMemoryPatientIncidentRepository ..|> PatientIncidentRepository
+PatientCareItemGatewayAdapter ..|> PatientCareItemGateway
+PatientCareItemGatewayAdapter --> PatientAppointmentService
+PatientCareItemGatewayAdapter --> PatientHistoryService
+PatientIncidentWiringConfig ..> PatientCareItemGatewayAdapter : wires
+NoOpPatientIncidentEventPublisher ..|> PatientIncidentEventPublisher
+PatientIncidentRestController --> PatientIncidentService
+PatientIncidentWiringConfig ..> PatientIncidentServiceImpl : wires
+LinkedItemNotOwnedException --|> UnauthorizedIncidentAccessException
+PatientIncident --> PatientIncidentCategory
+PatientIncident --> PatientIncidentStatus
+PatientIncident --> LinkedItemType
+
+note bottom of IncidentRules
+  category, occurredOn and description mandatory;
+  occurredOn not in the future;
+  description at most 2000 characters;
+  linkedItemType and linkedItemId together;
+  CLINICAL_CONCERN needs emergencyNoticeAcknowledged (A2).
+end note
+
+note bottom of PatientIncidentServiceImpl
+  The patient is the actor (actorId = patientId, as in UC-PAT-01).
+  Audited before saving; if the save fails, a compensating
+  PATIENT_INCIDENT_SUBMISSION_FAILED entry (as in #187/#188).
+end note
+@enduml
