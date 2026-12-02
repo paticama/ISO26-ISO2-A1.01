@@ -1,0 +1,55 @@
+@startuml uc-phy-03-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules - Client Sequence Diagram
+
+actor Physician
+participant ":OrderTrackingViewController" as ctrl
+participant ":OrderChangeForm" as form
+participant ":OrderTrackingApiClient" as api
+participant "server-app\n/api/v1/orders" as srv
+
+== Steps 1-3: orders and tracking ==
+Physician -> ctrl : GET /orders/tracking?status&from&to&patientId&modality&priority
+ctrl -> ctrl : OrderFilterForm.validate()
+ctrl -> api : listOrders(filter, actor)
+api -> srv : GET /api/v1/orders?...
+ctrl --> Physician : list with statuses
+Physician -> ctrl : GET /orders/tracking/{orderId}
+ctrl -> api : getTracking(orderId, actor)
+api -> srv : GET /api/v1/orders/{orderId}
+ctrl --> Physician : history, appointment and, if modifiable, the 3a forms
+
+== 3a: modify or cancel ==
+Physician -> ctrl : POST /orders/tracking/{orderId}/modify | /cancel (version, reason, ...)
+alt modify
+    ctrl -> api : getTracking(orderId) (current values)
+    ctrl -> form : validateModification(current)
+else cancel
+    ctrl -> form : validateCancellation()
+end
+alt missing reason or nothing changed
+    ctrl --> Physician : field errors (nothing sent)
+else
+    ctrl -> api : updateOrder(orderId, toUpdatePayload(current)) | cancelOrder(orderId, toCancelPayload())
+    api -> srv : PATCH /{orderId} | POST /{orderId}/cancel
+    alt 200
+        ctrl --> Physician : updated order (cancelled: slot released)
+    else 409 ORDER_NOT_MODIFIABLE / CONCURRENT_MODIFICATION
+        ctrl -> api : getTracking(orderId)
+        ctrl --> Physician : message + order as it is now
+    else 409 APPOINTMENT_NOT_RELEASED / 5xx / unreachable
+        ctrl --> Physician : message, input kept, can retry
+    else 400 / 403 / 404
+        ctrl --> Physician : field errors or message
+    end
+end
+
+== Steps 4-6: execution schedules ==
+Physician -> ctrl : GET /orders/schedules?from&to&modality&locationId
+ctrl -> ctrl : ScheduleQueryForm.applyDefaults(today), validate() (<= 14 days)
+ctrl -> api : listExecutionSchedules(query, actor)
+api -> srv : GET /api/v1/orders/execution-schedules
+ctrl --> Physician : schedule matrix, one block per day (free / capacity per room)
+@enduml

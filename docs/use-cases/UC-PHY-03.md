@@ -34,9 +34,9 @@
 ## RADIT Disciplines
 - [x] Requirements: Specify order status tracking, modality schedule queries, and order modification/cancellation.
 - [x] Analysis: [analysis class diagram](../diagrams/UC-PHY-03/uc-phy-03-class-analysis.puml) (`DiagnosticOrder` with its tracking history and assigned appointment in C4; bookings stay in C5, schedules in C3 and executions and reports in C7) and communication diagrams ([normal](../diagrams/UC-PHY-03/uc-phy-03-comm-normal.puml), [3a, modify or cancel](../diagrams/UC-PHY-03/uc-phy-03-comm-alt.puml)). The status synchronization sequence is in the [sequence diagram](../diagrams/UC-PHY-03/uc-phy-03-sequence-design.puml).
-- [x] Design: query interfaces and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-03/uc-phy-03-class-design.puml) and [sequence diagrams](../diagrams/UC-PHY-03/uc-phy-03-sequence-design.puml) (cancel, modify, execution schedules, status synchronization). Client design diagrams come with the client slice.
-- [ ] Implementation: server slice (`sescam-orders` 1.2.0 + `OrderTrackingRestController` and the event bridge) and client slice (`sescam-client-app` order tracking and schedule views).
-- [ ] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow, JaCoCo ≥ 80%.
+- [x] Design: query interfaces and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-03/uc-phy-03-class-design.puml) and [sequence diagrams](../diagrams/UC-PHY-03/uc-phy-03-sequence-design.puml) (cancel, modify, execution schedules, status synchronization); client [design class diagram](../diagrams/UC-PHY-03/uc-phy-03-client-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-03/uc-phy-03-client-sequence-design.puml).
+- [x] Implementation: server slice (`sescam-orders` 1.2.0 + `OrderTrackingRestController` and the event bridge) and client slice (`sescam-client-app`: `/orders/tracking`, `/orders/tracking/{orderId}` with the 3a forms, and `/orders/schedules`).
+- [x] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow, JaCoCo ≥ 80% (orders 99%, server orders package 96%, client tracking classes 99.6%).
 
 ## Contracts and Interfaces
 - `Tracking interface:` `com.sescam.radiodiagnostics.common.orders.OrderTrackingService` (C4): `listMyOrders(OrderFilterDTO)`, `getOrderTracking(orderId)`, `updatePendingOrder(UpdateOrderRequestDTO)`, `cancelOrder(CancelOrderRequestDTO)`, `consultExecutionSchedules(ExecutionScheduleQueryDTO)`. A physician only sees and manages the orders they prescribed.
@@ -52,8 +52,8 @@
 - Analysis and design diagrams: [`docs/diagrams/UC-PHY-03/`](../diagrams/UC-PHY-03/)
 
 ## Acceptance Criteria
-- [ ] Executed orders cannot be cancelled or modified.
-- [ ] Cancellation releases scheduled appointment slots and logs audit trail.
+- [x] Executed orders cannot be cancelled or modified.
+- [x] Cancellation releases scheduled appointment slots and logs audit trail.
 
 ## Decisions (DECISIONS.md)
 - Complies with **ADR-003** and **ADR-006**.

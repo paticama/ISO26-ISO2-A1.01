@@ -1,0 +1,94 @@
+@startuml uc-phy-03-client-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title UC-PHY-03: Manage Orders and Consult Execution Schedules - Client Design Class Diagram
+
+package "sescam-client-app :: client.orders" {
+  class OrderTrackingViewController <<controller>> {
+    + list(OrderFilterForm) : "orders/tracking-list"
+    + detail(orderId) : "orders/tracking-detail"
+    + modify(orderId, OrderChangeForm) : "orders/tracking-detail"
+    + cancel(orderId, OrderChangeForm) : "orders/tracking-detail"
+    + schedules(ScheduleQueryForm) : "orders/schedules"
+  }
+  class OrderTrackingApiClient {
+    + listOrders(OrderFilterDTO, actorId, actorRole) : List<OrderResponseDTO>
+    + getTracking(orderId, actorId, actorRole) : OrderTrackingDTO
+    + updateOrder(orderId, UpdatePayload, actorId, actorRole) : OrderTrackingDTO
+    + cancelOrder(orderId, CancelPayload, actorId, actorRole) : OrderTrackingDTO
+    + listExecutionSchedules(ExecutionScheduleQueryDTO, actorId, actorRole) : List<ExecutionScheduleDTO>
+  }
+  class OrderTrackingClientException {
+    kind : Kind
+    invalidFields : List<String>
+    + needsReload() : boolean
+    + canRetry() : boolean
+  }
+  enum Kind {
+    FORBIDDEN
+    INVALID_DATA
+    NOT_FOUND
+    NOT_MODIFIABLE
+    CONCURRENT_MODIFICATION
+    APPOINTMENT_NOT_RELEASED
+    SCHEDULES_UNAVAILABLE
+    FAILED
+    SERVER_UNREACHABLE
+  }
+  class OrderFilterForm {
+    status; from; to; patientId; modality; priority
+    + validate() : Map<String,String>
+    + toFilter() : OrderFilterDTO
+  }
+  class OrderChangeForm {
+    expectedVersion; priority; clinicalIndication;
+    clinicalJustification; reason
+    + {static} of(OrderResponseDTO) : OrderChangeForm
+    + validateModification(current) : Map<String,String>
+    + validateCancellation() : Map<String,String>
+    + toUpdatePayload(current) : UpdatePayload
+    + toCancelPayload() : CancelPayload
+  }
+  class ScheduleQueryForm {
+    from; to; modality; locationId
+    + applyDefaults(today)
+    + validate() : Map<String,String>
+    + toQuery() : ExecutionScheduleQueryDTO
+  }
+}
+
+package "templates/orders" {
+  class "tracking-list.html" as list <<view>>
+  class "tracking-detail.html" as detail <<view>>
+  class "schedules.html" as sched <<view>>
+}
+
+package "sescam-common :: common.orders" {
+  class OrderFilterDTO <<record>>
+  class OrderTrackingDTO <<record>>
+  class ExecutionScheduleQueryDTO <<record>>
+  class ExecutionScheduleDTO <<record>>
+}
+
+OrderTrackingViewController --> OrderTrackingApiClient
+OrderTrackingViewController ..> OrderFilterForm
+OrderTrackingViewController ..> OrderChangeForm
+OrderTrackingViewController ..> ScheduleQueryForm
+OrderTrackingViewController ..> list
+OrderTrackingViewController ..> detail
+OrderTrackingViewController ..> sched
+OrderTrackingApiClient ..> OrderTrackingClientException : throws
+OrderTrackingClientException +-- Kind
+OrderTrackingApiClient ..> OrderFilterDTO
+OrderTrackingApiClient ..> OrderTrackingDTO
+OrderTrackingApiClient ..> ExecutionScheduleQueryDTO
+OrderTrackingApiClient ..> ExecutionScheduleDTO
+note bottom of OrderTrackingApiClient
+  REST: GET/PATCH /api/v1/orders[/{orderId}],
+  POST /api/v1/orders/{orderId}/cancel,
+  GET /api/v1/orders/execution-schedules.
+  The actor travels in X-Actor-Id / X-Actor-Role.
+end note
+@enduml
