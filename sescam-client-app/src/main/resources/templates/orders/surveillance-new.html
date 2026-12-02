@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Periodic follow-up surveillance – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        main { padding: 16px; max-width: 900px; margin: 0 auto; }
+        form { display: grid; gap: 12px; margin-bottom: 12px; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+        input, select, textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+        textarea { min-height: 70px; }
+        .field-error { color: var(--error); font-size: .8rem; }
+        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+        button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; font: inherit; cursor: pointer; }
+        button.primary { background: #0969da; color: #fff; border-color: #0969da; }
+        button.danger { background: var(--warn); color: #fff; border-color: var(--warn); }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.warn { border-color: var(--warn); color: var(--warn); }
+        .message.ok { border-color: var(--ok); color: var(--ok); }
+        .hint { color: var(--muted); font-size: .8rem; }
+        .exam-info { color: var(--muted); font-size: .85rem; }
+        ul.constraints { margin: 6px 0; padding-left: 18px; }
+    </style>
+    <style>
+        table.roadmap { border-collapse: collapse; margin-top: 8px; }
+        table.roadmap th, table.roadmap td { border: 1px solid var(--border); padding: 4px 10px; text-align: left; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Prescribe periodic follow-up surveillance</h1>
+    <span class="hint">Every plan is attributed to you and recorded for audit. Follow-ups are queued for admissions.</span>
+</header>
+<main>
+    <div th:if="${catalogueFailure != null}" class="message error" id="catalogue-failure" role="alert"
+         th:text="${catalogueFailure}"></div>
+
+    <div th:if="${cancelled != null}" class="message" id="cancelled" role="status">
+        Surveillance plan cancelled. Nothing was saved.
+    </div>
+
+    <!-- 3a: ineligible examination type -->
+    <div th:if="${ineligible != null}" class="message warn" id="ineligible" role="alert">
+        <strong>This examination type is not eligible for periodic surveillance.</strong>
+        <div>Recurrence options are disabled. You can prescribe it as a single order instead.</div>
+        <p><a id="single-order-link" th:href="@{/orders/new}">Go to single order (UC-PHY-01)</a></p>
+    </div>
+
+    <!-- Step 8: roadmap -->
+    <div th:if="${plan != null}" class="message ok" id="confirmation" role="status">
+        <strong>Surveillance plan registered.</strong>
+        <div>Plan number: <strong id="plan-number" th:text="${plan.planNumber()}"></strong></div>
+        <div th:text="|${plan.examTypeName()} for patient ${plan.patientId()} – ${plan.surveillanceProtocol()}|"></div>
+        <div th:text="|Every ${plan.recurrenceInterval().months()} months, priority ${plan.priority()}|"></div>
+        <div th:if="${plan.overrideApproved()}" id="override-note">
+            Registered with a clinical override: <span th:text="${plan.overrideJustification()}"></span>
+        </div>
+        <div th:if="${plan.consent() != null and plan.consent().contrastRequired()}" class="exam-info" id="consent">
+            Contrast medium will be used; informed consent is attached to every follow-up.
+        </div>
+        <table class="roadmap" id="roadmap">
+            <thead><tr><th>#</th><th>Due date</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="f : ${plan.followUps()}">
+                <td th:text="${f.sequence()}"></td>
+                <td th:text="${f.dueDate()}"></td>
+                <td th:text="${f.status()}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p><a th:href="@{/orders/surveillance/new}">Prescribe another plan</a></p>
+    </div>
+
+    <!-- Other failures -->
+    <div th:if="${failure != null and !failure.safetyAlert and !failure.ineligibleExam}" class="message error" id="failure" role="alert">
+        <strong th:text="${failure.message}"></strong>
+        <div th:if="${failure.canRetry()}">The plan has not been saved. You can send it again.</div>
+    </div>
+
+    <!-- Safety alert (include) -->
+    <div th:if="${failure != null and failure.safetyAlert}" class="message warn" id="safety-alert" role="alert">
+        <strong th:text="${failure.message}"></strong>
+        <ul class="constraints">
+            <li th:each="c : ${failure.constraints}">
+                <span th:text="${c.type()}"></span>
+                <span th:if="${c.absoluteContraindication()}">(absolute contraindication)</span>:
+                <span th:text="${c.description()}"></span>
+            </li>
+        </ul>
+        <div>To proceed, enter a clinical justification for the override below and send the plan again, or cancel.</div>
+    </div>
+
+    <form id="surveillance-form" method="post" th:action="@{/orders/surveillance}" th:if="${plan == null}">
+        <input type="hidden" name="sourceReportId" th:value="${form.sourceReportId}">
+        <div th:if="${form.sourceReportId != null and !#strings.isEmpty(form.sourceReportId)}" class="hint" id="source-report">
+            Recommended by report <span th:text="${form.sourceReportId}"></span>.
+        </div>
+        <label>Patient
+            <input type="text" name="patientId" maxlength="100" th:value="${form.patientId}" placeholder="e.g. PAT-1A2B3C4D">
+            <span class="field-error" id="patientId-error" th:if="${errors != null and errors['patientId'] != null}" th:text="${errors['patientId']}"></span>
+        </label>
+        <label>Examination type (eligible for surveillance)
+            <select name="examTypeCode">
+                <option value="">Select…</option>
+                <option th:each="e : ${examTypes}" th:value="${e.code()}" th:selected="${e.code() == form.examTypeCode}"
+                        th:text="|${e.name()} (${e.modality()})|"></option>
+            </select>
+            <span class="field-error" id="examTypeCode-error" th:if="${errors != null and errors['examTypeCode'] != null}" th:text="${errors['examTypeCode']}"></span>
+        </label>
+        <label>Surveillance protocol
+            <input type="text" name="surveillanceProtocol" maxlength="200" list="protocols" th:value="${form.surveillanceProtocol}">
+            <datalist id="protocols">
+                <option value="Pulmonary nodule surveillance"></option>
+                <option value="Oncological restaging"></option>
+                <option value="Periodic screening"></option>
+            </datalist>
+            <span class="field-error" id="surveillanceProtocol-error" th:if="${errors != null and errors['surveillanceProtocol'] != null}" th:text="${errors['surveillanceProtocol']}"></span>
+        </label>
+        <label>Clinical indication
+            <textarea name="clinicalIndication" maxlength="2000" th:text="${form.clinicalIndication}"></textarea>
+            <span class="field-error" id="clinicalIndication-error" th:if="${errors != null and errors['clinicalIndication'] != null}" th:text="${errors['clinicalIndication']}"></span>
+        </label>
+        <label>Clinical justification
+            <textarea name="clinicalJustification" maxlength="2000" th:text="${form.clinicalJustification}"></textarea>
+            <span class="field-error" id="clinicalJustification-error" th:if="${errors != null and errors['clinicalJustification'] != null}" th:text="${errors['clinicalJustification']}"></span>
+        </label>
+        <label>Priority
+            <select name="priority">
+                <option value="">Select…</option>
+                <option th:each="p : ${priorities}" th:value="${p}" th:selected="${p == form.priority}" th:text="${p}"></option>
+            </select>
+            <span class="field-error" id="priority-error" th:if="${errors != null and errors['priority'] != null}" th:text="${errors['priority']}"></span>
+        </label>
+        <label>Recurrence interval
+            <select name="recurrenceInterval" th:disabled="${ineligible != null}">
+                <option value="">Select…</option>
+                <option th:each="i : ${intervals}" th:value="${i}" th:selected="${i == form.recurrenceInterval}"
+                        th:text="|Every ${i.months()} months (up to ${i.maxOccurrences()})|"></option>
+            </select>
+            <span class="field-error" id="recurrenceInterval-error" th:if="${errors != null and errors['recurrenceInterval'] != null}" th:text="${errors['recurrenceInterval']}"></span>
+        </label>
+        <label>Number of follow-ups
+            <input type="number" name="occurrences" min="1" max="8" th:value="${form.occurrences}" th:disabled="${ineligible != null}">
+            <span class="hint" th:text="|The plan may cover at most ${maxHorizonMonths} months.|"></span>
+            <span class="field-error" id="occurrences-error" th:if="${errors != null and errors['occurrences'] != null}" th:text="${errors['occurrences']}"></span>
+        </label>
+        <label>Baseline order (optional)
+            <input type="text" name="baselineOrderId" maxlength="100" th:value="${form.baselineOrderId}">
+        </label>
+        <label th:if="${failure != null and failure.safetyAlert}">Clinical override justification
+            <input type="hidden" name="acknowledgedConstraintIds"
+                   th:each="c : ${failure.constraints}" th:value="${c.constraintId()}" />
+            <textarea name="overrideJustification" id="overrideJustification" maxlength="2000" th:text="${form.overrideJustification}"></textarea>
+            <span class="field-error" th:if="${errors != null and errors['overrideJustification'] != null}" th:text="${errors['overrideJustification']}"></span>
+        </label>
+        <div class="actions">
+            <button type="submit" class="primary" th:disabled="${ineligible != null}"
+                    th:text="${failure != null and failure.safetyAlert} ? 'Send with override' : 'Register surveillance plan'">Register surveillance plan</button>
+            <button type="submit" class="danger" formnovalidate th:formaction="@{/orders/surveillance/cancel}"
+                    th:if="${failure != null and failure.safetyAlert}">Cancel plan</button>
+        </div>
+    </form>
+</main>
+</body>
+</html>

@@ -36,9 +36,9 @@
 ## RADIT Disciplines
 - [x] Requirements: Specify surveillance recurrence intervals (3, 6, 12 months) and eligibility filtering.
 - [x] Analysis: [analysis class diagram](../diagrams/UC-PHY-02/uc-phy-02-class-analysis.puml) (`SurveillancePlan` and its `FollowUpOccurrence`s in C4; the waitlist stays in C5 and the report in C7, referenced by id) and communication diagrams ([normal](../diagrams/UC-PHY-02/uc-phy-02-comm-normal.puml), [3a, safety and invalid data](../diagrams/UC-PHY-02/uc-phy-02-comm-alt.puml)).
-- [x] Design: interfaces and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-02/uc-phy-02-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-02/uc-phy-02-sequence-design.puml). Client design diagrams come with the client slice.
-- [ ] Implementation: server slice (`sescam-orders` 1.1.0 + `SurveillanceRestController`) and client slice (`sescam-client-app` surveillance view).
-- [ ] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow, JaCoCo ≥ 80%.
+- [x] Design: interfaces and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-02/uc-phy-02-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-02/uc-phy-02-sequence-design.puml). Client [design class diagram](../diagrams/UC-PHY-02/uc-phy-02-client-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-02/uc-phy-02-client-sequence-design.puml).
+- [x] Implementation: server slice (`sescam-orders` 1.1.0 + `SurveillanceRestController`) and client slice (`SurveillanceViewController`, `SurveillanceApiClient`, `SurveillancePlanForm`, views `orders/surveillance-new` and `orders/surveillance-detail` in `sescam-client-app`).
+- [x] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow, JaCoCo ≥ 80% (`SurveillanceServiceImplTest`, `RecurrenceCalculatorTest`, `SurveillanceRestControllerTest`, `SurveillanceViewControllerTest`, `SurveillanceApiClientTest`, `SurveillancePlanFormTest`).
 
 ## Contracts and Interfaces
 - `Surveillance interface:` `com.sescam.radiodiagnostics.common.orders.SurveillanceService` (C4): `listEligibleExamTypes`, `createSurveillancePlan(PeriodicOrderDTO)`, `getSurveillancePlan`, `listUpcomingFollowUps(daysAhead)` (reminder when the surveillance window approaches, for the physician and later for C8 notifications).
@@ -48,13 +48,14 @@
 - Admissions hand-off (ADR-014): one `FollowUpQueuedEvent` per follow-up through the outbound port `SurveillanceEventPublisher`; no-op until the waitlist of UC-AAD-03 subscribes.
 - Extension from UC-PHY-04: `PeriodicOrderDTO.sourceReportId` (report that recommended the follow-up) and `baselineOrderId` (baseline study) link the plan to its clinical origin.
 - Collaborators: `AccessControlService.canOrderProcedures` and `AuditService` (C1, NFR-11; audit before saving, compensating entry if the save fails), `PatientSafetyGateway` (C9) and `SafetyRules` with the same override rule as UC-PHY-01 (every incompatible constraint acknowledged + justification).
+- Client: `GET /orders/surveillance/new` (optional `patientId`, `examTypeCode`, `sourceReportId` so UC-PHY-04 can link to it), `POST /orders/surveillance`, `GET /orders/surveillance/{planId}`. 3a: an ineligible type disables recurrence and links to `/orders/new` (UC-PHY-01).
 - `Errors:` 400 `INVALID_DATA` (missing data, recurrence out of range), 403 `FORBIDDEN`, 404 `EXAM_TYPE_NOT_FOUND` / `PLAN_NOT_FOUND`, 422 `INELIGIBLE_EXAM_TYPE` (3a) / `SAFETY_ALERT`.
 - REST API (server-app): `GET /api/v1/orders/surveillance-plans/eligible-exam-types`, `POST /api/v1/orders/surveillance-plans` (201), `GET /api/v1/orders/surveillance-plans/{planId}`, `GET /api/v1/orders/surveillance-plans/upcoming?days=30`.
 - Analysis and design diagrams: [`docs/diagrams/UC-PHY-02/`](../diagrams/UC-PHY-02/)
 
 ## Acceptance Criteria
-- [ ] Ineligible examination types cannot be configured for recurrence.
-- [ ] Future scheduling requirements accurately computed and queued.
+- [x] Ineligible examination types cannot be configured for recurrence.
+- [x] Future scheduling requirements accurately computed and queued.
 
 ## Decisions (DECISIONS.md)
 - Complies with **ADR-001** and **ADR-003**.

@@ -1,0 +1,40 @@
+@startuml uc-phy-02-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance - Client Sequence Diagram
+
+actor Physician
+participant ":SurveillanceViewController" as ctrl
+participant ":SurveillancePlanForm" as form
+participant ":SurveillanceApiClient" as api
+participant "server-app\n/api/v1/orders/surveillance-plans" as srv
+
+Physician -> ctrl : GET /orders/surveillance/new [?examTypeCode&sourceReportId from UC-PHY-04]
+ctrl -> api : listEligibleExamTypes(actor)
+api -> srv : GET /eligible-exam-types
+ctrl --> Physician : form (eligible types only; 3a if pre-filled type is not eligible)
+Physician -> ctrl : POST /orders/surveillance (form)
+ctrl -> api : listEligibleExamTypes(actor)
+alt 3a ineligible examination
+    ctrl --> Physician : recurrence disabled, link to /orders/new
+else
+    ctrl -> form : validate(eligibleCodes)
+    alt client errors
+        ctrl --> Physician : form with field errors
+    else
+        ctrl -> form : toPayload()
+        ctrl -> api : createPlan(payload, actor)
+        api -> srv : POST
+        alt 201
+            ctrl --> Physician : roadmap of follow-ups (step 8)
+        else 422 SAFETY_ALERT
+            ctrl --> Physician : alert + override justification / cancel
+        else 422 INELIGIBLE_EXAM_TYPE
+            ctrl --> Physician : 3a message
+        else 400 / 403 / 5xx / unreachable
+            ctrl --> Physician : error (field errors, retry)
+        end
+    end
+end
+@enduml
