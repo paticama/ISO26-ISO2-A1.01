@@ -67,7 +67,7 @@ public class WorklistViewController {
             }
         }
         if (error != null) redirectAttributes.addAttribute("updateError", error);
-        redirectAttributes.addAttribute("date", date);
+        redirectAttributes.addAttribute("date", date.toString());
         return "redirect:/worklist";
     }
 
