@@ -55,6 +55,10 @@ public class OrderWiringConfig {
         return new NoOpPatientSafetyGateway();
     }
 
+    /**
+     * ADR-014 C4 -> C5 order-created event subscriber hook: ensures any stale booked flag for the order id
+     * is cleared in C5's pending-order gateway (new orders are read directly from {@link OrderRepository}).
+     */
     @Bean
     public OrderEventPublisher orderEventPublisher(PendingOrderGateway pendingOrderGateway) {
         return event -> {

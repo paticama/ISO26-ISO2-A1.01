@@ -29,6 +29,8 @@ import com.sescam.radiodiagnostics.server.orders.OrderStatusEventBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.time.ZoneId;
+
 /**
  * Spring configuration wiring module C7 (sescam-diagnostics) into the server application.
  *
@@ -46,7 +48,8 @@ public class DiagnosticsWiringConfig {
     @Bean
     public ScheduledProcedureGateway scheduledProcedureGateway(BookingRepository bookingRepository,
                                                                OrderRepository orderRepository) {
-        return new BookingScheduledProcedureGateway(bookingRepository, orderRepository);
+        return new BookingScheduledProcedureGateway(
+                bookingRepository, orderRepository, ZoneId.of("Europe/Madrid"));
     }
 
     @Bean

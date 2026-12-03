@@ -9,12 +9,14 @@ import com.sescam.radiodiagnostics.admissions.repository.InMemoryWorklistReposit
 import com.sescam.radiodiagnostics.admissions.repository.RescheduleRequestRepository;
 import com.sescam.radiodiagnostics.admissions.repository.WorklistRepository;
 import com.sescam.radiodiagnostics.admissions.service.BookingServiceImpl;
+import com.sescam.radiodiagnostics.admissions.service.ExecutionOutcomeListenerImpl;
 import com.sescam.radiodiagnostics.admissions.service.PatientAppointmentServiceImpl;
 import com.sescam.radiodiagnostics.common.admissions.BookingEventPublisher;
 import com.sescam.radiodiagnostics.common.admissions.BookingNotificationGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingPolicyGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
 import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
+import com.sescam.radiodiagnostics.common.admissions.ExecutionOutcomeListener;
 import com.sescam.radiodiagnostics.common.admissions.PatientAppointmentService;
 import com.sescam.radiodiagnostics.common.admissions.PatientEligibilityGateway;
 import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
@@ -88,7 +90,7 @@ public class BookingWiringConfig {
             if (event.status() == BookingStatus.BOOKED
                     || event.status() == BookingStatus.RESCHEDULED
                     || event.status() == BookingStatus.CANCELLED) {
-                String examTypeCode = pendingOrderGateway.findByOrderId(event.orderId())
+                String examTypeCode = pendingOrderGateway.findOrderDetailsById(event.orderId())
                         .map(PendingExamRequestDTO::examTypeCode)
                         .orElse(null);
                 notificationService.handleBookingChanged(event, examTypeCode, event.slotId());
@@ -136,5 +138,14 @@ public class BookingWiringConfig {
         return new PatientAppointmentServiceImpl(bookingRepository, rescheduleRequestRepository, worklistRepository,
                 scheduleService, pendingOrderGateway, examTypeService, bookingPolicyGateway,
                 bookingNotificationGateway, accessControlService, auditService, bookingEventPublisher);
+    }
+
+    @Bean
+    public ExecutionOutcomeListener executionOutcomeListener(BookingRepository bookingRepository,
+                                                             WorklistRepository worklistRepository,
+                                                             PendingOrderGateway pendingOrderGateway,
+                                                             AuditService auditService) {
+        return new ExecutionOutcomeListenerImpl(
+                bookingRepository, worklistRepository, pendingOrderGateway, auditService);
     }
 }

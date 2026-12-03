@@ -102,10 +102,13 @@ class BookingRestControllerTest {
         String bookingId = objectMapper.readTree(responseJson).get("bookingId").asText();
         long bookingVersion = objectMapper.readTree(responseJson).get("version").asLong();
 
-        // A1: Occupied slot returns 409
+        // A1: Occupied slot returns 409 when booking another pending order into firstSlot
+        String secondOrderId = orderService.createOrder(new CreateOrderDTO(
+                patient.id(), "CT-ABD-C", "Follow-up pain", "Rule out complication",
+                PriorityLevel.ROUTINE, null, List.of(), "dr-1", "PHYSICIAN")).orderId();
         String conflictBody = """
                 {"orderId":"%s","slotId":"%s","expectedSlotVersion":%d}
-                """.formatted(orderId, firstSlot.slotId(), firstSlot.version());
+                """.formatted(secondOrderId, firstSlot.slotId(), firstSlot.version());
         mockMvc.perform(post("/api/v1/bookings")
                         .header("X-Actor-Id", "adm-1")
                         .header("X-Actor-Role", "ADMISSIONS_STAFF")

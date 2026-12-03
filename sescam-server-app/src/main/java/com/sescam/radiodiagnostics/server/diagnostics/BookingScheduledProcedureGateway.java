@@ -11,7 +11,6 @@ import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -27,10 +26,6 @@ public class BookingScheduledProcedureGateway implements ScheduledProcedureGatew
     private final BookingRepository bookingRepository;
     private final OrderRepository orderRepository;
     private final ZoneId zone;
-
-    public BookingScheduledProcedureGateway(BookingRepository bookingRepository, OrderRepository orderRepository) {
-        this(bookingRepository, orderRepository, ZoneOffset.UTC);
-    }
 
     public BookingScheduledProcedureGateway(BookingRepository bookingRepository,
                                             OrderRepository orderRepository,

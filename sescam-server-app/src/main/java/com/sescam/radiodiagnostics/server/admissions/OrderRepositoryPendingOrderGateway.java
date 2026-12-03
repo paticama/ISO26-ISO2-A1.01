@@ -18,13 +18,16 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Adapter of C5's {@link PendingOrderGateway} backed by C4's {@link OrderRepository}.
  *
- * <p>Exposes orders in {@link OrderStatus#PENDING_SCHEDULING} or {@link OrderStatus#INCOMPLETE_INCIDENT}
- * (aborted procedures awaiting rescheduling) that are not currently marked booked, and preserves any
- * waitlist-corrected priority passed through {@link #transferToBooking(String, PriorityLevel)}.
+ * <p>Exposes only orders in {@link OrderStatus#PENDING_SCHEDULING} or {@link OrderStatus#INCOMPLETE_INCIDENT}
+ * (aborted procedures awaiting rescheduling) through {@link #listPendingOrders()} and {@link #findByOrderId(String)},
+ * preventing already-scheduled, reported, or cancelled orders from being booked again. Read-only order metadata
+ * for existing bookings is available through {@link #findOrderDetailsById(String)}.
  */
 public class OrderRepositoryPendingOrderGateway implements PendingOrderGateway {
 
     private final OrderRepository orderRepository;
+
+    // In-memory state, like the rest of the stand-in repositories in this server build.
     private final Set<String> bookedOrderIds = ConcurrentHashMap.newKeySet();
     private final Map<String, PriorityLevel> priorityOverrides = new ConcurrentHashMap<>();
 
@@ -43,6 +46,16 @@ public class OrderRepositoryPendingOrderGateway implements PendingOrderGateway {
 
     @Override
     public Optional<PendingExamRequestDTO> findByOrderId(String orderId) {
+        if (orderId == null || orderId.isBlank()) {
+            return Optional.empty();
+        }
+        return orderRepository.findById(orderId.trim())
+                .filter(this::isAwaitingScheduling)
+                .map(this::toPendingRequest);
+    }
+
+    @Override
+    public Optional<PendingExamRequestDTO> findOrderDetailsById(String orderId) {
         if (orderId == null || orderId.isBlank()) {
             return Optional.empty();
         }

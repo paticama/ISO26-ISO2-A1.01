@@ -12,6 +12,14 @@ public interface PendingOrderGateway {
 
     Optional<PendingExamRequestDTO> findByOrderId(String orderId);
 
+    /**
+     * Read-only lookup of order metadata regardless of scheduling status (for appointment details and notifications).
+     * Defaults to {@link #findByOrderId(String)} for stand-in implementations.
+     */
+    default Optional<PendingExamRequestDTO> findOrderDetailsById(String orderId) {
+        return findByOrderId(orderId);
+    }
+
     void markOrderBooked(String orderId);
 
     void markOrderPending(String orderId);

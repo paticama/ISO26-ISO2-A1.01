@@ -301,7 +301,7 @@ public class PatientAppointmentServiceImpl implements PatientAppointmentService 
 
     /** The examination type and priority are not stored in the booking: they come from the order (C4). */
     private Optional<PendingExamRequestDTO> findOrder(Booking booking) {
-        return pendingOrderGateway.findByOrderId(booking.getOrderId());
+        return pendingOrderGateway.findOrderDetailsById(booking.getOrderId());
     }
 
     /**
