@@ -36,26 +36,27 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify occupancy, waiting-time, cancellation, capacity, and booking reporting.
-- [ ] Analysis: Define reporting data-access and authorization boundaries.
-- [ ] Design: Define report filters, metric calculations, and export contracts.
-- [ ] Implementation: Implement operational report generation and export.
-- [ ] Testing: Test metrics, filters, permissions, empty data, and export failures.
+- [x] Analysis: [activity diagram](../diagrams/UC-AAD-06/uc-aad-06-activity.puml) (main flow + A1–A5), [analysis class diagram](../diagrams/UC-AAD-06/uc-aad-06-class-analysis.puml), and communication diagrams ([normal](../diagrams/UC-AAD-06/uc-aad-06-comm-normal.puml), [alternative A1–A5](../diagrams/UC-AAD-06/uc-aad-06-comm-alt.puml)).
+- [x] Design: contracts in `sescam-common` (`common.analytics`); server [design class diagram](../diagrams/UC-AAD-06/uc-aad-06-class-design.puml) and [sequence diagram](../diagrams/UC-AAD-06/uc-aad-06-sequence-design.puml); client [design class diagram](../diagrams/UC-AAD-06/uc-aad-06-class-design-client.puml) and [sequence diagram](../diagrams/UC-AAD-06/uc-aad-06-sequence-design-client.puml).
+- [x] Implementation: server slice (`sescam-analytics` 1.0.0: `OperationalReportServiceImpl`, `OperationalMetricsCalculator`, `OperationalReportRules`, `DefaultReportScopePolicyGateway`, `CsvJsonReportExporter`; `OperationalReportRestController`, `OperationalReportExceptionHandler`, `OperationalReportingDataAdapter`, `AnalyticsWiringConfig` in `sescam-server-app`) and client slice (`OperationalReportViewController`, `OperationalReportForm`, `HttpOperationalReportApiClient`, `reports/operational.html` in `sescam-client-app`).
+- [x] Testing: JUnit 5 + Mockito + MockMvc (`AnalyticsContractsTest` in `sescam-common`, `OperationalReportServiceImplTest` in `sescam-analytics`, `OperationalReportRestControllerTest` in `sescam-server-app`, and `OperationalReportFormTest` / `HttpOperationalReportApiClientTest` / `OperationalReportViewControllerTest` in `sescam-client-app`).
 
 ## Contracts and Interfaces
-- `Client:` Admissions UI for report type, period, filters, display, and export.
-- `Server:` Operational-reporting service in `sescam-analytics`, REST endpoint in `sescam-server-app`.
-- `Reporting interface:` Calculates workload, occupancy, waiting-time, cancellation, capacity, and booking metrics.
-- `Schedule/Booking interface:` Reads schedule capacity and appointment states.
-- `Waitlist/Worklist interface:` Reads queue and operational status data.
-- `Errors:` `INVALID_REPORT_FILTER`, `NO_DATA`, `RESTRICTED_SCOPE`, `SOURCE_DATA_INCOMPLETE`, and `REPORT_EXPORT_FAILED` are returned explicitly; incomplete results are never presented as complete reports.
+- `com.sescam.radiodiagnostics.common.analytics.OperationalReportService` (C10 v1.0.0): `generateReport(OperationalReportRequestDTO)`, `exportReport(OperationalReportRequestDTO, ReportExportFormat)`
+- Outbound ports: `OperationalDataGateway` (read-only C3/C5 snapshots), `ReportScopePolicyGateway` (A3 location scope), `ReportExporterGateway` (CSV/JSON), `AccessControlService.canGenerateOperationalReports` (Admissions Staff only; System Administrator separate), `AuditService`
+- DTOs & enums: `OperationalReportRequestDTO`, `OperationalReportDTO`, `OperationalMetricDTO`, `OperationalBreakdownRowDTO`, `ExportedReportDTO`, `OperationalReportType`, `ReportExportFormat`, `ReportDataQualityStatus`, `OperationalReportErrorCode`
+- Exceptions: `UnauthorizedReportAccessException` (403), `InvalidReportFilterException` (400, A2), `ReportExportException` (502, A4), `ReportingSourceUnavailableException` (503, A5)
+- REST API (`sescam-server-app`): `GET /api/v1/reports/operational`, `GET /api/v1/reports/operational/export`
+- Client UI (`sescam-client-app`): `GET /operational-reports`, `GET /operational-reports/export`
+- Diagrams: [`docs/diagrams/UC-AAD-06/`](../diagrams/UC-AAD-06/)
 
 ## Acceptance Criteria
-- [ ] Admissions Staff can generate permitted operational reports within the authorized scope.
-- [ ] The date range and filters are visible in every result.
-- [ ] Empty, invalid, restricted, and failed results are explicit.
-- [ ] Reports do not mutate patients, schedules, bookings, waitlist entries, or worklists.
-- [ ] Report access and export activity are auditable.
-- [ ] System Administrator report configuration remains separate from operational report generation.
+- [x] Admissions Staff can generate permitted operational reports within the authorized scope.
+- [x] The date range and filters are visible in every result.
+- [x] Empty, invalid, restricted, and failed results are explicit.
+- [x] Reports do not mutate patients, schedules, bookings, waitlist entries, or worklists.
+- [x] Report access and export activity are auditable.
+- [x] System Administrator report configuration remains separate from operational report generation.
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
