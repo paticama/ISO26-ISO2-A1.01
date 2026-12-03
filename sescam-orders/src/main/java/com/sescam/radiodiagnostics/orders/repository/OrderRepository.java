@@ -14,5 +14,8 @@ public interface OrderRepository {
     /** Orders prescribed by one physician, in no particular order. */
     List<DiagnosticOrder> findByOrderedBy(String orderedBy);
 
+    /** Returns a snapshot of all persisted orders, in no particular order. */
+    List<DiagnosticOrder> findAll();
+
     long count();
 }

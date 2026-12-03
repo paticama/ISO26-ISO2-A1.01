@@ -1,7 +1,6 @@
 package com.sescam.radiodiagnostics.server.admissions;
 
 import com.sescam.radiodiagnostics.admissions.internal.DefaultBookingPolicyGateway;
-import com.sescam.radiodiagnostics.admissions.internal.InMemoryPendingOrderGateway;
 import com.sescam.radiodiagnostics.admissions.internal.NoOpBookingNotificationGateway;
 import com.sescam.radiodiagnostics.admissions.repository.BookingRepository;
 import com.sescam.radiodiagnostics.admissions.repository.InMemoryBookingRepository;
@@ -28,6 +27,7 @@ import com.sescam.radiodiagnostics.common.patients.PatientStatus;
 import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
+import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
 import com.sescam.radiodiagnostics.server.orders.OrderStatusEventBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -49,8 +49,8 @@ public class BookingWiringConfig {
     }
 
     @Bean
-    public PendingOrderGateway pendingOrderGateway() {
-        return new InMemoryPendingOrderGateway();
+    public PendingOrderGateway pendingOrderGateway(OrderRepository orderRepository) {
+        return new OrderRepositoryPendingOrderGateway(orderRepository);
     }
 
     @Bean

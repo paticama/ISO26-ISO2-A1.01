@@ -53,7 +53,7 @@
 ## Acceptance Criteria
 - [ ] Specification approved in accordance with team template.
 - [x] Patient EHR safety contraindications and contrast consent verified (`SafetyRules`, 6a/6b tests; EHR read through `PatientSafetyGateway`, no-op until C9 provides it).
-- [ ] Validated orders recorded in `Pending Scheduling` status and routed to Admissions. *Recorded: done. Routed: `OrderCreatedEvent` is published, but nothing consumes it until C5 (AAD-05) subscribes.*
+- [x] Validated orders recorded in `Pending Scheduling` status and routed to Admissions. *`OrderEventPublisher` and `OrderRepositoryPendingOrderGateway` connect C4 orders directly to C5 Admissions (`sescam-server-app`).*
 - [x] 100% passage of automated unit tests.
 
 ## Decisions (DECISIONS.md)
