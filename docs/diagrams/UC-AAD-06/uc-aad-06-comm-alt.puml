@@ -1,0 +1,20 @@
+@startuml
+title UC-AAD-06 – Communication Diagram (Alternative Flows A1–A5)
+skinparam shadowing false
+top to bottom direction
+
+object ":OperationalReportRestController" as ctrl
+object ":OperationalReportServiceImpl" as svc
+object ":OperationalReportRules" as rules
+object ":ReportScopePolicyGateway" as scope
+object ":OperationalReportingDataAdapter" as data
+object ":CsvJsonReportExporter" as exp
+object ":AuditService" as audit
+
+ctrl -down-> svc : 1: generateReport / exportReport
+svc -down-> rules : A2: invalidFields(req) -> InvalidReportFilterException (400)
+svc -down-> scope : A3: authorizedLocationFor() -> restrict & RESTRICTED
+svc -down-> data : A1: empty lists -> ReportDataQualityStatus.EMPTY\nA5: exception -> ReportingSourceUnavailableException (503)
+svc -down-> exp : A4: export fails -> ReportExportException (502)
+svc -down-> audit : A2/A3/A4/A5: recordEvent(REJECTED / SCOPE_RESTRICTED /\nEXPORT_FAILED / SOURCE_UNAVAILABLE)
+@enduml
