@@ -1,6 +1,7 @@
 package com.sescam.radiodiagnostics.server.orders;
 
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
+import com.sescam.radiodiagnostics.common.admissions.PendingOrderGateway;
 import com.sescam.radiodiagnostics.common.catalogue.ExamTypeService;
 import com.sescam.radiodiagnostics.common.orders.OrderBookingGateway;
 import com.sescam.radiodiagnostics.common.orders.OrderEventPublisher;
@@ -13,7 +14,6 @@ import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
-import com.sescam.radiodiagnostics.orders.internal.NoOpOrderEventPublisher;
 import com.sescam.radiodiagnostics.orders.internal.NoOpPatientSafetyGateway;
 import com.sescam.radiodiagnostics.orders.internal.NoOpSurveillanceEventPublisher;
 import com.sescam.radiodiagnostics.orders.repository.InMemoryOrderRepository;
@@ -55,9 +55,17 @@ public class OrderWiringConfig {
         return new NoOpPatientSafetyGateway();
     }
 
+    /**
+     * ADR-014 C4 -> C5 order-created event subscriber hook: ensures any stale booked flag for the order id
+     * is cleared in C5's pending-order gateway (new orders are read directly from {@link OrderRepository}).
+     */
     @Bean
-    public OrderEventPublisher orderEventPublisher() {
-        return new NoOpOrderEventPublisher();
+    public OrderEventPublisher orderEventPublisher(PendingOrderGateway pendingOrderGateway) {
+        return event -> {
+            if (event != null && event.orderId() != null) {
+                pendingOrderGateway.markOrderPending(event.orderId());
+            }
+        };
     }
 
     @Bean

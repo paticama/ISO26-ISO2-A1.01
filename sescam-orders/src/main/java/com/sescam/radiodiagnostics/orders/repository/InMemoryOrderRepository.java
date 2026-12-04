@@ -28,6 +28,11 @@ public class InMemoryOrderRepository implements OrderRepository {
     }
 
     @Override
+    public List<DiagnosticOrder> findAll() {
+        return List.copyOf(storage.values());
+    }
+
+    @Override
     public long count() {
         return storage.size();
     }

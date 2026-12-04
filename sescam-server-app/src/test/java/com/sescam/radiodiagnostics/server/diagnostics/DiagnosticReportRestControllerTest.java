@@ -2,12 +2,25 @@ package com.sescam.radiodiagnostics.server.diagnostics;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sescam.radiodiagnostics.common.admissions.BookingService;
+import com.sescam.radiodiagnostics.common.admissions.CreateBookingRequestDTO;
 import com.sescam.radiodiagnostics.common.diagnostics.EhrReportSyncStatus;
 import com.sescam.radiodiagnostics.common.diagnostics.FhirDiagnosticReportGateway;
 import com.sescam.radiodiagnostics.common.diagnostics.PacsConnectionException;
 import com.sescam.radiodiagnostics.common.diagnostics.PacsGateway;
 import com.sescam.radiodiagnostics.common.diagnostics.ReportAvailabilityEvent;
 import com.sescam.radiodiagnostics.common.diagnostics.ReportEventPublisher;
+import com.sescam.radiodiagnostics.common.orders.CreateOrderDTO;
+import com.sescam.radiodiagnostics.common.orders.OrderService;
+import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
+import com.sescam.radiodiagnostics.common.patients.CreatePatientRequestDTO;
+import com.sescam.radiodiagnostics.common.patients.Gender;
+import com.sescam.radiodiagnostics.common.patients.PatientDTO;
+import com.sescam.radiodiagnostics.common.patients.PatientService;
+import com.sescam.radiodiagnostics.common.patients.PreferredNotificationChannel;
+import com.sescam.radiodiagnostics.common.schedules.OpenScheduleRequestDTO;
+import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
+import com.sescam.radiodiagnostics.common.schedules.SlotDTO;
 import com.sescam.radiodiagnostics.diagnostics.internal.InMemoryPacsGateway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,6 +33,9 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
@@ -46,6 +62,18 @@ class DiagnosticReportRestControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private PatientService patientService;
+
+    @Autowired
+    private OrderService orderService;
+
+    @Autowired
+    private ScheduleService scheduleService;
+
+    @Autowired
+    private BookingService bookingService;
+
     @MockitoBean
     private PacsGateway pacsGateway;
 
@@ -56,16 +84,30 @@ class DiagnosticReportRestControllerTest {
     private ReportEventPublisher reportEventPublisher;
 
     private String recordSampleExecution() throws Exception {
+        PatientDTO patient = patientService.registerPatient(new CreatePatientRequestDTO(
+                "CIP-REP-CT", "22334455B", "Elena", "Diaz", LocalDate.of(1988, 7, 20),
+                Gender.FEMALE, "600222001", "elena@example.com", null,
+                PreferredNotificationChannel.EMAIL, null, null, "adm-1", "ADMISSIONS_STAFF"));
+        String orderId = orderService.createOrder(new CreateOrderDTO(
+                patient.id(), "CT-ABD-C", "Abdominal pain", "Rule out lesion",
+                PriorityLevel.ROUTINE, null, List.of(), "dr-1", "PHYSICIAN")).orderId();
+        LocalDate day = LocalDate.now().plusDays(3);
+        SlotDTO slot = scheduleService.openSchedule(new OpenScheduleRequestDTO(
+                "CT-ROOM-1", "LOC-MAIN", "CT", day.atTime(9, 0), day.atTime(9, 30),
+                30, 1, "adm-1", "ADMISSIONS_STAFF")).schedule().slots().get(0);
+        bookingService.createBooking(new CreateBookingRequestDTO(
+                orderId, slot.slotId(), slot.version(), "adm-1", "ADMISSIONS_STAFF"));
+
         MvcResult result = mockMvc.perform(post("/api/v1/executions")
                         .header("X-Actor-Id", "tech-3")
                         .header("X-Actor-Role", "RADIOLOGY_TECHNICIAN")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"orderId":"ORD-DEMO-CT","startedAt":"2026-11-26T09:05:00Z",
+                                {"orderId":"%s","startedAt":"2026-11-26T09:05:00Z",
                                  "endedAt":"2026-11-26T09:35:00Z","roomEquipmentId":"CT-ROOM-1",
                                  "contrastBatch":"IOP-117","contrastVolumeMl":90,
                                  "doseDlp":520,"doseCtdiVol":14.2,"informedConsentVerified":true}
-                                """))
+                                """.formatted(orderId)))
                 .andExpect(status().isCreated())
                 .andReturn();
         JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());

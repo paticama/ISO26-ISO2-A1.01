@@ -1,11 +1,11 @@
 package com.sescam.radiodiagnostics.server.admissions;
 
-import com.sescam.radiodiagnostics.admissions.internal.InMemoryPendingOrderGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingDTO;
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
 import com.sescam.radiodiagnostics.common.admissions.CreateBookingRequestDTO;
-import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
-import com.sescam.radiodiagnostics.common.admissions.PendingOrderGateway;
+import com.sescam.radiodiagnostics.common.orders.CreateOrderDTO;
+import com.sescam.radiodiagnostics.common.orders.OrderResponseDTO;
+import com.sescam.radiodiagnostics.common.orders.OrderService;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
 import com.sescam.radiodiagnostics.common.patients.CreatePatientRequestDTO;
 import com.sescam.radiodiagnostics.common.patients.Gender;
@@ -24,8 +24,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
@@ -53,7 +53,7 @@ class PatientAppointmentRestControllerTest {
     @Autowired
     private ScheduleService scheduleService;
     @Autowired
-    private PendingOrderGateway pendingOrderGateway;
+    private OrderService orderService;
     @Autowired
     private BookingService bookingService;
     @Autowired
@@ -173,9 +173,10 @@ class PatientAppointmentRestControllerTest {
                 "adm-1", "ADMISSIONS_STAFF"));
         String patientId = registered.id();
 
-        String orderId = ORDER_PREFIX + unique;
-        ((InMemoryPendingOrderGateway) pendingOrderGateway).seed(new PendingExamRequestDTO(orderId, "PHY-PAT01",
-                patientId, "CT-ABD-C", "Abdominal CT with contrast", "CT", PriorityLevel.ROUTINE, Instant.now()));
+        OrderResponseDTO order = orderService.createOrder(new CreateOrderDTO(
+                patientId, "CT-ABD-C", "Abdominal pain", "Diagnostic follow-up",
+                PriorityLevel.ROUTINE, null, List.of(), "dr-1", "PHYSICIAN"));
+        String orderId = order.orderId();
         LocalDate day = LocalDate.now().plusDays(5);
         String room = "RES-PAT01-" + unique;
         SlotDTO slot = scheduleService.openSchedule(new OpenScheduleRequestDTO(room, "LOC-MAIN", "CT",
