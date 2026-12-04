@@ -1,0 +1,61 @@
+@startuml uc-pat-02-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+
+title UC-PAT-02: Consult My Diagnostic History and Reports - Analysis Class Diagram\nTitular Module: C7 (sescam-diagnostics v1.2.0)
+
+package "C7: sescam-diagnostics (Titular Module)" {
+    class ProcedureExecution {
+        - id: String
+        - orderId: String
+        - patientId: String
+        - examTypeName: String
+        - modality: ModalityType
+        - startedAt: Instant
+        - endedAt: Instant
+        - roomEquipmentId: String
+        - status: ExecutionStatus
+        - recordedBy: String
+    }
+
+    class DiagnosticReport {
+        - id: String
+        - executionId: String
+        - findings: String
+        - conclusion: String
+        - status: ReportStatus
+        - authorPhysicianId: String
+        - signedAt: Instant
+        - addendums: List<ReportAddendum>
+    }
+
+    class ReportAddendum {
+        - id: String
+        - reason: String
+        - content: String
+        - authorPhysicianId: String
+        - digitalSignature: String
+        - createdAt: Instant
+    }
+
+    ProcedureExecution "1" <-- "0..1" DiagnosticReport : reports on
+    DiagnosticReport "1" *-- "0..*" ReportAddendum : amended by
+}
+
+package "Collaborating Modules (via sescam-common)" {
+    class "EhrDiagnosticHistoryGateway (C9)" as C9 <<interface>> {
+        + findExternalReports(patientId): List<PatientDiagnosticReportDTO>
+    }
+    class "AccessControlService (C1)" as C1Auth <<interface>> {
+        + canConsultDiagnosticHistory(actorId, role): boolean
+    }
+    class "AuditService (C1)" as C1Audit <<interface>> {
+        + recordEvent(auditEvent): void
+    }
+}
+
+ProcedureExecution ..> C1Auth : enforces patient ownership & RBAC
+DiagnosticReport ..> C1Audit : audits every consultation (NFR-11)
+DiagnosticReport ..> C9 : merges external EHR records (A4 fallback)
+@enduml

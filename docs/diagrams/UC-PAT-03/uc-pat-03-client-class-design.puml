@@ -1,0 +1,54 @@
+@startuml uc-pat-03-client-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+
+title UC-PAT-03: Notify Patient - Client Design Class Diagram (C8 v1.0.0)
+
+package "sescam-client-app :: client.communication" {
+    class NotificationViewController {
+        - apiClient: NotificationApiClient
+        + inbox(actorId, actorRole, model): String
+        + detail(id, actorId, actorRole, model): String
+        + markAsRead(id, actorId, actorRole, redirect): String
+        + channelIssues(actorId, actorRole, model): String
+    }
+    class NotificationApiClient {
+        - restClient: RestClient
+        - objectMapper: ObjectMapper
+        + listMyNotifications(actorId, actorRole): List<NotificationDTO>
+        + getNotification(notificationId, actorId, actorRole): NotificationDTO
+        + markAsRead(notificationId, actorId, actorRole): NotificationDTO
+        + listChannelIssues(actorId, actorRole): List<NotificationDTO>
+    }
+    class NotificationClientException {
+        - code: String
+        - status: int
+        + getCode(): String
+        + getStatus(): int
+    }
+
+    NotificationViewController --> NotificationApiClient
+    NotificationApiClient ..> NotificationClientException
+}
+
+package "sescam-common :: common.communication" {
+    class NotificationDTO <<record>>
+    enum NotificationType
+    enum NotificationChannel
+    enum NotificationDeliveryStatus
+
+    NotificationApiClient ..> NotificationDTO
+    NotificationViewController ..> NotificationDTO
+}
+
+package "Templates (Thymeleaf)" {
+    class "notifications/inbox.html" as InboxView
+    class "notifications/detail.html" as DetailView
+    class "notifications/channel-issues.html" as IssuesView
+
+    NotificationViewController ..> InboxView
+    NotificationViewController ..> DetailView
+    NotificationViewController ..> IssuesView
+}
+@enduml

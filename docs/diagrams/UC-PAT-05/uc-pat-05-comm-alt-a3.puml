@@ -1,0 +1,37 @@
+@startuml uc-pat-05-comm-alt-a3
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-05: Submit Incident Report (C8 v1.1.0)\nCommunication Diagram - Alternative Flow A3: Linked Item Not Owned by the Patient
+
+actor ":Patient" as pat
+boundary ":ReportIncidentUI" as ui
+control ":PatientIncidentController" as ctrl
+control ":PatientIncidentService" as srv
+control ":AccessControlService (C1)" as c1
+control ":IncidentRules" as rules
+control ":PatientCareItemGateway (C5 + C7)" as items
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: submit() [linked appointment / procedure\nthat is not the patient's own] >\n< 9: showOnLinkField("You can only link your own\nappointments or procedures")
+
+ui -- ctrl : 2: POST patient-incidents (linkedItemType, linkedItemId) >\n< 8: HTTP 403 ACCESS_DENIED (invalidFields [linkedItemId])
+
+ctrl -- srv : 3: submitIncident(SubmitIncidentDTO) >
+
+srv -- c1 : 4: canReportOwnIncidents(actorId, role) >
+
+srv -- rules : 5: invalidFields(request, today) -> [none] >
+
+srv -- items : 6: findPatientItem(patientId, type, itemId) -> [empty] >
+
+srv -- audit : 7: recordEvent(PATIENT_INCIDENT_LINK_REJECTED) [best effort] >
+
+note bottom of items
+  Empty both when the item does not exist and when it
+  belongs to another patient: the answer is the same,
+  so a patient cannot probe other patients' items.
+  Nothing is stored or published.
+end note
+@enduml

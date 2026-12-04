@@ -1,0 +1,42 @@
+@startuml uc-pat-03-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-03: Notify Patient (C8 v1.0.0)\nCommunication Diagram - Main Success Scenario (Normal Flow)
+
+actor ":Timer / System Event" as trigger
+actor ":Patient" as pat
+boundary ":NotificationInboxUI" as ui
+control ":NotificationRestController" as ctrl
+control ":NotificationServiceImpl" as srv
+entity ":NotificationTemplate" as tpl
+entity ":ScheduledReminder" as rem
+entity ":Notification" as notif
+control ":PatientContactGateway (C6)" as c6
+control ":NotificationPolicyGateway (C2)" as c2
+control ":MessagingGateway" as msg
+control ":AuditService (C1)" as audit
+
+trigger -- srv : 1: handleBookingChanged(event, examTypeCode, location)\n/ handleReportAvailable(event)\n/ processDueReminders(asOf) >
+
+srv -- rem : 1.1: *[BOOKED/RESCHEDULED] save(reminder)\n1.2: *[due] findAllActive() >
+
+srv -- c2 : 2: getPolicy()\n2.1: *[preparation due] findPreparationInstructions(examTypeCode) >
+
+srv -- tpl : 3: findByType(type) >
+
+srv -- c6 : 4: getContactProfile(patientId) >
+
+srv -- notif : 5: save(PORTAL_INBOX = SENT) >
+
+srv -- msg : 6: send(address, channel, safeTitle, safeBody) >
+
+srv -- audit : 7: recordEvent(NOTIFICATION_DELIVERED) >
+
+pat -- ui : 8: openInbox()\n10: markAsRead(notificationId) >\n< 9: displayNotificationsWithDeepLinks()
+
+ui -- ctrl : 8.1: GET /api/v1/notifications/my\n10.1: POST /api/v1/notifications/my/{id}/read >\n< 8.3: HTTP 200 (List<NotificationDTO>)\n< 10.3: HTTP 200 (NotificationDTO)
+
+ctrl -- srv : 8.2: listPatientInbox(patientId, actorId, role)\n10.2: markAsRead(id, actorId, role) >
+@enduml

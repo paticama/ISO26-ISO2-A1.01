@@ -28,33 +28,39 @@
   5. **[Server]** The server validates the transition, records actor and timestamp, and refreshes the worklist.
   6. **[Client]** Medical staff consults the current worklist within the authorized scope.
 - **Alternative / Exception Flows:**
-  - **A1. Appointment cancelled [Server]:** The entry is removed or marked according to policy and the cancellation is recorded.
-  - **A2. Appointment rescheduled [Server]:** The entry is moved to the new date and time and its history is preserved.
-  - **A3. Invalid status transition [Server -> Client]:** The system rejects the transition and shows permitted states.
-  - **A4. Stale data [Server -> Client]:** The system indicates unavailable or stale data and does not imply a successful update.
-  - **A5. Unauthorized scope [Server -> Client]:** The system denies access outside the actor's authorized worklist.
+  - **A1. Appointment cancelled [Server -> Client]:** The server removes the cancelled appointment from the active worklist; refresh shows the current entries.
+  - **A2. Appointment rescheduled [Server -> Client]:** The server synchronizes the existing booking-keyed entry to its new schedule without duplication.
+  - **A3. Invalid status transition [Server -> Client]:** The server rejects the update. The client shows the error and the permitted next states for the current operational status; no success is implied.
+  - **A4. Stale data [Server -> Client]:** The client reports stale state and asks the user to refresh; it does not imply a successful update.
+  - **A5. Unauthorized scope [Server -> Client]:** The server denies access or update according to the same role policies enforced by its worklist service.
 
 ## RADIT Disciplines
 - [x] Requirements: Specify daily worklist generation and operational status handling.
-- [ ] Analysis: Define worklist composition and synchronization boundaries.
-- [ ] Design: Define worklist views, filters, and status-transition contracts.
-- [ ] Implementation: Implement daily worklist generation and update services.
-- [ ] Testing: Test generation, filtering, cancellation, rescheduling, and authorization.
+- [x] Analysis: Booking is the source of appointment lifecycle and schedule data; `WorklistItem` is a keyed, synchronized projection, one item per booking.
+- [x] Design: `WorklistService`, `WorklistItemDTO`, `WorklistStatus`, the worklist repository, and versioned status-transition history define the contract.
+- [x] Implementation: Generation, filtering, booking synchronization, status transitions, audit, authorization, REST API, and error mapping are implemented.
+- [x] Testing: Service and MockMvc tests cover generation, filtering, cancellation, rescheduling, status validation, stale updates, authorization, and error mapping.
 
 ## Contracts and Interfaces
 - `Client:` Admissions UI and Medical Staff worklist view.
-- `Server:` Daily-worklist service in `sescam-admissions`, REST endpoint in `sescam-server-app`.
-- `Worklist interface:` Builds and filters entries from confirmed bookings.
-- `Booking interface:` Reads booking, cancellation, and rescheduling events.
-- `Errors:` `STALE_WORKLIST_DATA`, `INVALID_STATUS_TRANSITION`, `APPOINTMENT_NOT_FOUND`, and `UNAUTHORIZED_SCOPE` are returned explicitly; stale data is never presented as current.
+- `Server:` `WorklistService` in `sescam-admissions`, REST endpoint in `sescam-server-app`.
+- `Worklist interface:` Reads and filters the worklist through `GET /api/v1/worklist`; the status filter is operational `WorklistStatus`.
+- `Status update:` `PUT /api/v1/worklist/{bookingId}/status` carries the requested operational status, expected version, reason, and actor headers.
+- `Authorization:` The server's `canViewDailyWorklist` and `canUpdateDailyWorklist` policies are authoritative; the client mirrors their allowed role families.
+- `Booking interface:` The worklist projection synchronizes booking changes, cancellations, and reschedules on the server.
+- `Errors:` `STALE_WORKLIST_DATA`, `INVALID_STATUS_TRANSITION`, `APPOINTMENT_NOT_FOUND`, and `UNAUTHORIZED_SCOPE` are returned explicitly.
 
 ## Acceptance Criteria
-- [ ] The worklist is built from confirmed appointments.
-- [ ] Changes, cancellations, and reschedules are reflected without duplicate entries.
-- [ ] Entries can be filtered within the authorized scope.
-- [ ] Only valid operational status transitions are accepted.
-- [ ] Medical staff can access the current worklist permitted to them.
-- [ ] System Administrator configuration remains separate from daily operational actions.
+- [x] The worklist is built from confirmed appointments.
+- [x] Changes, cancellations, and reschedules are reflected without duplicate entries.
+- [x] Entries can be filtered within the authorized scope.
+- [x] Only valid operational status transitions are accepted.
+- [x] Medical staff can access the current worklist permitted to them.
+- [x] System Administrator configuration remains separate from daily operational actions.
+
+## Analysis and Design Diagrams
+- [Server class, communication (normal and A1–A5), and sequence diagrams](diagrams/UC-AAD-04-analysis-design.md).
+- [Client diagrams](diagrams/UC-AAD-04-client.md) show UI/API read and update flows, role gates, operational states, and A3 handling.
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).

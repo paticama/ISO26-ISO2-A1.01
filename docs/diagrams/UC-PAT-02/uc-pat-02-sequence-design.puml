@@ -1,0 +1,36 @@
+@startuml uc-pat-02-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-02: Consult My Diagnostic History and Reports - Server Design Sequence Diagram (C7 v1.2.0)
+
+actor "Patient" as Patient
+participant "PatientHistoryRestController" as Ctrl
+participant "PatientHistoryServiceImpl" as Svc
+participant "AccessControlService (C1)" as RBAC
+participant "ExecutionRepository" as ExecRepo
+participant "EhrDiagnosticHistoryGateway (C9)" as EHR
+participant "ReportRepository" as RepRepo
+participant "AuditService (C1)" as Audit
+
+Patient -> Ctrl : GET /api/v1/patient/diagnostics/{executionId} (X-Actor-Id, X-Actor-Role)
+Ctrl -> Svc : getProcedureDetail(executionId, actorId, actorRole)
+Svc -> RBAC : canConsultDiagnosticHistory(actorId, actorRole)
+Svc -> ExecRepo : findById(executionId)
+alt A5: procedure owned by another patient
+    Svc -> Audit : recordEvent(DIAGNOSTIC_HISTORY_ACCESS_DENIED)
+    Svc --> Ctrl : throw UnauthorizedHistoryAccessException (403)
+end
+
+Svc -> EHR : findExternalReports(actorId)
+alt A4: EhrUnavailableException
+    Note right of Svc: Keep local C7 data and set ehrIncomplete = true
+end
+
+Svc -> RepRepo : findByExecutionId(executionId)
+Note right of RepRepo: A2: if missing or DRAFT,\nreportStatus = PENDING and report = null\nA3: if AMENDED, include signed addenda
+
+Svc -> Audit : recordEvent(DIAGNOSTIC_REPORT_CONSULTED)
+Svc --> Ctrl : PatientProcedureDetailDTO
+Ctrl --> Patient : 200 OK (PatientProcedureDetailDTO)
+@enduml

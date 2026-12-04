@@ -8,22 +8,22 @@
     <parent>
         <groupId>com.sescam.radiodiagnostics</groupId>
         <artifactId>sescam-parent</artifactId>
-        <version>0.2.0</version>
+        <version>0.3.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>sescam-diagnostics</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
 
     <name>SESCAM Diagnostics Module (C7)</name>
-    <description>C7 domain module: procedure execution, clinical incidents, diagnostic reports and DICOM (UC-PHY-05, UC-PHY-04)</description>
+    <description>C7 domain module: procedure execution, clinical incidents, diagnostic reports, DICOM, and patient history (UC-PHY-05, UC-PHY-04, UC-PAT-02)</description>
 
     <dependencies>
         <dependency>
             <groupId>com.sescam.radiodiagnostics</groupId>
             <artifactId>sescam-common</artifactId>
-            <version>0.2.0</version>
+            <version>0.3.0</version>
         </dependency>
     </dependencies>
 </project>

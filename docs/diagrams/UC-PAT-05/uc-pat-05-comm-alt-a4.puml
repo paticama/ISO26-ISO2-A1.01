@@ -1,0 +1,38 @@
+@startuml uc-pat-05-comm-alt-a4
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-05: Submit Incident Report (C8 v1.1.0)\nCommunication Diagram - Alternative Flow A4: Consult Previous Incidents
+
+actor ":Patient" as pat
+boundary ":MyIncidentsUI" as ui
+control ":PatientIncidentController" as ctrl
+control ":PatientIncidentService" as srv
+control ":AccessControlService (C1)" as c1
+entity ":PatientIncident" as inc
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: openMyIncidents() >\n< 7: displayIncidents(trackingNumber, category, date,\nstatus, staffResponse or "No response yet")
+
+ui -- ctrl : 2: GET patient-incidents/mine >\n< 6: HTTP 200 (list of PatientIncidentDTO)
+
+ctrl -- srv : 3: listMyIncidents(actorId, role) >
+
+srv -- c1 : 3.1: canReportOwnIncidents(actorId, role) >
+
+srv -- inc : 3.2: *[patientId = actorId] read(), most recent first >
+
+srv -- audit : 3.3: recordEvent(PATIENT_INCIDENTS_VIEWED) >
+
+note bottom of inc
+  Status RECEIVED, IN_REVIEW or CLOSED.
+  IN_REVIEW, CLOSED and the staff response are set by
+  the reviewing staff (a use case not in the plan yet).
+end note
+
+note bottom of audit
+  Patient data access: if 3.3 fails,
+  the list is not returned.
+end note
+@enduml

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My diagnostic orders – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; --btn: #0969da; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: .9rem; }
+        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.ok { border-color: var(--ok); color: var(--ok); }
+        .message.warn { border-color: var(--warn); color: var(--warn); }
+        form.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+        form.stack { display: grid; gap: 10px; }
+        label { display: flex; flex-direction: column; font-size: .85rem; gap: 4px; }
+        input, select, textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: .9rem; }
+        textarea { min-height: 60px; }
+        button, .btn { padding: 8px 16px; background: var(--btn); color: #fff; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: .9rem; }
+        button.danger { background: var(--error); }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+        th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+        th { background: var(--bg); }
+        .status { font-weight: 600; white-space: nowrap; }
+        .status.CANCELLED, .status.INCOMPLETE_INCIDENT { color: var(--error); }
+        .status.REPORTED, .status.EXECUTED_PENDING_REPORT { color: var(--ok); }
+        .status.SCHEDULED { color: var(--btn); }
+        .field-error { color: var(--error); font-size: .8rem; }
+        .hint { color: var(--muted); font-size: .8rem; }
+        .full { color: var(--error); }
+        fieldset { border: 1px solid var(--border); border-radius: 6px; margin: 16px 0; padding: 12px; }
+        dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+        dt { color: var(--muted); }
+        dd { margin: 0; }
+        a { color: #0969da; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>My diagnostic orders</h1>
+        <span class="hint">Status of the procedures you prescribed. Open an order to see its history.</span>
+    </div>
+    <nav>
+        <a th:href="@{/orders/tracking}">My orders</a>
+        <a th:href="@{/orders/schedules}">Execution schedules</a>
+        <a th:href="@{/orders/new}">New order</a>
+    </nav>
+</header>
+<main>
+    <div th:if="${failure != null}" class="message error" id="failure" role="alert">
+        <strong th:text="${failure.message}"></strong>
+        <div th:if="${failure.canRetry()}">Please try again in a moment.</div>
+    </div>
+
+    <form method="get" id="filter-form" th:action="@{/orders/tracking}" class="inline" th:object="${filter}">
+        <label>Status
+            <select name="status">
+                <option value="">Any</option>
+                <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${s == filter.status}"></option>
+            </select>
+        </label>
+        <label>From <input type="date" name="from" th:value="${filter.from}"/>
+            <span class="field-error" id="from-error" th:if="${errors != null and errors['from'] != null}" th:text="${errors['from']}"></span>
+        </label>
+        <label>To <input type="date" name="to" th:value="${filter.to}"/>
+            <span class="field-error" id="to-error" th:if="${errors != null and errors['to'] != null}" th:text="${errors['to']}"></span>
+        </label>
+        <label>Patient <input type="text" name="patientId" maxlength="100" th:value="${filter.patientId}" placeholder="PAT-…"/></label>
+        <label>Modality
+            <select name="modality">
+                <option value="">Any</option>
+                <option th:each="m : ${modalities}" th:value="${m}" th:text="${m}" th:selected="${m == filter.modality}"></option>
+            </select>
+        </label>
+        <label>Priority
+            <select name="priority">
+                <option value="">Any</option>
+                <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}" th:selected="${p == filter.priority}"></option>
+            </select>
+        </label>
+        <button type="submit">Filter</button>
+        <a th:href="@{/orders/tracking}" class="hint">Clear</a>
+    </form>
+
+    <p th:if="${#lists.isEmpty(orders) and failure == null and errors == null}" class="hint" id="empty">No orders match the filters.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(orders)}">
+        <table id="orders">
+            <thead>
+            <tr><th>Order</th><th>Ordered</th><th>Patient</th><th>Examination</th><th>Priority</th><th>Status</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="o : ${orders}">
+                <td th:text="${o.orderNumber()}"></td>
+                <td th:text="${#temporals.format(o.orderedAt(), 'yyyy-MM-dd HH:mm', 'Europe/Madrid')}"></td>
+                <td th:text="${o.patientId()}"></td>
+                <td th:text="|${o.examTypeName()} (${o.modality()})|"></td>
+                <td th:text="${o.priority()}"></td>
+                <td><span class="status" th:classappend="${o.status()}" th:text="${o.status()}"></span></td>
+                <td><a th:href="@{/orders/tracking/{id}(id=${o.orderId()})}">Open</a></td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Notifications – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --warn: #9a6700; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, th { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 1000px; margin: auto; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.85em; border: 1px solid var(--border); }
+        .unread { font-weight: 600; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Notification Inbox</h1>
+</header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+    <p th:if="${success != null}" class="message" role="status" th:text="${success}"></p>
+    <p th:if="${empty != null and empty}" id="no-notifications">
+        You have no notifications in your inbox.
+    </p>
+    <div class="table-wrap" th:if="${notifications != null and !notifications.isEmpty()}">
+        <table id="notification-list">
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+                <th>Subject</th>
+                <th>Status</th>
+                <th>State</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="n : ${notifications}" th:classappend="${!n.read()} ? 'unread' : ''">
+                <td th:text="${n.createdAt()}"></td>
+                <td th:text="${n.type()}"></td>
+                <td th:text="${n.title()}"></td>
+                <td>
+                    <span class="badge" th:text="${n.overallStatus()}"></span>
+                    <span th:if="${n.missingContactChannel()}" class="badge" title="No external contact channel configured">Portal only (update contact info)</span>
+                </td>
+                <td th:text="${n.read()} ? 'Read' : 'Unread'"></td>
+                <td>
+                    <a th:href="@{/notifications/{id}(id=${n.notificationId()})}">Open</a>
+                    <span th:if="${n.linkedAppointmentId() != null}">
+                        · <a th:href="@{/appointments/{id}(id=${n.linkedAppointmentId()})}">Appointment</a>
+                    </span>
+                    <span th:if="${n.linkedExecutionId() != null}">
+                        · <a th:href="@{/patient/diagnostics/{id}(id=${n.linkedExecutionId()})}">Diagnostic Report</a>
+                    </span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

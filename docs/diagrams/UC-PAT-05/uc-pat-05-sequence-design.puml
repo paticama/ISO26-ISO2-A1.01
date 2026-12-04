@@ -1,0 +1,110 @@
+@startuml uc-pat-05-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-05: Design Sequence Diagram – server (main flow, A3, A4)
+
+actor "Patient" as Pat
+participant "client-app\n(see client diagram)" as UI
+participant "PatientIncidentRestController\n(server-app)" as RC
+participant "PatientIncidentServiceImpl\n(sescam-communication)" as S
+participant "AccessControlService\n(C1)" as AC
+participant "PatientCareItemGatewayAdapter\n(server-app)" as G
+participant "PatientAppointmentService (C5)\nPatientHistoryService (C7)" as C57
+participant "IncidentRules" as RU
+participant "PatientIncidentRepository" as R
+participant "AuditService\n(C1)" as AU
+participant "PatientIncidentEventPublisher\n(staff subscribe)" as EV
+
+== Step 2: form data ==
+UI -> RC : GET /api/v1/patient-incidents/form-data [X-Actor-Id, X-Actor-Role]
+RC -> S : getIncidentFormData(actorId, role)
+S -> AC : canReportOwnIncidents(actorId, role)
+alt not a patient
+  S -> AU : recordEvent(PATIENT_INCIDENT_ACCESS_DENIED) [best effort]
+  S --> RC : throw UnauthorizedIncidentAccessException (403)
+else patient
+  S -> G : listRecentItems(patientId = actorId)
+  G -> C57 : listMyAppointments(patientId, PATIENT)\nlistMyHistory(no filter, patientId, PATIENT)
+  note right of C57
+    Appointments as bookingId (from today on, UC-PAT-01),
+    procedures as executionId; most recent first.
+    A failing module only removes its own items.
+  end note
+  S -> AU : recordEvent(PATIENT_INCIDENT_FORM_VIEWED)
+  note right of AU
+    Patient data access: if this audit fails,
+    nothing is returned.
+  end note
+  S --> RC : IncidentFormDataDTO(categories, recentItems)
+  RC --> UI : 200
+end
+
+== Steps 4-5 (+A2, A3): submit ==
+UI -> RC : POST /api/v1/patient-incidents [SubmitIncidentPayload]
+RC -> S : submitIncident(SubmitIncidentDTO)
+S -> AC : canReportOwnIncidents(actorId, role)
+alt not a patient
+  S -> AU : recordEvent(PATIENT_INCIDENT_ACCESS_DENIED) [best effort]
+  S --> RC : throw UnauthorizedIncidentAccessException (403)
+else patient
+  S -> RU : invalidFields(request, today)
+  alt invalid (missing data, future date, too long,\nitem type without id, clinical concern without A2 warning)
+    S -> AU : recordEvent(PATIENT_INCIDENT_REJECTED) [best effort]
+    S --> RC : throw InvalidIncidentDataException(fields) (400)
+  else valid
+    opt linked item given
+      S -> G : findPatientItem(patientId, type, itemId)
+      G -> C57 : same lists as step 2
+      alt A3. empty (not among the patient's own items)
+        S -> AU : recordEvent(PATIENT_INCIDENT_LINK_REJECTED) [best effort]
+        S --> RC : throw LinkedItemNotOwnedException (403)
+        RC --> UI : 403 {error: ACCESS_DENIED, invalidFields: [linkedItemId]}
+      end
+    end
+    loop until not taken (at most 5 attempts)
+      S -> R : existsByTrackingNumber(INC-<year>-<8 hex>)
+    end
+    S -> S : build PatientIncident(status = RECEIVED,\ntrackingNumber, author = patient)
+    S -> AU : recordEvent(PATIENT_INCIDENT_SUBMITTED)
+    note right of AU
+      Audited before saving (NFR-11): if the audit fails,
+      nothing is stored or published.
+    end note
+    S -> R : save(PatientIncident)
+    opt save fails
+      S -> AU : recordEvent(PATIENT_INCIDENT_SUBMISSION_FAILED, same id) [best effort]
+      S --> RC : rethrow, nothing published
+    end
+    S -> EV : publishIncidentReported(PatientIncidentReportedEvent)
+    opt publish fails
+      S -> AU : recordEvent(PATIENT_INCIDENT_EVENT_FAILED) [best effort]
+      note right of AU
+        The incident is already stored: the patient still
+        gets the tracking number (no duplicate submissions).
+      end note
+    end
+    S --> RC : PatientIncidentDTO
+    RC --> UI : 201 Created (tracking number)
+  end
+end
+
+== A4: my incidents ==
+UI -> RC : GET /api/v1/patient-incidents/mine
+RC -> S : listMyIncidents(actorId, role)
+S -> AC : canReportOwnIncidents(actorId, role)
+S -> R : findByPatientId(patientId = actorId)
+S -> AU : recordEvent(PATIENT_INCIDENTS_VIEWED)
+note right of AU
+  Patient data access: if this audit fails,
+  the list is not returned.
+end note
+S --> RC : List<PatientIncidentDTO> (most recent first)
+RC --> UI : 200
+
+note over S, EV
+  A1 (missing data) and A2 (emergency warning) happen in the client;
+  the server repeats the checks, so a request that skips the client
+  is still rejected (A2: emergencyNoticeAcknowledged).
+end note
+@enduml

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Notification Channel Issues – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, th { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 1000px; margin: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+    </style>
+</head>
+<body>
+<header><h1>Missing Contact Channel Flags (Admissions)</h1></header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+    <p th:if="${empty != null and empty}" id="no-issues">No missing contact channel flags.</p>
+    <table th:if="${issues != null and !issues.isEmpty()}" id="channel-issues-list">
+        <thead><tr><th>Notification</th><th>Patient ID</th><th>Type</th><th>Created At</th></tr></thead>
+        <tbody>
+        <tr th:each="issue : ${issues}">
+            <td th:text="${issue.notificationId()}"></td>
+            <td th:text="${issue.patientId()}"></td>
+            <td th:text="${issue.type()}"></td>
+            <td th:text="${issue.createdAt()}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

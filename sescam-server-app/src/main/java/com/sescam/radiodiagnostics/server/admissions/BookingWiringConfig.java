@@ -1,8 +1,6 @@
 package com.sescam.radiodiagnostics.server.admissions;
 
 import com.sescam.radiodiagnostics.admissions.internal.DefaultBookingPolicyGateway;
-import com.sescam.radiodiagnostics.admissions.internal.InMemoryPendingOrderGateway;
-import com.sescam.radiodiagnostics.admissions.internal.NoOpBookingEventPublisher;
 import com.sescam.radiodiagnostics.admissions.internal.NoOpBookingNotificationGateway;
 import com.sescam.radiodiagnostics.admissions.repository.BookingRepository;
 import com.sescam.radiodiagnostics.admissions.repository.InMemoryBookingRepository;
@@ -11,21 +9,28 @@ import com.sescam.radiodiagnostics.admissions.repository.InMemoryWorklistReposit
 import com.sescam.radiodiagnostics.admissions.repository.RescheduleRequestRepository;
 import com.sescam.radiodiagnostics.admissions.repository.WorklistRepository;
 import com.sescam.radiodiagnostics.admissions.service.BookingServiceImpl;
+import com.sescam.radiodiagnostics.admissions.service.ExecutionOutcomeListenerImpl;
 import com.sescam.radiodiagnostics.admissions.service.PatientAppointmentServiceImpl;
 import com.sescam.radiodiagnostics.common.admissions.BookingEventPublisher;
 import com.sescam.radiodiagnostics.common.admissions.BookingNotificationGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingPolicyGateway;
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
+import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
+import com.sescam.radiodiagnostics.common.admissions.ExecutionOutcomeListener;
 import com.sescam.radiodiagnostics.common.admissions.PatientAppointmentService;
 import com.sescam.radiodiagnostics.common.admissions.PatientEligibilityGateway;
+import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.admissions.PendingOrderGateway;
 import com.sescam.radiodiagnostics.common.catalogue.ExamTypeService;
+import com.sescam.radiodiagnostics.common.communication.NotificationService;
 import com.sescam.radiodiagnostics.common.patients.PatientNotFoundException;
 import com.sescam.radiodiagnostics.common.patients.PatientService;
 import com.sescam.radiodiagnostics.common.patients.PatientStatus;
 import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
+import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
+import com.sescam.radiodiagnostics.server.orders.OrderStatusEventBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -46,8 +51,8 @@ public class BookingWiringConfig {
     }
 
     @Bean
-    public PendingOrderGateway pendingOrderGateway() {
-        return new InMemoryPendingOrderGateway();
+    public PendingOrderGateway pendingOrderGateway(OrderRepository orderRepository) {
+        return new OrderRepositoryPendingOrderGateway(orderRepository);
     }
 
     @Bean
@@ -76,8 +81,21 @@ public class BookingWiringConfig {
     }
 
     @Bean
-    public BookingEventPublisher bookingEventPublisher() {
-        return new NoOpBookingEventPublisher();
+    public BookingEventPublisher bookingEventPublisher(NotificationService notificationService,
+                                                       PendingOrderGateway pendingOrderGateway,
+                                                       OrderStatusEventBridge orderStatusEventBridge) {
+        return event -> {
+            // UC-PHY-03: keep the status of the order in C4 in step with its booking.
+            orderStatusEventBridge.onBookingChanged(event);
+            if (event.status() == BookingStatus.BOOKED
+                    || event.status() == BookingStatus.RESCHEDULED
+                    || event.status() == BookingStatus.CANCELLED) {
+                String examTypeCode = pendingOrderGateway.findOrderDetailsById(event.orderId())
+                        .map(PendingExamRequestDTO::examTypeCode)
+                        .orElse(null);
+                notificationService.handleBookingChanged(event, examTypeCode, event.slotId());
+            }
+        };
     }
 
     @Bean
@@ -120,5 +138,14 @@ public class BookingWiringConfig {
         return new PatientAppointmentServiceImpl(bookingRepository, rescheduleRequestRepository, worklistRepository,
                 scheduleService, pendingOrderGateway, examTypeService, bookingPolicyGateway,
                 bookingNotificationGateway, accessControlService, auditService, bookingEventPublisher);
+    }
+
+    @Bean
+    public ExecutionOutcomeListener executionOutcomeListener(BookingRepository bookingRepository,
+                                                             WorklistRepository worklistRepository,
+                                                             PendingOrderGateway pendingOrderGateway,
+                                                             AuditService auditService) {
+        return new ExecutionOutcomeListenerImpl(
+                bookingRepository, worklistRepository, pendingOrderGateway, auditService);
     }
 }

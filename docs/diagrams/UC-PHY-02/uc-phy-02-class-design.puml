@@ -1,0 +1,98 @@
+@startuml uc-phy-02-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+
+title UC-PHY-02: Order Periodic Follow-up Surveillance - Server Design Class Diagram\nC4 sescam-orders v1.1.0
+
+package "sescam-common :: common.orders" {
+    interface SurveillanceService {
+        + listEligibleExamTypes(actorId, actorRole): List<ExamTypeDTO>
+        + createSurveillancePlan(req: PeriodicOrderDTO): SurveillancePlanDTO
+        + getSurveillancePlan(planId, actorId, actorRole): SurveillancePlanDTO
+        + listUpcomingFollowUps(daysAhead, actorId, actorRole): List<UpcomingFollowUpDTO>
+    }
+    interface SurveillanceEventPublisher {
+        + publishFollowUpQueued(e: FollowUpQueuedEvent)
+    }
+    class PeriodicOrderDTO <<record>>
+    class SurveillancePlanDTO <<record>>
+    class FollowUpOccurrenceDTO <<record>>
+    class UpcomingFollowUpDTO <<record>>
+    class FollowUpQueuedEvent <<record>>
+    enum RecurrenceInterval {
+        THREE_MONTHS(3)
+        SIX_MONTHS(6)
+        TWELVE_MONTHS(12)
+        + MAX_HORIZON_MONTHS = 24
+        + maxOccurrences(): int
+    }
+    enum FollowUpStatus {
+        QUEUED
+        SCHEDULED
+        CANCELLED
+    }
+    class IneligibleSurveillanceExamException
+    class SurveillancePlanNotFoundException
+    interface PatientSafetyGateway
+}
+
+package "sescam-common :: common.catalogue" {
+    interface ExamTypeService {
+        + listActiveExamTypes()
+        + getActiveExamType(code)
+        + isEligibleForSurveillance(code): boolean <<default false>>
+        + listSurveillanceEligibleExamTypes() <<default>>
+    }
+}
+
+package "sescam-orders" {
+    class SurveillanceServiceImpl
+    class SurveillancePlan {
+        - id, planNumber, patientId, examTypeCode
+        - surveillanceProtocol, priority, recurrenceInterval
+        - sourceReportId, baselineOrderId
+        - overrideApproved, overrideJustification
+        - orderedBy, createdAt, startDate, version
+        + toDTO(): SurveillancePlanDTO
+    }
+    class FollowUpOccurrence {
+        - sequence: int
+        - dueDate: LocalDate
+        - status: FollowUpStatus
+    }
+    interface SurveillancePlanRepository {
+        + save(plan)
+        + findById(id)
+        + findByOrderedBy(physician)
+    }
+    class InMemorySurveillancePlanRepository
+    class RecurrenceCalculator {
+        + dueDates(start, interval, n): List<LocalDate>
+    }
+    class SafetyRules
+    class NoOpSurveillanceEventPublisher
+    class InMemoryExamTypeService
+}
+
+package "sescam-server-app" {
+    class SurveillanceRestController
+    class SurveillanceExceptionHandler
+    class OrderWiringConfig
+}
+
+SurveillanceServiceImpl ..|> SurveillanceService
+SurveillanceServiceImpl --> SurveillancePlanRepository
+SurveillanceServiceImpl --> ExamTypeService
+SurveillanceServiceImpl --> PatientSafetyGateway
+SurveillanceServiceImpl --> SurveillanceEventPublisher
+SurveillanceServiceImpl --> RecurrenceCalculator
+SurveillanceServiceImpl --> SafetyRules
+SurveillancePlan "1" *-- "1..8" FollowUpOccurrence
+InMemorySurveillancePlanRepository ..|> SurveillancePlanRepository
+NoOpSurveillanceEventPublisher ..|> SurveillanceEventPublisher
+InMemoryExamTypeService ..|> ExamTypeService
+SurveillanceRestController --> SurveillanceService
+OrderWiringConfig ..> SurveillanceServiceImpl : creates
+@enduml

@@ -1,0 +1,31 @@
+@startuml uc-aad-03-comm-alt-a5
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-AAD-03: Manage Waitlist and Priority (C5 v1.4.0)\nCommunication Diagram - Alternative Flow A5: Unauthorized Priority Change
+
+actor ":User without admissions role\n(e.g. Physician, System Administrator)" as user
+boundary ":PriorityCorrectionForm" as ui
+control ":WaitlistController" as ctrl
+control ":WaitlistService" as srv
+control ":AccessControlService (C1)" as c1
+control ":AuditService (C1)" as audit
+
+user -- ui : 1: enterCorrection(newPriority, reason) >\n< 7: displayError(UNAUTHORIZED_OPERATION)
+
+ui -- ctrl : 2: POST waitlist/{entryId}/priority-corrections >\n< 6: HTTP 403 (UNAUTHORIZED_OPERATION)
+
+ctrl -- srv : 3: correctPriority(CorrectPriorityRequestDTO) >
+
+srv -- c1 : 4: canManageWaitlist(actorId, role) -> false >
+
+srv -- audit : 5: recordEvent(WAITLIST_ACCESS_DENIED, entryId, role) >
+
+note bottom of srv
+  The check is the first step, so no WaitlistEntry
+  is read or changed: the queue remains unchanged.
+  The client also hides the actions for these roles,
+  but the server check is the one that counts.
+end note
+@enduml

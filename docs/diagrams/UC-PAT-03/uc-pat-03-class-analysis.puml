@@ -1,0 +1,86 @@
+@startuml uc-pat-03-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+
+title UC-PAT-03: Notify Patient - Analysis Class Diagram\nTitular Module: C8 (sescam-communication v1.0.0)
+
+package "C8: sescam-communication (Titular Module)" {
+    class Notification {
+        - notificationId: String
+        - eventId: String
+        - patientId: String
+        - type: NotificationType
+        - title: String
+        - message: String
+        - overallStatus: NotificationDeliveryStatus
+        - attemptCount: int
+        - maxRetries: int
+        - missingContactChannel: boolean
+        - read: boolean
+        - linkedAppointmentId: String
+        - linkedReportId: String
+        - linkedExecutionId: String
+        - scheduledFor: Instant
+        - createdAt: Instant
+        - deliveredAt: Instant
+        + isDue(Instant): boolean
+        + suppress(): void
+        + markRead(): void
+    }
+
+    class NotificationTemplate {
+        - type: NotificationType
+        - subjectTemplate: String
+        - bodyTemplate: String
+        + render(Map): String
+    }
+
+    class ScheduledReminder {
+        - reminderId: String
+        - bookingId: String
+        - patientId: String
+        - examTypeCode: String
+        - location: String
+        - appointmentStart: Instant
+        - reminderDueAt: Instant
+        - preparationDueAt: Instant
+        - active: boolean
+    }
+
+    Notification "0..*" --> "1" NotificationTemplate : built from
+    ScheduledReminder "1" --> "0..*" Notification : triggers when due
+}
+
+package "Collaborating Modules (via sescam-common)" {
+    class "BookingChangedEvent (C5)" as C5Event <<event>>
+    class "ReportAvailabilityEvent (C7)" as C7Event <<event>>
+    class "PatientService (C6)" as C6 <<interface>> {
+        + getPatientById(patientId, actorId, actorRole): PatientDTO
+    }
+    class "ExamTypeService (C2)" as C2Exam <<interface>> {
+        + getActiveExamType(code): ExamTypeDTO
+    }
+    class "CatalogueService (C2)" as C2Cat <<interface>> {
+        + getParameter(key, actorId, actorRole): ConfigurationParameterDTO
+    }
+    class "MessagingGateway (C8/C9)" as MsgGw <<interface>> {
+        + send(recipient, channel, subject, body): ChannelDeliveryResult
+    }
+    class "AccessControlService (C1)" as C1Auth <<interface>> {
+        + canConsultNotifications(actorId, role): boolean
+    }
+    class "AuditService (C1)" as C1Audit <<interface>> {
+        + recordEvent(auditEvent): void
+    }
+}
+
+C5Event ..> Notification : triggers booking notices & schedules reminders
+C7Event ..> Notification : triggers report availability notice
+Notification ..> C6 : reads channels & contact info
+ScheduledReminder ..> C2Exam : reads preparation & fasting instructions
+Notification ..> C2Cat : reads retry & quiet-hours policies
+Notification ..> MsgGw : dispatches SMS, email & push
+Notification ..> C1Auth : checks patient ownership & RBAC
+Notification ..> C1Audit : audits every delivery & failure (NFR-11)
+@enduml

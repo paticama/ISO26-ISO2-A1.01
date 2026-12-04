@@ -26,6 +26,11 @@ public class InMemoryBookingRepository implements BookingRepository {
     }
 
     @Override
+    public List<Booking> findAll() {
+        return List.copyOf(store.values());
+    }
+
+    @Override
     public boolean existsActiveByOrderId(String orderId) {
         return store.values().stream()
                 .anyMatch(b -> b.getOrderId().equals(orderId) && b.getStatus() != BookingStatus.CANCELLED);
