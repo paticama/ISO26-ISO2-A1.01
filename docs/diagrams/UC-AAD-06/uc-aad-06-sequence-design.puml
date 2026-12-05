@@ -1,0 +1,68 @@
+@startuml
+title UC-AAD-06 – Server Sequence Diagram (C10 sescam-analytics v1.0.0)
+skinparam shadowing false
+
+actor "Admissions Staff" as Staff
+participant "OperationalReportRestController" as Ctrl
+participant "OperationalReportServiceImpl" as Svc
+participant "AccessControlService" as AC
+participant "OperationalReportRules" as Rules
+participant "ReportScopePolicyGateway" as Scope
+participant "OperationalReportingDataAdapter" as Data
+participant "OperationalMetricsCalculator" as Calc
+participant "AuditService" as Audit
+participant "CsvJsonReportExporter" as Exp
+
+Staff -> Ctrl : GET /api/v1/reports/operational?reportType=...&fromDate=...&toDate=...
+Ctrl -> Svc : generateReport(request)
+Svc -> AC : canGenerateOperationalReports(actorId, actorRole)
+alt unauthorized
+  Svc -> Audit : recordEvent(OPERATIONAL_REPORT_ACCESS_DENIED)
+  Svc --> Ctrl : throw UnauthorizedReportAccessException (403)
+end
+
+Svc -> Rules : invalidFields(request)
+alt invalid filter (A2)
+  Svc -> Audit : recordEvent(OPERATIONAL_REPORT_REJECTED)
+  Svc --> Ctrl : throw InvalidReportFilterException (400)
+end
+
+Svc -> Scope : authorizedLocationFor(actorId, actorRole)
+opt actor restricted to location (A3)
+  Svc -> Audit : recordEvent(OPERATIONAL_REPORT_SCOPE_RESTRICTED)
+end
+
+Svc -> Data : readScheduleCapacity(...)
+Svc -> Data : readBookingOutcomes(...)
+Svc -> Data : readWaitlistEntries(...)
+Svc -> Data : readWorklistEntries(...)
+alt source unavailable (A5)
+  Svc -> Audit : recordEvent(OPERATIONAL_REPORT_SOURCE_UNAVAILABLE)
+  Svc --> Ctrl : throw ReportingSourceUnavailableException (503)
+end
+
+alt empty snapshots (A1)
+  Svc -> Svc : status = EMPTY (NO_DATA)
+else data present
+  Svc -> Calc : calculate(type, schedules, bookings, waitlist, worklist, now)
+  Calc --> Svc : CalculationResult(metrics, breakdown)
+end
+
+Svc -> Audit : recordEvent(OPERATIONAL_REPORT_GENERATED)
+Svc --> Ctrl : OperationalReportDTO
+Ctrl --> Staff : 200 OK (OperationalReportDTO)
+
+opt export requested (CSV / JSON)
+  Staff -> Ctrl : GET /api/v1/reports/operational/export?format=CSV
+  Ctrl -> Svc : exportReport(request, format)
+  Svc -> Exp : export(report, format)
+  alt export fails (A4)
+    Svc -> Audit : recordEvent(OPERATIONAL_REPORT_EXPORT_FAILED)
+    Svc --> Ctrl : throw ReportExportException (502)
+  else export succeeds
+    Svc -> Audit : recordEvent(OPERATIONAL_REPORT_EXPORTED)
+    Svc --> Ctrl : ExportedReportDTO
+    Ctrl --> Staff : 200 OK (ExportedReportDTO)
+  end
+end
+@enduml

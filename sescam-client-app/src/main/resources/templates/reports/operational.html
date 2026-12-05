@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Operational Reports — SESCAM Radiodiagnostics</title>
+</head>
+<body>
+<h1>Operational Reports (UC-AAD-06)</h1>
+
+<div th:if="${accessDenied}" class="alert alert-danger" th:text="${failureMessage}">Access denied</div>
+
+<div th:unless="${accessDenied}">
+    <form th:action="@{/operational-reports}" method="get" th:object="${form}">
+        <input type="hidden" name="generate" value="true"/>
+        <div>
+            <label for="reportType">Report Type</label>
+            <select id="reportType" th:field="*{reportType}">
+                <option th:each="t : ${reportTypes}" th:value="${t.name()}" th:text="${t.name()}"></option>
+            </select>
+        </div>
+        <div>
+            <label for="fromDate">From Date</label>
+            <input id="fromDate" type="date" th:field="*{fromDate}"/>
+        </div>
+        <div>
+            <label for="toDate">To Date</label>
+            <input id="toDate" type="date" th:field="*{toDate}"/>
+        </div>
+        <div>
+            <label for="modality">Modality</label>
+            <input id="modality" type="text" th:field="*{modality}" placeholder="e.g. CT, MRI"/>
+        </div>
+        <div>
+            <label for="resourceId">Resource / Room</label>
+            <input id="resourceId" type="text" th:field="*{resourceId}"/>
+        </div>
+        <div>
+            <label for="locationId">Location</label>
+            <input id="locationId" type="text" th:field="*{locationId}"/>
+        </div>
+        <button type="submit">Generate Report</button>
+    </form>
+
+    <div th:if="${errors != null and !errors.isEmpty()}" class="alert alert-warning">
+        <ul>
+            <li th:each="e : ${errors}" th:text="${e.key + ': ' + e.value}"></li>
+        </ul>
+    </div>
+
+    <div th:if="${failureMessage != null}" class="alert alert-danger" th:text="${failureMessage}"></div>
+    <div th:if="${exportError != null}" class="alert alert-warning" th:text="${exportError}"></div>
+
+    <section th:if="${report != null}">
+        <h2 th:text="'Report ' + ${report.reportId} + ' (' + ${report.reportType} + ')'"></h2>
+        <p th:text="'Period: ' + ${report.fromDate} + ' to ' + ${report.toDate}"></p>
+        <p th:text="'Status: ' + ${report.dataQualityStatus} + ' — ' + ${report.statusMessage}"></p>
+
+        <ul th:if="${report.scopeRestricted}">
+            <li th:each="note : ${report.restrictionNotes}" th:text="${note}"></li>
+        </ul>
+
+        <div th:if="${!report.metrics.isEmpty()}">
+            <h3>Operational Metrics</h3>
+            <table>
+                <thead><tr><th>Metric</th><th>Value</th><th>Unit</th></tr></thead>
+                <tbody>
+                <tr th:each="m : ${report.metrics}">
+                    <td th:text="${m.label}"></td>
+                    <td th:text="${m.value}"></td>
+                    <td th:text="${m.unit}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div th:if="${!report.breakdown.isEmpty()}">
+            <h3>Breakdown by Modality</h3>
+            <table>
+                <thead>
+                <tr><th>Modality</th><th>Total Slots</th><th>Booked</th><th>Cancelled</th><th>Executed</th><th>Waitlist</th><th>Occupancy %</th><th>Avg Wait (h)</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${report.breakdown}">
+                    <td th:text="${row.label}"></td>
+                    <td th:text="${row.totalSlots}"></td>
+                    <td th:text="${row.bookedCount}"></td>
+                    <td th:text="${row.cancelledCount}"></td>
+                    <td th:text="${row.executedCount}"></td>
+                    <td th:text="${row.waitlistCount}"></td>
+                    <td th:text="${row.occupancyRatePercent}"></td>
+                    <td th:text="${row.averageWaitHours}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div>
+            <a th:href="@{/operational-reports/export(reportType=${report.reportType},fromDate=${report.fromDate},toDate=${report.toDate},modality=${report.modality},resourceId=${report.resourceId},locationId=${report.locationId},format='CSV')}">Export CSV</a>
+            |
+            <a th:href="@{/operational-reports/export(reportType=${report.reportType},fromDate=${report.fromDate},toDate=${report.toDate},modality=${report.modality},resourceId=${report.resourceId},locationId=${report.locationId},format='JSON')}">Export JSON</a>
+        </div>
+    </section>
+</div>
+</body>
+</html>
