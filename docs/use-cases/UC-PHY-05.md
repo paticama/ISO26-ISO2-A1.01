@@ -50,7 +50,7 @@
 - [x] Execution details logged with timestamp and room utilization.
 - [x] Execution metrics captured: contrast batch and volume, radiation dose (DLP, CTDIvol, mandatory for CT), radiotracer activity (mandatory for nuclear medicine). *(issue #23)*
 - [x] Clinical incidents and adverse reactions documented with severity grading. *(issue #23)*
-- [ ] Incident report linked to patient clinical history and flagged for audit. *(issue #23) Linked by `patientId` and audited (`CLINICAL_INCIDENT_LOGGED`); showing it in the history is PAT-02 (It3).*
+- [ ] Incident report linked to patient clinical history and flagged for audit. *(issue #23) Linked by `patientId` on `ProcedureExecution` and audited (`CLINICAL_INCIDENT_LOGGED`); `UC-PAT-02` (It3) exposes completed procedures and diagnostic reports to the patient, while rendering `ClinicalIncident` details in the clinical history view is still pending.*
 - [x] Aborted procedures trigger rescheduling notification to Admissions. *`ProcedureExecutionEvent` with `requiresRescheduling()` is consumed by `AdmissionsExecutionEventBridge` in `sescam-server-app`, cancelling the aborted booking, returning the order to Admissions pending orders, and recording `BOOKING_RESCHEDULE_REQUESTED`.*
 
 ## Decisions (DECISIONS.md)
