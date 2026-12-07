@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Follow-up Details – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, th { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 900px; margin: auto; }
+        .card { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 12px 0; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Follow-up Details</h1>
+    <p><a th:href="@{/follow-ups}">Back to My Follow-ups</a></p>
+</header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+
+    <section class="card" th:if="${followUp != null}">
+        <h2 th:text="${followUp.surveillanceProtocol()}"></h2>
+        <p><strong>Plan Number:</strong> <span th:text="${followUp.planNumber()}"></span></p>
+        <p><strong>Examination:</strong> <span th:text="${followUp.examTypeName() != null ? followUp.examTypeName() : followUp.examTypeCode()}"></span>
+            (<span th:text="${followUp.modality()}"></span>)</p>
+        <p><strong>Recurrence Interval:</strong> Every <span th:text="${followUp.recurrenceInterval().months()}"></span> months</p>
+        <p><strong>Next Due Date:</strong> <span th:text="${followUp.nextDueDate()}"></span></p>
+        <p><strong>Status:</strong> <span th:text="${followUp.status().label()}"></span></p>
+
+        <div th:if="${followUp.preparation() != null and followUp.preparation().preparationGuide() != null}" class="message">
+            <strong>Preparation Instructions:</strong>
+            <span th:text="${followUp.preparation().preparationGuide()}"></span>
+        </div>
+
+        <div th:if="${followUp.linkedAppointment() != null}" id="booked-appointment" class="message">
+            <strong>Booked Appointment:</strong>
+            <span th:text="${followUp.linkedAppointment().scheduledStart()}"></span>
+            (<span th:text="${followUp.linkedAppointment().bookingStatus()}"></span>)
+            — <a th:href="@{/appointments/{id}(id=${followUp.linkedAppointment().bookingId()})}">Manage Appointment</a>
+        </div>
+
+        <h3>Planned Schedule Roadmap</h3>
+        <table>
+            <thead><tr><th>#</th><th>Due Date</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="o : ${followUp.occurrences()}">
+                <td th:text="${o.sequence()}"></td>
+                <td th:text="${o.dueDate()}"></td>
+                <td th:text="${o.status()}"></td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3>Published Clinical Guidelines</h3>
+        <p th:if="${noGuidelines != null and noGuidelines}" id="no-guidelines">
+            No clinical guideline is currently available for this protocol.
+        </p>
+        <ul th:if="${followUp.guidelines() != null and !followUp.guidelines().isEmpty()}" id="guideline-list">
+            <li th:each="g : ${followUp.guidelines()}">
+                <a th:href="@{/follow-ups/{planId}/guidelines/{gid}(planId=${followUp.planId()}, gid=${g.guidelineId()})}"
+                   th:text="${g.title()}"></a>
+                (v<span th:text="${g.version()}"></span>, published <span th:text="${g.publishedDate()}"></span>)
+            </li>
+        </ul>
+    </section>
+</main>
+</body>
+</html>
