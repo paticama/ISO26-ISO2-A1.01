@@ -1,0 +1,45 @@
+@startuml
+title UC-AAD-06 – Client Sequence Diagram (sescam-client-app)
+skinparam shadowing false
+
+actor "Admissions Staff" as Staff
+participant "operational.html" as View
+participant "OperationalReportViewController" as Ctrl
+participant "OperationalReportForm" as Form
+participant "HttpOperationalReportApiClient" as Api
+participant "sescam-server-app\n(/api/v1/reports/operational)" as Srv
+
+Staff -> Ctrl : GET /operational-reports?generate=true&reportType=...&fromDate=...&toDate=...
+Ctrl -> Form : validate()
+alt invalid filters (A2)
+  Ctrl --> View : render form with errors
+else valid
+  Ctrl -> Api : generateReport(...)
+  Api -> Srv : GET /api/v1/reports/operational
+  alt 200 OK (COMPLETE / EMPTY / RESTRICTED)
+    Srv --> Api : OperationalReportDTO
+    Api --> Ctrl : OperationalReportDTO
+    Ctrl --> View : render report with metrics, breakdown & export links
+  else 503 SERVICE_UNAVAILABLE (A5)
+    Srv --> Api : 503 error
+    Api --> Ctrl : throw OperationalReportClientException
+    Ctrl --> View : render explicit unavailability message
+  end
+end
+
+opt Export CSV / JSON
+  Staff -> Ctrl : GET /operational-reports/export?format=CSV
+  Ctrl -> Api : exportReport(...)
+  Api -> Srv : GET /api/v1/reports/operational/export?format=CSV
+  alt 200 OK
+    Srv --> Api : ExportedReportDTO
+    Api --> Ctrl : ExportedReportDTO
+    Ctrl --> Staff : 200 OK attachment download
+  else 502 REPORT_EXPORT_FAILED (A4)
+    Srv --> Api : 502 error
+    Api --> Ctrl : throw OperationalReportClientException
+    Ctrl -> Api : generateReport(...) (preserve on-screen report)
+    Ctrl --> View : render exportError + preserved report
+  end
+end
+@enduml

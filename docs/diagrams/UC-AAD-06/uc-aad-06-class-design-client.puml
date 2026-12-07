@@ -1,0 +1,34 @@
+@startuml
+title UC-AAD-06 – Client Design Class Diagram (sescam-client-app)
+skinparam shadowing false
+top to bottom direction
+
+package "sescam-client-app (client.analytics)" {
+  class OperationalReportViewController {
+    +view(form, generate, actorId, actorRole, model): String
+    +export(form, format, actorId, actorRole, model): Object
+  }
+  class OperationalReportForm {
+    -reportType: String
+    -fromDate: LocalDate
+    -toDate: LocalDate
+    -modality: String
+    -resourceId: String
+    -locationId: String
+    +validate(): Map<String, String>
+  }
+  interface OperationalReportApiClient {
+    +generateReport(...): OperationalReportDTO
+    +exportReport(...): ExportedReportDTO
+  }
+  class HttpOperationalReportApiClient implements OperationalReportApiClient
+  class OperationalReportClientException
+}
+
+class "templates/reports/operational.html" <<Thymeleaf View>>
+
+OperationalReportViewController -down-> OperationalReportForm
+OperationalReportViewController -down-> OperationalReportApiClient
+OperationalReportViewController -right-> "templates/reports/operational.html"
+HttpOperationalReportApiClient -down-> OperationalReportClientException
+@enduml
