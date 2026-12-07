@@ -1,0 +1,76 @@
+@startuml uc-pat-04-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Server Design Class Diagram\nC4 sescam-orders v1.3.0
+
+package "sescam-common :: common.orders" {
+    interface PatientFollowUpService {
+        + listMyFollowUps(actorId, actorRole): List<PatientFollowUpSummaryDTO>
+        + getMyFollowUpDetail(planId, actorId, actorRole): PatientFollowUpDetailDTO
+        + getGuidelineForFollowUp(planId, guidelineId, actorId, actorRole): ClinicalGuidelineDTO
+    }
+    interface FollowUpBookingLookupGateway {
+        + findBookingForFollowUp(patientId, planId, planNumber): Optional<LinkedAppointmentDTO>
+    }
+    enum PatientFollowUpStatus {
+        PLANNED
+        PENDING_BOOKING
+        BOOKED
+        COMPLETED
+    }
+    class PatientFollowUpSummaryDTO <<record>>
+    class PatientFollowUpDetailDTO <<record>>
+    class LinkedAppointmentDTO <<record>>
+    class FollowUpNotFoundException
+    class UnauthorizedFollowUpAccessException
+}
+
+package "sescam-common :: common.catalogue" {
+    interface ClinicalGuidelineService {
+        + listPublishedGuidelinesForProtocol(surveillanceProtocol): List<ClinicalGuidelineSummaryDTO>
+        + getPublishedGuideline(guidelineId): ClinicalGuidelineDTO
+    }
+    enum GuidelineStatus {
+        DRAFT
+        PUBLISHED
+        WITHDRAWN
+    }
+    class ClinicalGuidelineSummaryDTO <<record>>
+    class ClinicalGuidelineDTO <<record>>
+    class GuidelineNotFoundException
+}
+
+package "sescam-orders (C4 v1.3.0)" {
+    class PatientFollowUpServiceImpl
+    class InMemoryClinicalGuidelineService
+    class NoOpFollowUpBookingLookupGateway
+    interface SurveillancePlanRepository {
+        + save(plan)
+        + findById(id)
+        + findByOrderedBy(orderedBy)
+        + findByPatientId(patientId)
+    }
+    class InMemorySurveillancePlanRepository
+    class SurveillancePlan
+}
+
+package "sescam-server-app :: server.orders" {
+    class PatientFollowUpRestController
+    class PatientFollowUpExceptionHandler
+    class OrderWiringConfig
+}
+
+PatientFollowUpServiceImpl ..|> PatientFollowUpService
+PatientFollowUpServiceImpl --> SurveillancePlanRepository
+PatientFollowUpServiceImpl --> ClinicalGuidelineService
+PatientFollowUpServiceImpl --> FollowUpBookingLookupGateway
+InMemoryClinicalGuidelineService ..|> ClinicalGuidelineService
+NoOpFollowUpBookingLookupGateway ..|> FollowUpBookingLookupGateway
+InMemorySurveillancePlanRepository ..|> SurveillancePlanRepository
+SurveillancePlanRepository --> SurveillancePlan
+PatientFollowUpRestController --> PatientFollowUpService
+OrderWiringConfig ..> PatientFollowUpServiceImpl : wires
+@enduml

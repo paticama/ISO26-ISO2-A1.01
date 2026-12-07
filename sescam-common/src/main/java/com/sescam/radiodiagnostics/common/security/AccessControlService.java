@@ -86,6 +86,13 @@ public interface AccessControlService {
     }
 
     /**
+     * Checks whether the authenticated patient may consult their own planned follow-ups and clinical guidelines (UC-PAT-04).
+     */
+    default boolean canConsultFollowUps(String actorId, String role) {
+        return canManageOwnAppointments(actorId, role);
+    }
+
+    /**
      * Checks whether the authenticated staff/system actor may trigger reminder runs or inspect channel issues (UC-PAT-03).
      */
     default boolean canManageNotifications(String actorId, String role) {
