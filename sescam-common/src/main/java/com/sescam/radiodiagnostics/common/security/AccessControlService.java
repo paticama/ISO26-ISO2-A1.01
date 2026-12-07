@@ -96,4 +96,12 @@ public interface AccessControlService {
         return r.contains("ADMIN") || r.contains("ADMISSION") || r.contains("ADMINISTRATIVE")
                 || r.contains("RECEPTIONIST") || r.equals("SYSTEM");
     }
+
+    /**
+     * UC-AAD-06: only Admissions Staff roles may generate and export operational reports.
+     * System Administrator report configuration remains separate from operational report generation.
+     */
+    default boolean canGenerateOperationalReports(String actorId, String role) {
+        return canManageBookings(actorId, role);
+    }
 }

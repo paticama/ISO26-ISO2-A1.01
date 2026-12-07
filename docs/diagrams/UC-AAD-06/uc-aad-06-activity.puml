@@ -1,0 +1,76 @@
+@startuml
+title UC-AAD-06 – Generate Operational Reports (Activity Diagram)
+skinparam shadowing false
+
+|Admissions Staff (Client)|
+start
+:Open Operational Reporting;
+:Select Report Type, Period (fromDate, toDate) and Filters;
+if (Client filter validation passes?) then (yes)
+  :Submit request to Server;
+else (no [A2])
+  :Highlight invalid parameters and block generation;
+  stop
+endif
+
+|Server (C10 sescam-analytics)|
+if (Authorized Admissions Staff role?) then (yes)
+else (no)
+  :Record OPERATIONAL_REPORT_ACCESS_DENIED audit;
+  :Return 403 UNAUTHORIZED_REPORT_ACCESS;
+  stop
+endif
+
+if (Server filter validation passes?) then (yes)
+else (no [A2])
+  :Record OPERATIONAL_REPORT_REJECTED audit;
+  :Return 400 INVALID_REPORT_FILTER;
+  stop
+endif
+
+if (Actor has location scope restriction?) then (yes [A3])
+  :Restrict query to authorized location;
+  :Record OPERATIONAL_REPORT_SCOPE_RESTRICTED audit;
+else (no)
+endif
+
+:Read read-only snapshots from C3 (Schedules) and C5 (Bookings, Waitlist, Worklist);
+if (All reporting sources available?) then (yes)
+else (no [A5])
+  :Record OPERATIONAL_REPORT_SOURCE_UNAVAILABLE audit;
+  :Return 503 SERVICE_UNAVAILABLE (no incomplete report);
+  stop
+endif
+
+if (Any matching records found?) then (yes)
+  :Calculate workload, occupancy, wait time, cancellation, capacity & booking metrics;
+  :Set dataQualityStatus = COMPLETE or RESTRICTED;
+else (no [A1])
+  :Set dataQualityStatus = EMPTY (NO_DATA);
+endif
+
+:Record OPERATIONAL_REPORT_GENERATED audit;
+:Return OperationalReportDTO with period, filters & quality status;
+
+|Admissions Staff (Client)|
+:Display operational report on screen;
+if (Export requested (CSV / JSON)?) then (yes)
+  |Server (C10 sescam-analytics)|
+  :Export report via ReportExporterGateway;
+  if (Export succeeds?) then (yes)
+    :Record OPERATIONAL_REPORT_EXPORTED audit;
+    :Return ExportedReportDTO;
+    |Admissions Staff (Client)|
+    :Download exported file;
+  else (no [A4])
+    |Server (C10 sescam-analytics)|
+    :Record OPERATIONAL_REPORT_EXPORT_FAILED audit;
+    :Return 502 REPORT_EXPORT_FAILED;
+    |Admissions Staff (Client)|
+    :Display export error while preserving on-screen report;
+  endif
+else (no)
+endif
+
+stop
+@enduml

@@ -1,0 +1,59 @@
+@startuml
+title UC-AAD-06 – Server Design Class Diagram (C10 sescam-analytics v1.0.0)
+skinparam shadowing false
+skinparam linetype ortho
+top to bottom direction
+
+package "sescam-server-app (server.analytics)" {
+  class OperationalReportRestController {
+    +generate(...): ResponseEntity<OperationalReportDTO>
+    +export(...): ResponseEntity<ExportedReportDTO>
+  }
+  class OperationalReportExceptionHandler
+  class AnalyticsWiringConfig
+  class OperationalReportingDataAdapter
+}
+
+package "sescam-common (common.analytics)" {
+  interface OperationalReportService {
+    +generateReport(req): OperationalReportDTO
+    +exportReport(req, fmt): ExportedReportDTO
+  }
+  interface OperationalDataGateway {
+    +readScheduleCapacity(...)
+    +readBookingOutcomes(...)
+    +readWaitlistEntries(...)
+    +readWorklistEntries(...)
+  }
+  interface ReportScopePolicyGateway {
+    +authorizedLocationFor(actorId, role): Optional<String>
+  }
+  interface ReportExporterGateway {
+    +export(report, fmt): ExportedReportDTO
+  }
+  class OperationalReportDTO <<record>>
+  class ExportedReportDTO <<record>>
+}
+
+package "sescam-analytics (C10 v1.0.0)" {
+  class OperationalReportServiceImpl
+  class OperationalReportRules
+  class OperationalMetricsCalculator
+  class DefaultReportScopePolicyGateway
+  class CsvJsonReportExporter
+}
+
+OperationalReportRestController -down-> OperationalReportService
+OperationalReportServiceImpl .up.|> OperationalReportService
+OperationalReportingDataAdapter .down.|> OperationalDataGateway
+DefaultReportScopePolicyGateway .up.|> ReportScopePolicyGateway
+CsvJsonReportExporter .up.|> ReportExporterGateway
+
+OperationalReportServiceImpl -up-> OperationalDataGateway
+OperationalReportServiceImpl -up-> ReportScopePolicyGateway
+OperationalReportServiceImpl -up-> ReportExporterGateway
+OperationalReportServiceImpl -down-> OperationalReportRules
+OperationalReportServiceImpl -down-> OperationalMetricsCalculator
+OperationalReportService -down-> OperationalReportDTO
+OperationalReportService -down-> ExportedReportDTO
+@enduml
