@@ -117,7 +117,8 @@ class ExecutionApiClientTest {
                 {HttpStatus.FORBIDDEN, ExecutionClientException.Kind.FORBIDDEN, "not authorized"},
                 {HttpStatus.NOT_FOUND, ExecutionClientException.Kind.PROCEDURE_NOT_FOUND, "not booked"},
                 {HttpStatus.CONFLICT, ExecutionClientException.Kind.ALREADY_RECORDED, "already recorded"},
-                {HttpStatus.INTERNAL_SERVER_ERROR, ExecutionClientException.Kind.FAILED, "could not be recorded"},
+                {HttpStatus.INTERNAL_SERVER_ERROR, ExecutionClientException.Kind.OUTCOME_UNKNOWN, "may or may not have been recorded"},
+                {HttpStatus.UNPROCESSABLE_ENTITY, ExecutionClientException.Kind.FAILED, "could not be recorded"},
                 {HttpStatus.BAD_REQUEST, ExecutionClientException.Kind.INVALID_DATA, "not valid"}};
         for (Object[] c : cases) {
             server.reset();
@@ -148,6 +149,46 @@ class ExecutionApiClientTest {
                     assertThat(ex.getMessage()).contains("Nothing has been recorded");
                     assertThat(ex.canRetry()).isTrue();
                     assertThat(ex).hasCauseInstanceOf(ResourceAccessException.class);
+                });
+    }
+
+    @Test
+    void writeFailuresAfterTheRequestLeaveTheResultUnknown() {
+        server.expect(requestTo(BASE + "/api/v1/executions"))
+                .andRespond(withException(new java.net.SocketTimeoutException("Read timed out")));
+        assertThatThrownBy(() -> client.recordExecution(PAYLOAD, "dr-1", "PHYSICIAN"))
+                .isInstanceOfSatisfying(ExecutionClientException.class, ex -> {
+                    assertThat(ex.getKind()).isEqualTo(ExecutionClientException.Kind.OUTCOME_UNKNOWN);
+                    assertThat(ex.isOutcomeUnknown()).isTrue();
+                    assertThat(ex.canRetry()).isFalse();
+                    assertThat(ex.getMessage()).doesNotContain("Nothing has been recorded");
+                });
+
+        server.reset();
+        server.expect(requestTo(BASE + "/api/v1/executions"))
+                .andRespond(withSuccess("not json", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.recordExecution(PAYLOAD, "dr-1", "PHYSICIAN"))
+                .isInstanceOfSatisfying(ExecutionClientException.class,
+                        ex -> assertThat(ex.getKind()).isEqualTo(ExecutionClientException.Kind.OUTCOME_UNKNOWN));
+    }
+
+    @Test
+    void readFailuresAreReportedWithoutAWritePromise() {
+        server.expect(requestTo(BASE + "/api/v1/executions/pending"))
+                .andRespond(withSuccess("not json", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.listPending("dr-1", "PHYSICIAN"))
+                .isInstanceOfSatisfying(ExecutionClientException.class, ex -> {
+                    assertThat(ex.getKind()).isEqualTo(ExecutionClientException.Kind.FAILED);
+                    assertThat(ex.canRetry()).isTrue();
+                });
+
+        server.reset();
+        server.expect(requestTo(BASE + "/api/v1/executions/pending"))
+                .andRespond(withException(new java.net.SocketTimeoutException("Read timed out")));
+        assertThatThrownBy(() -> client.listPending("dr-1", "PHYSICIAN"))
+                .isInstanceOfSatisfying(ExecutionClientException.class, ex -> {
+                    assertThat(ex.getKind()).isEqualTo(ExecutionClientException.Kind.SERVER_UNREACHABLE);
+                    assertThat(ex.getMessage()).doesNotContain("Nothing has been recorded");
                 });
     }
 }

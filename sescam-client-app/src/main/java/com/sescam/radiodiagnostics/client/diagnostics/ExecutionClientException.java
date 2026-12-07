@@ -7,7 +7,7 @@ import java.util.List;
  */
 public class ExecutionClientException extends RuntimeException {
 
-    public enum Kind { FORBIDDEN, INVALID_DATA, PROCEDURE_NOT_FOUND, ALREADY_RECORDED, FAILED, SERVER_UNREACHABLE }
+    public enum Kind { FORBIDDEN, INVALID_DATA, PROCEDURE_NOT_FOUND, ALREADY_RECORDED, FAILED, SERVER_UNREACHABLE, OUTCOME_UNKNOWN }
 
     private final Kind kind;
     private final List<String> invalidFields;
@@ -29,6 +29,11 @@ public class ExecutionClientException extends RuntimeException {
     /** Fields rejected by the server (INVALID_DATA); empty otherwise. */
     public List<String> getInvalidFields() {
         return invalidFields;
+    }
+
+    /** True when the server may have stored the log: the user must check the pending list before sending it again. */
+    public boolean isOutcomeUnknown() {
+        return kind == Kind.OUTCOME_UNKNOWN;
     }
 
     /** True when the user can simply send the log again. */

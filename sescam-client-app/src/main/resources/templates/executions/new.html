@@ -61,6 +61,8 @@
     <div th:if="${failure != null}" class="message error" id="failure" role="alert">
         <strong th:text="${failure.message}"></strong>
         <div th:if="${failure.canRetry()}">Nothing has been recorded. You can send it again.</div>
+        <div th:if="${failure.isOutcomeUnknown()}" id="outcome-unknown">The result is unknown. If the procedure
+            no longer appears in the list awaiting execution, it was recorded: do not send it again.</div>
     </div>
 
     <form id="execution-form" method="post" th:action="@{/executions}" th:if="${record == null}">
