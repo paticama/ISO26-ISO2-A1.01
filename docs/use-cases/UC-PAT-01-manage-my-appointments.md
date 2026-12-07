@@ -65,7 +65,7 @@
 - [x] Each appointment shows date, time, examination type, location, and status; its details include the preparation instructions of the examination type.
 - [x] A confirmation changes the status to `Confirmed` and is audited.
 - [x] A rescheduling request never modifies the appointment until Admissions processes it, and its status is visible to the patient.
-- [ ] A cancellation requires explicit confirmation, releases the slot, and informs Admissions and the patient. *Done: explicit confirmation, slot released, order back to pending and worklist updated. The patient is not informed yet: the notice goes to `NoOpBookingNotificationGateway` until C8 (PAT-03).*
+- [x] A cancellation requires explicit confirmation, releases the slot, and informs Admissions and the patient. *Done: explicit confirmation, slot released, order back to pending, worklist updated, and patient notified through C8 (`NotificationService.handleBookingChanged` in `BookingWiringConfig`, delivered in UC-PAT-03).*
 - [x] Actions outside the policy window, or on executed or cancelled appointments, are rejected.
 
 ## Decisions (DECISIONS.md)

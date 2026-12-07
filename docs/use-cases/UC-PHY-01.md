@@ -51,7 +51,7 @@
 - Analysis and design diagrams: [`docs/diagrams/UC-PHY-01/`](../diagrams/UC-PHY-01/)
 
 ## Acceptance Criteria
-- [ ] Specification approved in accordance with team template.
+- [x] Specification approved in accordance with team template. *(Reviewed in Elaboration / Iteration 2 and closed via #19.)*
 - [x] Patient EHR safety contraindications and contrast consent verified (`SafetyRules`, 6a/6b tests; EHR read through `PatientSafetyGateway`, no-op until C9 provides it).
 - [x] Validated orders recorded in `Pending Scheduling` status and routed to Admissions. *`OrderEventPublisher` and `OrderRepositoryPendingOrderGateway` connect C4 orders directly to C5 Admissions (`sescam-server-app`).*
 - [x] 100% passage of automated unit tests.
