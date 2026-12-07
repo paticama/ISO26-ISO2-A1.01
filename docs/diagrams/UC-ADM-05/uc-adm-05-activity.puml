@@ -1,0 +1,75 @@
+@startuml uc-adm-05-activity
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nActivity Diagram - main flow and A1-A4
+
+|System Administrator (Client)|
+start
+:Open "Statistics and usage analytics";
+if (Role is a System Administrator?) then (yes)
+else (no [A1])
+  :Show "Global statistics are only available\nto system administrators";
+  stop
+endif
+:Select report type, period (from, to),\ngrouping and optional module;
+if (Mandatory fields present, from <= to,\nnot in the future, at most 31 days?) then (yes)
+else (no [A3])
+  :Highlight the fields and explain how to\nnarrow the request (shorter period, module);
+  stop
+endif
+:Request the report;
+
+|Server (C10 sescam-analytics)|
+if (canViewUsageStatistics (C1)?) then (yes)
+else (no [A1])
+  :Audit USAGE_STATISTICS_ACCESS_DENIED (best effort);
+  :403 ACCESS_DENIED;
+  |System Administrator (Client)|
+  :Show access denied;
+  stop
+endif
+|Server (C10 sescam-analytics)|
+if (Request valid? (same rules as the client)) then (yes)
+else (no [A3])
+  :Audit USAGE_STATISTICS_REJECTED (best effort);
+  :400 INVALID_STATISTICS_REQUEST\n(fields + narrowing hint);
+  |System Administrator (Client)|
+  :Show the fields and the hint;
+  stop
+endif
+|Server (C10 sescam-analytics)|
+:Read audited events of the period\nfrom the C1 audit trail (per day if too broad);
+if (Audit trail can be queried?) then (yes)
+else (no [A4])
+  :Audit USAGE_STATISTICS_FAILED (best effort);
+  :503 SERVICE_UNAVAILABLE;
+  |System Administrator (Client)|
+  :Show "The report could not be generated"\n(no partial figures);
+  stop
+endif
+|Server (C10 sescam-analytics)|
+:Filter by report type and module;\ncount actions, distinct users, denials, failures\nper day / module / action;
+if (Matching activity?) then (yes)
+  if (Some days could not be read?) then (yes)
+    :Status INCOMPLETE + coverage notes;
+  else (no)
+    :Status COMPLETE;
+  endif
+else (no [A2])
+  :Status EMPTY (no metrics, no zeros);
+endif
+:Audit USAGE_STATISTICS_GENERATED\n(mandatory: if it fails, no report);
+:200 UsageReportDTO;
+
+|System Administrator (Client)|
+:Show metrics, period, grouping, module\nand data coverage;
+if (Export?) then (yes)
+  |Server (C10 sescam-analytics)|
+  :Same checks and calculation;\naudit USAGE_STATISTICS_EXPORTED;
+  :CSV / JSON file;
+  |System Administrator (Client)|
+  :Download the file;
+else (no)
+endif
+stop
+@enduml

@@ -1,0 +1,51 @@
+@startuml uc-adm-05-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nCommunication Diagram - Main Success Scenario (Normal Flow)
+
+actor ":SystemAdministrator" as adm
+boundary ":UsageStatisticsUI" as ui
+control ":UsageStatisticsController" as ctrl
+control ":UsageStatisticsService" as srv
+control ":AccessControlService (C1)" as c1
+control ":UsageStatisticsRules" as rules
+control ":UsageEventSource (C1 audit trail)" as src
+control ":UsageReportCalculator" as calc
+entity ":UsageReport" as rep
+control ":UsageReportExporter" as exp
+control ":AuditService (C1)" as audit
+
+adm -- ui : 1: openStatistics()\n2: selectReport(type, from, to, grouping, module)\n3: generate()\n13: export(format) >\n< 12: displayReport(metrics, period, filters, coverage)\n< 19: download(file)
+
+ui -- ctrl : 4: GET usage-statistics >\n14: GET usage-statistics/export >\n< 11: HTTP 200 (UsageReportDTO)\n< 18: HTTP 200 (ExportedReportDTO)
+
+ctrl -- srv : 5: generateUsageReport(request)\n15: exportUsageReport(request, format) >
+
+srv -- c1 : 5.1: canViewUsageStatistics(actorId, role) >
+
+srv -- rules : 5.2: invalidFields(request, today) -> [none] >
+
+srv -- src : 5.3: readEvents(from, to, actorId, role) >
+
+srv -- calc : 5.4: calculate(events, request) >
+
+calc -- rep : 5.5: create(COMPLETE, metrics, breakdown) >
+
+srv -- audit : 5.6: recordEvent(USAGE_STATISTICS_GENERATED)\n16.1: recordEvent(USAGE_STATISTICS_EXPORTED) >
+
+srv -- exp : 16: export(report, format) >
+
+note bottom of src
+  Adapter over AuditQueryService (UC-ADM-03).
+  Reads the whole period; if too broad,
+  day by day. Only timestamp, actor, action.
+end note
+
+note bottom of audit
+  5.6 is mandatory: if it fails,
+  the report is not returned.
+  15 repeats 5.1-5.5 before 16.
+end note
+@enduml

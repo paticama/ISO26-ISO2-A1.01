@@ -1,0 +1,31 @@
+@startuml uc-adm-05-comm-alt-a4
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nCommunication Diagram - Alternative Flow A4: Report Generation Failure
+
+actor ":SystemAdministrator" as adm
+boundary ":UsageStatisticsUI" as ui
+control ":UsageStatisticsController" as ctrl
+control ":UsageStatisticsService" as srv
+control ":UsageEventSource (C1 audit trail)" as src
+control ":AuditService (C1)" as audit
+
+adm -- ui : 1: generate() >\n< 8: showGenerationFailed()
+
+ui -- ctrl : 2: GET usage-statistics >\n< 7: HTTP 503 SERVICE_UNAVAILABLE
+
+ctrl -- srv : 3: generateUsageReport(request) >\n< 6: ReportingSourceUnavailableException
+
+srv -- src : 4: readEvents(from, to) -> audit store unavailable >
+
+srv -- audit : 5: recordEvent(USAGE_STATISTICS_FAILED) [best effort] >
+
+note bottom of src
+  Days that cannot be read completely do not fail
+  the report: it comes back INCOMPLETE with coverage
+  notes. Only a source that cannot be queried at all
+  gives A4. No partial figures are shown as complete.
+end note
+@enduml

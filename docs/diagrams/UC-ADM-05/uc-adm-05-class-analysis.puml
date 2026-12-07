@@ -1,0 +1,45 @@
+@startuml uc-adm-05-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nAnalysis Class Diagram
+
+actor "System Administrator" as Admin
+
+package "client-app" {
+  boundary "UsageStatisticsUI" as UI
+}
+
+package "C10 sescam-analytics" {
+  control "UsageStatisticsController" as Ctrl
+  control "UsageStatisticsRules" as Rules
+  control "UsageReportCalculator" as Calc
+  control "UsageReportExporter" as Exp
+  entity "UsageReport\n(type, period, grouping, module,\nstatus, coverage, metrics, breakdown)" as Report
+}
+
+package "C1 sescam-security (read only)" {
+  entity "AuditEntry\n(timestamp, actorId, action)" as Audit
+  control "AccessControl" as AC
+}
+
+Admin -- UI
+UI --> Ctrl : request report / export
+Ctrl --> AC : is a System Administrator?
+Ctrl --> Rules : validate period, type, grouping
+Ctrl --> Audit : read events of the period
+Ctrl --> Calc : count per day / module / action
+Calc --> Report : creates
+Ctrl --> Exp : CSV / JSON
+Exp --> Report
+Ctrl --> Audit : record USAGE_STATISTICS_*
+
+note right of Report
+  Not stored: calculated on each request.
+  Counts only, no patient ids, resource
+  keys or details (data protection).
+end note
+note bottom of Audit
+  The audit trail of every module (C1-C10)
+  is the usage data source.
+end note
+@enduml

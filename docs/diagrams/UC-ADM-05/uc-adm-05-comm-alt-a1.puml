@@ -1,0 +1,30 @@
+@startuml uc-adm-05-comm-alt-a1
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nCommunication Diagram - Alternative Flow A1: Unauthorized Administrator
+
+actor ":User (not a System Administrator)" as usr
+boundary ":UsageStatisticsUI" as ui
+control ":UsageStatisticsController" as ctrl
+control ":UsageStatisticsService" as srv
+control ":AccessControlService (C1)" as c1
+control ":AuditService (C1)" as audit
+
+usr -- ui : 1: generate() >\n< 8: showAccessDenied()
+
+ui -- ctrl : 2: GET usage-statistics >\n< 7: HTTP 403 ACCESS_DENIED
+
+ctrl -- srv : 3: generateUsageReport(request) >\n< 6: UnauthorizedReportAccessException
+
+srv -- c1 : 4: canViewUsageStatistics(actorId, role) -> false >
+
+srv -- audit : 5: recordEvent(USAGE_STATISTICS_ACCESS_DENIED) [best effort] >
+
+note bottom of srv
+  Checked before anything is read: the audit trail
+  is never queried for a non-administrator.
+  The client also refuses before calling (1 -> 8).
+end note
+@enduml
