@@ -1,0 +1,88 @@
+@startuml uc-pat-04-activity
+title UC-PAT-04 – Activity Diagram (Main Flow + A1–A5)\nC4 sescam-orders v1.3.0
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+|Patient (client)|
+start
+note right
+  Preconditions: patient authenticated (SSO);
+  patient registered (UC-AAD-01);
+  surveillance plans exist from UC-PHY-02.
+end note
+:1. Open "My Follow-ups" in patient portal;
+
+|Server|
+:Check PATIENT role (canConsultFollowUps);
+if (Authenticated PATIENT?) then (no)
+  :Audit FOLLOW_UP_ACCESS_DENIED;
+  |Patient (client)|
+  :Show 403 ACCESS_DENIED;
+  stop
+endif
+
+|Server|
+:2. Query SurveillancePlanRepository.findByPatientId\nand resolve linked bookings (C5) & statuses;
+:Audit FOLLOW_UPS_VIEWED (NFR-11);
+if (A1. Any planned follow-ups?) then (no)
+  |Patient (client)|
+  :Display "No periodic follow-up is planned";
+  stop
+endif
+
+|Patient (client)|
+:3. Display follow-ups ordered by next due date\n(protocol, exam type, interval, due date, status);
+:4. Select a follow-up (planId);
+
+|Server|
+:Load SurveillancePlan by planId;
+if (Plan exists?) then (no)
+  :Audit FOLLOW_UP_NOT_FOUND;
+  |Patient (client)|
+  :Show 404 FOLLOW_UP_NOT_FOUND;
+  stop
+endif
+
+|Server|
+if (A5. Owned by authenticated patient?) then (no)
+  :Audit FOLLOW_UP_ACCESS_DENIED;
+  |Patient (client)|
+  :Show 403 ACCESS_DENIED;
+  stop
+endif
+
+|Server|
+:5. Resolve linked booking (C5) & query\nlistPublishedGuidelinesForProtocol (C2)\n(A4: current PUBLISHED version only);
+:Audit FOLLOW_UP_DETAIL_VIEWED (NFR-11);
+
+|Patient (client)|
+:6. Display follow-up details, preparation & roadmap;
+if (A2. Linked booked appointment exists?) then (yes)
+  :Show booked appointment & link\nto /appointments/{bookingId} (UC-PAT-01);
+else (no)
+endif
+
+if (A3. Published guidelines available?) then (no)
+  :Display "No clinical guideline is available\nfor this protocol";
+  stop
+endif
+
+:7. Select a published clinical guideline;
+
+|Server|
+:Verify plan ownership (A5) & check guideline\nis current PUBLISHED for this protocol (A4);
+if (A4. Current published & linked?) then (no)
+  :Audit CLINICAL_GUIDELINE_NOT_FOUND;
+  |Patient (client)|
+  :Show 404 GUIDELINE_NOT_FOUND;
+  stop
+endif
+
+|Server|
+:8. Load guideline content, version & publishedDate;
+:Audit CLINICAL_GUIDELINE_VIEWED (NFR-11);
+
+|Patient (client)|
+:9. Display guideline content, version,\npublishedDate & informational disclaimer;
+stop
+@enduml

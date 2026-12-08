@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Clinical Guideline – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 820px; margin: auto; }
+        .card { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 12px 0; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+        .meta { color: #57606a; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Clinical Guideline</h1>
+    <p><a th:href="@{/follow-ups/{planId}(planId=${planId})}">Back to Follow-up Details</a></p>
+</header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+
+    <article class="card" th:if="${guideline != null}">
+        <h2 th:text="${guideline.title()}"></h2>
+        <p class="meta">
+            Protocol: <span th:text="${guideline.protocolKey()}"></span> ·
+            Version: <strong th:text="${guideline.version()}"></strong> ·
+            Published: <span th:text="${guideline.publishedDate()}"></span>
+        </p>
+        <p th:text="${guideline.content()}"></p>
+        <p class="message" th:text="${guideline.disclaimer()}"></p>
+    </article>
+</main>
+</body>
+</html>

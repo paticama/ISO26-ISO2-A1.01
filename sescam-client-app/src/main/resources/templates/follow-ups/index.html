@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Follow-ups – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, th { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 1000px; margin: auto; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.85em; border: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+<header>
+    <h1>My Follow-ups</h1>
+</header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+    <p th:if="${empty != null and empty}" id="no-follow-ups">
+        No periodic follow-up is currently planned.
+    </p>
+    <div class="table-wrap" th:if="${followUps != null and !followUps.isEmpty()}">
+        <table id="follow-up-list">
+            <thead>
+            <tr>
+                <th>Next Due Date</th>
+                <th>Protocol</th>
+                <th>Examination</th>
+                <th>Interval</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="f : ${followUps}">
+                <td th:text="${f.nextDueDate()}"></td>
+                <td th:text="${f.surveillanceProtocol()}"></td>
+                <td th:text="${f.examTypeName() != null ? f.examTypeName() : f.examTypeCode()}"></td>
+                <td th:text="${f.recurrenceInterval().months()} + ' months'"></td>
+                <td><span class="badge" th:text="${f.status().label()}"></span></td>
+                <td>
+                    <a th:href="@{/follow-ups/{id}(id=${f.planId()})}">Details &amp; Guidelines</a>
+                    <span th:if="${f.linkedBookingId() != null}">
+                        · <a th:href="@{/appointments/{id}(id=${f.linkedBookingId()})}">View Appointment</a>
+                    </span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</main>
+</body>
+</html>

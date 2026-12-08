@@ -13,4 +13,7 @@ public interface SurveillancePlanRepository {
 
     /** Plans prescribed by one physician, oldest first. */
     List<SurveillancePlan> findByOrderedBy(String orderedBy);
+
+    /** Plans belonging to one patient (UC-PAT-04), oldest first. */
+    List<SurveillancePlan> findByPatientId(String patientId);
 }

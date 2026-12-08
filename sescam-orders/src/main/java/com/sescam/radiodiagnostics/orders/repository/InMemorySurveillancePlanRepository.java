@@ -30,4 +30,15 @@ public class InMemorySurveillancePlanRepository implements SurveillancePlanRepos
                 .sorted(Comparator.comparing(SurveillancePlan::getCreatedAt))
                 .toList();
     }
+
+    @Override
+    public List<SurveillancePlan> findByPatientId(String patientId) {
+        if (patientId == null) {
+            return List.of();
+        }
+        return storage.values().stream()
+                .filter(plan -> plan.getPatientId().equals(patientId))
+                .sorted(Comparator.comparing(SurveillancePlan::getCreatedAt))
+                .toList();
+    }
 }

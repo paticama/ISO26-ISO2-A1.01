@@ -1,0 +1,29 @@
+@startuml uc-pat-04-comm-alt
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines (C4 v1.3.0)\nCommunication Diagram - Alternative & Exception Flows (A1-A5)
+
+actor ":Patient" as pat
+boundary ":PatientFollowUpView" as ui
+boundary ":AppointmentDetailView (UC-PAT-01)" as appt
+control ":PatientFollowUpRestController" as ctrl
+control ":PatientFollowUpServiceImpl" as srv
+database ":SurveillancePlanRepository" as repo
+control ":FollowUpBookingLookupGateway (C5)" as c5
+control ":ClinicalGuidelineService (C2)" as c2
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: openMyFollowUps() [A1 empty]\n2: openBookedFollowUp() [A2]\n3: openProtocolWithoutGuidelines() [A3]\n4: openWithdrawnOrSupersededGuideline() [A4]\n5: openAnotherPatientsFollowUp() [A5] >
+
+ui -- appt : 2.3: navigate /appointments/{bookingId} [A2] >
+
+ui -- ctrl : 1.1: GET /api/v1/my-follow-ups -> 200 []\n2.1: GET /api/v1/my-follow-ups/{planId} -> 200 (linkedAppointment)\n3.1: GET /api/v1/my-follow-ups/{planId} -> 200 (guidelines=[])\n4.1: GET /api/v1/my-follow-ups/{planId}/guidelines/{id} -> 404 GUIDELINE_NOT_FOUND\n5.1: GET /api/v1/my-follow-ups/{otherPlanId} -> 403 ACCESS_DENIED >
+
+ctrl -- srv : 1.2 / 2.2 / 3.2 / 4.2 / 5.2: service call >
+srv -- repo : findByPatientId() = [] [A1]\nfindById() [owner != actorId -> A5] >
+srv -- c5 : findBookingForFollowUp() = LinkedAppointmentDTO [A2] >
+srv -- c2 : listPublishedGuidelinesForProtocol() = [] [A3]\nonly current PUBLISHED version returned [A4] >
+srv -- audit : recordEvent(CLINICAL_GUIDELINE_NOT_FOUND) [A4]\nrecordEvent(FOLLOW_UP_ACCESS_DENIED) [A5] >
+@enduml
