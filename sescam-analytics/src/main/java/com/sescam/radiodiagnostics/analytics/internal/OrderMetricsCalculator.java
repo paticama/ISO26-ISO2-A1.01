@@ -56,11 +56,24 @@ public class OrderMetricsCalculator {
     ) {
     }
 
+    /** Calculation when follow-up bookings can be tracked. */
     public Result calculate(Criteria criteria,
                             List<OrderMetricsSnapshotDTO> orders,
                             List<FollowUpSnapshotDTO> followUps,
                             List<ScheduleCapacitySnapshotDTO> capacity,
                             LocalDate today) {
+        return calculate(criteria, orders, followUps, capacity, today, true);
+    }
+
+    /**
+     * @param followUpBookingsTracked {@code false} reports adherence as not available (due and upcoming still counted)
+     */
+    public Result calculate(Criteria criteria,
+                            List<OrderMetricsSnapshotDTO> orders,
+                            List<FollowUpSnapshotDTO> followUps,
+                            List<ScheduleCapacitySnapshotDTO> capacity,
+                            LocalDate today,
+                            boolean followUpBookingsTracked) {
         Objects.requireNonNull(criteria, "criteria must not be null");
         List<OrderMetricsSnapshotDTO> matching = orders.stream()
                 .filter(Objects::nonNull)
@@ -79,7 +92,8 @@ public class OrderMetricsCalculator {
                 .filter(f -> matches(criteria, f.modality(), f.examTypeCode(), f.priority()))
                 .toList();
 
-        FollowUpAdherenceDTO adherence = adherence(planned, criteria, today);
+        FollowUpAdherenceDTO adherence = followUpBookingsTracked
+                ? adherence(planned, criteria, today) : notAvailable(adherence(planned, criteria, today));
         List<ResourceUtilizationDTO> utilization = appointments.isEmpty() && prescribed.isEmpty()
                 ? List.of() : utilization(appointments, capacity);
         boolean empty = prescribed.isEmpty() && appointments.isEmpty()
@@ -224,8 +238,14 @@ public class OrderMetricsCalculator {
                 }
             }
         }
-        return new FollowUpAdherenceDTO(due, adhered, due - adhered, upcoming, percent(adhered, due),
-                ADHERENCE_TOLERANCE_DAYS);
+        return new FollowUpAdherenceDTO(true, due, adhered, due - adhered, upcoming, percent(adhered, due),
+                ADHERENCE_TOLERANCE_DAYS, null);
+    }
+
+    /** Keeps only the counts that do not depend on bookings. */
+    static FollowUpAdherenceDTO notAvailable(FollowUpAdherenceDTO counted) {
+        return new FollowUpAdherenceDTO(false, counted.due(), 0, 0, counted.upcoming(), 0.0,
+                ADHERENCE_TOLERANCE_DAYS, FollowUpAdherenceDTO.NOT_TRACKED_NOTE);
     }
 
     /** Takes (and removes) the first booking within the tolerance window around the due date. */

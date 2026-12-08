@@ -82,7 +82,8 @@ class OperationalMetricsRestControllerTest {
                 .andExpect(jsonPath("$.executionToReport.averageHours", is(6.0)))
                 .andExpect(jsonPath("$.prescriptionToReport.averageHours", is(30.0)))
                 .andExpect(jsonPath("$.workloadByModality[0].modality", is("CT")))
-                .andExpect(jsonPath("$.noData").doesNotExist());
+                .andExpect(jsonPath("$.noData").doesNotExist())
+                .andExpect(jsonPath("$.followUpAdherence.available", is(false)));
 
         mockMvc.perform(get(PATH + "/export")
                         .param("fromDate", day().toString())

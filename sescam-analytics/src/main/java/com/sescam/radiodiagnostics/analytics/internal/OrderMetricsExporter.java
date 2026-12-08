@@ -67,6 +67,7 @@ public class OrderMetricsExporter {
             row(sb, "WAIT_HOURS", w.key() + ".max", w.maxHours());
         }
         FollowUpAdherenceDTO a = m.followUpAdherence();
+        row(sb, "ADHERENCE", "available", a.available());
         row(sb, "ADHERENCE", "due", a.due());
         row(sb, "ADHERENCE", "adhered", a.adhered());
         row(sb, "ADHERENCE", "missed", a.missed());
@@ -120,7 +121,8 @@ public class OrderMetricsExporter {
                     .append(",\"maxHours\":").append(w.maxHours()).append('}');
         }
         FollowUpAdherenceDTO a = m.followUpAdherence();
-        sb.append("],\"followUpAdherence\":{\"due\":").append(a.due())
+        sb.append("],\"followUpAdherence\":{\"available\":").append(a.available())
+                .append(",\"due\":").append(a.due())
                 .append(",\"adhered\":").append(a.adhered())
                 .append(",\"missed\":").append(a.missed())
                 .append(",\"upcoming\":").append(a.upcoming())

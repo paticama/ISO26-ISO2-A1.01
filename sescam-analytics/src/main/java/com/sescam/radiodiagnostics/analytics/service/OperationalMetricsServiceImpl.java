@@ -97,11 +97,13 @@ public class OperationalMetricsServiceImpl implements OperationalMetricsService 
         List<OrderMetricsSnapshotDTO> orders;
         List<FollowUpSnapshotDTO> followUps;
         List<ScheduleCapacitySnapshotDTO> capacity;
+        boolean followUpBookingsTracked;
         try {
             orders = safe(orderDataGateway.readOrdersOf(physicianId));
             followUps = safe(orderDataGateway.readFollowUpsOf(physicianId));
             capacity = safe(capacityGateway.readScheduleCapacity(filter.fromDate(), filter.toDate(),
                     filter.modality() == null ? null : filter.modality().name(), null, null));
+            followUpBookingsTracked = orderDataGateway.followUpBookingsTracked();
         } catch (RuntimeException ex) {
             auditBestEffort("ORDER_METRICS_SOURCE_UNAVAILABLE", physicianId, null,
                     "Metrics source unavailable: " + ex.getClass().getSimpleName());
@@ -114,7 +116,7 @@ public class OperationalMetricsServiceImpl implements OperationalMetricsService 
         OrderMetricsCalculator.Result r = calculator.calculate(
                 new OrderMetricsCalculator.Criteria(filter.fromDate(), filter.toDate(), filter.modality(),
                         examTypeCode, filter.priority()),
-                orders, followUps, capacity, today);
+                orders, followUps, capacity, today, followUpBookingsTracked);
 
         String metricsId = "OPM-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
         ReportDataQualityStatus status = r.empty() ? ReportDataQualityStatus.EMPTY : ReportDataQualityStatus.COMPLETE;

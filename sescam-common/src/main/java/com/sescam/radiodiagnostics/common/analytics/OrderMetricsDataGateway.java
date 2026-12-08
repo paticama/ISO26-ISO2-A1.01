@@ -14,4 +14,10 @@ public interface OrderMetricsDataGateway {
 
     /** All follow-ups of the surveillance plans prescribed by the physician, in no particular order. */
     List<FollowUpSnapshotDTO> readFollowUpsOf(String physicianId);
+
+    /**
+     * Whether admissions bookings can be linked to the follow-ups they fulfil. While it is {@code false}, follow-up
+     * adherence is reported as not available instead of 0% (no misleading results).
+     */
+    boolean followUpBookingsTracked();
 }

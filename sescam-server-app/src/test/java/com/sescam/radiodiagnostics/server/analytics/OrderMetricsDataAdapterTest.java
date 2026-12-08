@@ -84,43 +84,30 @@ class OrderMetricsDataAdapterTest {
     }
 
     @Test
-    void readsTheFollowUpsWithTheBookingsOfTheirPlan() {
+    void readsTheFollowUpsOfThePhysiciansPlansWithoutBookings() {
         SurveillancePlan.Details details = new SurveillancePlan.Details("PAT-1", "CT-HEAD", "Head CT",
                 ModalityType.CT, "Oncology", "Nodule", "Follow-up", PriorityLevel.ROUTINE,
                 RecurrenceInterval.THREE_MONTHS, false, null, null, null, null);
-        plans.save(new SurveillancePlan("PLAN-1", "SP-0001", details, "phy-1", T0, LocalDate.of(2026, 9, 1),
+        plans.save(new SurveillancePlan("SVP-1", "SVP-2026-1", details, "phy-1", T0, LocalDate.of(2026, 9, 1),
                 List.of(new FollowUpOccurrence(1, LocalDate.of(2026, 12, 1)),
                         new FollowUpOccurrence(2, LocalDate.of(2027, 3, 1)))));
-        plans.save(new SurveillancePlan("PLAN-2", "SP-0002", details, "phy-2", T0, LocalDate.of(2026, 9, 1),
+        plans.save(new SurveillancePlan("SVP-2", "SVP-2026-2", details, "phy-2", T0, LocalDate.of(2026, 9, 1),
                 List.of(new FollowUpOccurrence(1, LocalDate.of(2026, 12, 1)))));
-        bookings.save(new Booking("BKG-A", "SP-0001-1", "PAT-1", "CT",
-                slot("S-A", LocalDateTime.of(2026, 12, 3, 9, 0)), "adm-1", T0));
-        Booking cancelled = new Booking("BKG-B", "PLAN-1", "PAT-1", "CT",
-                slot("S-B", LocalDateTime.of(2026, 12, 4, 9, 0)), "adm-1", T0);
-        cancelled.cancel("Patient request", "adm-1", T0);
-        bookings.save(cancelled);
-        bookings.save(new Booking("BKG-C", "PLAN-1", "PAT-OTHER", "CT",
-                slot("S-C", LocalDateTime.of(2026, 12, 5, 9, 0)), "adm-1", T0));
 
         List<FollowUpSnapshotDTO> followUps = adapter.readFollowUpsOf("phy-1");
 
-        assertThat(followUps).hasSize(2);
+        assertThat(followUps).extracting(FollowUpSnapshotDTO::sequence).containsExactly(1, 2);
         assertThat(followUps).allSatisfy(f -> {
-            assertThat(f.planId()).isEqualTo("PLAN-1");
+            assertThat(f.planId()).isEqualTo("SVP-1");
             assertThat(f.modality()).isEqualTo(ModalityType.CT);
             assertThat(f.status()).isEqualTo(FollowUpStatus.QUEUED);
-            assertThat(f.planBookingDates()).containsExactly(LocalDate.of(2026, 12, 3));
+            assertThat(f.planBookingDates()).isEmpty();
         });
-        assertThat(followUps).extracting(FollowUpSnapshotDTO::sequence).containsExactly(1, 2);
     }
 
     @Test
-    void recognisesTheBookingsOfAPlan() {
-        assertThat(OrderMetricsDataAdapter.belongsToPlan("PLAN-1", "PLAN-1", "SP-1")).isTrue();
-        assertThat(OrderMetricsDataAdapter.belongsToPlan("SP-1", "PLAN-1", "SP-1")).isTrue();
-        assertThat(OrderMetricsDataAdapter.belongsToPlan("PLAN-1-2", "PLAN-1", null)).isTrue();
-        assertThat(OrderMetricsDataAdapter.belongsToPlan("SP-1-3", null, "SP-1")).isTrue();
-        assertThat(OrderMetricsDataAdapter.belongsToPlan("ORD-9", "PLAN-1", "SP-1")).isFalse();
-        assertThat(OrderMetricsDataAdapter.belongsToPlan(null, "PLAN-1", "SP-1")).isFalse();
+    void followUpBookingsAreNotTrackedYet() {
+        // C5 only books orders created through UC-PHY-01; none keeps the plan and follow-up it fulfils
+        assertThat(adapter.followUpBookingsTracked()).isFalse();
     }
 }
