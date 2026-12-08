@@ -13,8 +13,11 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -48,7 +51,7 @@ public class ExecutionApiClient {
                 .onStatus(HttpStatusCode::isError, (req, res) -> {
                     throw toException(res);
                 })
-                .body(new ParameterizedTypeReference<List<ScheduledProcedureDTO>>() { }));
+                .body(new ParameterizedTypeReference<List<ScheduledProcedureDTO>>() { }), false);
     }
 
     /** Steps 3-5 with incidents (2a) and abort (2b). */
@@ -61,9 +64,9 @@ public class ExecutionApiClient {
                 .body(payload)
                 .retrieve()
                 .onStatus(HttpStatusCode::isError, (req, res) -> {
-                    throw toException(res);
+                    throw toException(res, true);
                 })
-                .body(ExecutionRecordDTO.class));
+                .body(ExecutionRecordDTO.class), true);
     }
 
     /** Request body of the server API; the actor travels in the headers. */
@@ -84,17 +87,50 @@ public class ExecutionApiClient {
     ) {
     }
 
-    private static <T> T call(Supplier<T> request) {
+    static final String OUTCOME_UNKNOWN_MESSAGE = "The server did not confirm the execution log. It may or may not have "
+            + "been recorded: check whether the procedure is still in the list awaiting execution before sending it again.";
+
+    /**
+     * Runs a request and translates transport errors. For a write, a failure after the request may have reached the
+     * server leaves the result unknown, so the view must not say that nothing was recorded.
+     */
+    private static <T> T call(Supplier<T> request, boolean write) {
         try {
             return request.get();
         } catch (ResourceAccessException ex) {
+            if (write && !neverReachedTheServer(ex)) {
+                throw new ExecutionClientException(ExecutionClientException.Kind.OUTCOME_UNKNOWN,
+                        OUTCOME_UNKNOWN_MESSAGE, List.of(), ex);
+            }
             throw new ExecutionClientException(ExecutionClientException.Kind.SERVER_UNREACHABLE,
-                    "The server cannot be reached. Nothing has been recorded. Please retry in a moment.", List.of(), ex);
+                    write ? "The server cannot be reached. Nothing has been recorded. Please retry in a moment."
+                          : "The server cannot be reached. Please retry in a moment.", List.of(), ex);
+        } catch (RestClientException ex) {
+            if (write) {
+                throw new ExecutionClientException(ExecutionClientException.Kind.OUTCOME_UNKNOWN,
+                        OUTCOME_UNKNOWN_MESSAGE, List.of(), ex);
+            }
+            throw new ExecutionClientException(ExecutionClientException.Kind.FAILED,
+                    "The server answer could not be read. Please retry.", List.of(), ex);
         }
     }
 
+    /** True when the connection itself failed, so the request never reached the server. */
+    private static boolean neverReachedTheServer(ResourceAccessException ex) {
+        return ex.getCause() instanceof ConnectException || ex.getCause() instanceof UnknownHostException;
+    }
+
     ExecutionClientException toException(ClientHttpResponse response) throws IOException {
+        return toException(response, false);
+    }
+
+    /** For a write, a 5xx leaves the result unknown: the server may have stored the log before failing. */
+    ExecutionClientException toException(ClientHttpResponse response, boolean write) throws IOException {
         int status = response.getStatusCode().value();
+        if (write && status >= 500) {
+            return new ExecutionClientException(ExecutionClientException.Kind.OUTCOME_UNKNOWN, OUTCOME_UNKNOWN_MESSAGE,
+                    List.of(), null);
+        }
         JsonNode body = readBody(response);
         JsonNode messageNode = body == null ? null : body.get("message");
         String message = messageNode == null || messageNode.isNull() ? null : messageNode.asText();

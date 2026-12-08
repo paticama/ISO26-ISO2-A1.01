@@ -30,7 +30,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -101,7 +103,11 @@ class ExecutionViewControllerTest {
         when(apiClient.recordExecution(any(), eq("tech-3"), eq("RADIOLOGY_TECHNICIAN")))
                 .thenReturn(record(ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of()));
 
+        ExecutionRecordDTO saved = record(ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of());
         mockMvc.perform(submitCt())
+                .andExpect(redirectedUrl("/executions/new"))
+                .andExpect(flash().attribute("record", saved));
+        mockMvc.perform(get("/executions/new").flashAttr("record", saved))
                 .andExpect(content().string(containsString("id=\"recorded\"")))
                 .andExpect(content().string(containsString("Execution recorded.")))
                 .andExpect(content().string(containsString("2026-11-24 09:05 – 09:35, CT-ROOM-1")))
@@ -123,6 +129,9 @@ class ExecutionViewControllerTest {
 
         mockMvc.perform(submitCt().param("incidentType", "ADVERSE_CONTRAST_REACTION").param("incidentSeverity", "MODERATE")
                         .param("incidentDescription", "Urticaria").param("incidentTreatment", "Antihistamine"))
+                .andExpect(redirectedUrl("/executions/new"));
+        mockMvc.perform(get("/executions/new")
+                        .flashAttr("record", record(ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of(incident(false)))))
                 .andExpect(content().string(containsString("id=\"incidents-logged\"")))
                 .andExpect(content().string(containsString("1 incident(s) logged and flagged for audit.")));
     }
@@ -135,6 +144,9 @@ class ExecutionViewControllerTest {
         mockMvc.perform(submitCt().param("aborted", "true").param("abortReason", "Severe reaction")
                         .param("incidentType", "ANAPHYLACTOID_EVENT").param("incidentSeverity", "SEVERE")
                         .param("incidentDescription", "Anaphylactoid reaction"))
+                .andExpect(redirectedUrl("/executions/new"));
+        mockMvc.perform(get("/executions/new")
+                        .flashAttr("record", record(ExecutionStatus.INCOMPLETE_INCIDENT, "Severe reaction", List.of(incident(true)))))
                 .andExpect(content().string(containsString("id=\"aborted\"")))
                 .andExpect(content().string(containsString("Rescheduling must be requested to Admissions manually.")))
                 .andExpect(content().string(containsString("Reason: Severe reaction")));
@@ -177,6 +189,13 @@ class ExecutionViewControllerTest {
                 .andExpect(content().string(containsString("The server cannot be reached.")))
                 .andExpect(content().string(containsString("You can send it again.")))
                 .andExpect(content().string(containsString("value=\"CT-ROOM-1\"")));
+
+        doThrow(new ExecutionClientException(ExecutionClientException.Kind.OUTCOME_UNKNOWN,
+                ExecutionApiClient.OUTCOME_UNKNOWN_MESSAGE)).when(apiClient).recordExecution(any(), any(), any());
+        mockMvc.perform(submitCt())
+                .andExpect(content().string(containsString("id=\"outcome-unknown\"")))
+                .andExpect(content().string(containsString("may or may not have been recorded")))
+                .andExpect(content().string(not(containsString("Nothing has been recorded"))));
     }
 
     @Test
