@@ -7,9 +7,9 @@ skinparam roundcorner 6
 skinparam classAttributeIconSize 0
 skinparam packageStyle rectangle
 
-title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Server Design Class Diagram\nC4 sescam-orders v1.3.0
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Server Design Class Diagram\nC4 sescam-orders v1.3.0 & C2 sescam-catalogue v1.0.1
 
-package "sescam-server-app (server.orders)" as SRV {
+package "sescam-server-app (server)" as SRV {
     class PatientFollowUpRestController {
         + listMyFollowUps(actorId, actorRole)
         + getMyFollowUpDetail(planId, actorId, actorRole)
@@ -17,11 +17,11 @@ package "sescam-server-app (server.orders)" as SRV {
     }
     class PatientFollowUpExceptionHandler
     class OrderWiringConfig
+    class CatalogueWiringConfig
 }
 
 package "sescam-orders (C4 v1.3.0)" as C4 {
     class PatientFollowUpServiceImpl
-    class InMemoryClinicalGuidelineService
     class NoOpFollowUpBookingLookupGateway
     interface SurveillancePlanRepository {
         + save(plan)
@@ -31,6 +31,17 @@ package "sescam-orders (C4 v1.3.0)" as C4 {
     }
     class InMemorySurveillancePlanRepository
     class SurveillancePlan
+}
+
+package "sescam-catalogue (C2 v1.0.1)" as C2 {
+    class ClinicalGuidelineServiceImpl
+    interface ClinicalGuidelineRepository {
+        + findAll()
+        + findById(guidelineId)
+        + findByProtocol(protocol)
+    }
+    class InMemoryClinicalGuidelineRepository
+    class ClinicalGuideline
 }
 
 package "sescam-common (common.orders)" as COM_ORD {
@@ -68,11 +79,15 @@ package "sescam-common (common.catalogue)" as COM_CAT {
 
 PatientFollowUpRestController --> PatientFollowUpService
 OrderWiringConfig ..> PatientFollowUpServiceImpl : wires
+CatalogueWiringConfig ..> ClinicalGuidelineServiceImpl : wires
 PatientFollowUpServiceImpl ..|> PatientFollowUpService
 PatientFollowUpServiceImpl --> SurveillancePlanRepository
 PatientFollowUpServiceImpl --> ClinicalGuidelineService
 PatientFollowUpServiceImpl --> FollowUpBookingLookupGateway
-InMemoryClinicalGuidelineService ..|> ClinicalGuidelineService
+ClinicalGuidelineServiceImpl ..|> ClinicalGuidelineService
+ClinicalGuidelineServiceImpl --> ClinicalGuidelineRepository
+InMemoryClinicalGuidelineRepository ..|> ClinicalGuidelineRepository
+ClinicalGuidelineRepository --> ClinicalGuideline
 NoOpFollowUpBookingLookupGateway ..|> FollowUpBookingLookupGateway
 InMemorySurveillancePlanRepository ..|> SurveillancePlanRepository
 SurveillancePlanRepository --> SurveillancePlan
