@@ -1,0 +1,69 @@
+@startuml uc-phy-06-client-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nDesign Class Diagram (client)
+
+package "sescam-client-app :: client.analytics" {
+  class OperationalMetricsViewController <<Controller>> {
+    GET /analytics/order-metrics
+    GET /analytics/order-metrics/export
+    +consult(filter, model, actorId, actorRole) : String
+    +export(filter, format, model, actorId, actorRole) : Object
+  }
+  class OperationalMetricsForm {
+    fromDate, toDate : String
+    modality : ModalityType
+    examTypeCode : String
+    priority : PriorityLevel
+    +applyDefaults(today)
+    +validate() : Map<String, String>
+    +toFilter(actorId, actorRole) : MetricsFilterDTO
+  }
+  class OperationalMetricsApiClient <<Component>> {
+    +consult(filter) : OperationalMetricsDTO
+    +export(filter, format) : ExportedReportDTO
+  }
+  class OperationalMetricsClientException {
+    kind : Kind
+    invalidFields : List<String>
+    +canRetry() : boolean
+  }
+  enum Kind {
+    FORBIDDEN
+    INVALID_DATA
+    SOURCE_UNAVAILABLE
+    EXPORT_FAILED
+    FAILED
+    SERVER_UNREACHABLE
+  }
+}
+
+class "templates/analytics/order-metrics.html" as tpl <<view>> {
+  filters + export
+  summary indicator cards
+  waiting times table
+  orders per modality chart
+  resource utilization chart
+  follow-up adherence cards
+  empty state (3a)
+}
+
+package "sescam-common :: common.analytics" {
+  class MetricsFilterDTO <<record>>
+  class OperationalMetricsDTO <<record>>
+  class ExportedReportDTO <<record>>
+}
+
+OperationalMetricsViewController --> OperationalMetricsApiClient
+OperationalMetricsViewController --> OperationalMetricsForm
+OperationalMetricsViewController ..> tpl : renders
+OperationalMetricsForm ..> MetricsFilterDTO : creates
+OperationalMetricsApiClient ..> OperationalMetricsDTO
+OperationalMetricsApiClient ..> ExportedReportDTO
+OperationalMetricsApiClient ..> OperationalMetricsClientException : throws
+OperationalMetricsClientException +-- Kind
+OperationalMetricsApiClient ..> "server" : REST GET /api/v1/analytics/order-metrics
+@enduml

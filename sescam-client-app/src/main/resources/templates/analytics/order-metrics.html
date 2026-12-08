@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Operational metrics on my orders – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; --btn: #0969da; --bar: #0969da; --bar2: #8250df; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: .9rem; }
+        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+        h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.warn { border-color: var(--warn); color: var(--warn); }
+        form.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
+        label { display: flex; flex-direction: column; font-size: .85rem; gap: 4px; }
+        input, select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: .9rem; }
+        button, .btn { padding: 8px 16px; background: var(--btn); color: #fff; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: .9rem; }
+        button.secondary { background: #fff; color: var(--btn); border: 1px solid var(--btn); }
+        .field-error { color: var(--error); font-size: .8rem; }
+        .hint { color: var(--muted); font-size: .8rem; }
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+        .card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
+        .card .value { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .card .label { color: var(--muted); font-size: .85rem; }
+        .card.warn .value { color: var(--warn); }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+        th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        th { background: var(--bg); }
+        .chart { display: grid; gap: 6px; }
+        .chart .row { display: grid; grid-template-columns: 140px 1fr 70px; gap: 8px; align-items: center; font-size: .85rem; }
+        .chart .track { background: var(--bg); border-radius: 4px; height: 18px; position: relative; overflow: hidden; }
+        .chart .fill { background: var(--bar); height: 100%; border-radius: 4px; }
+        .chart .fill.own { background: var(--bar2); position: absolute; top: 0; left: 0; }
+        .chart .row:hover .fill { opacity: .8; }
+        .legend { display: flex; gap: 16px; font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
+        .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; background: var(--bar); }
+        .legend span.own::before { background: var(--bar2); }
+        a { color: #0969da; }
+    </style>
+</head>
+<body>
+<header>
+    <div>
+        <h1>Operational metrics on my orders</h1>
+        <span class="hint">Waiting times, resource utilization and follow-up adherence of the procedures you prescribed.</span>
+    </div>
+    <nav>
+        <a th:href="@{/orders/tracking}">My orders</a>
+        <a th:href="@{/orders/schedules}">Execution schedules</a>
+        <a th:href="@{/analytics/order-metrics}">Operational metrics</a>
+    </nav>
+</header>
+<main>
+    <div th:if="${failure != null}" class="message error" id="failure" role="alert">
+        <strong th:text="${failure.message}"></strong>
+        <div th:if="${failure.canRetry()}">Please try again in a moment.</div>
+    </div>
+
+    <form method="get" id="filter-form" th:action="@{/analytics/order-metrics}" class="inline" th:object="${filter}">
+        <label>From <input type="date" name="fromDate" th:value="${filter.fromDate}" required/>
+            <span class="field-error" id="fromDate-error" th:if="${errors != null and errors['fromDate'] != null}" th:text="${errors['fromDate']}"></span>
+        </label>
+        <label>To <input type="date" name="toDate" th:value="${filter.toDate}" required/>
+            <span class="field-error" id="toDate-error" th:if="${errors != null and errors['toDate'] != null}" th:text="${errors['toDate']}"></span>
+        </label>
+        <label>Modality
+            <select name="modality">
+                <option value="">Any</option>
+                <option th:each="m : ${modalities}" th:value="${m}" th:text="${m}" th:selected="${m == filter.modality}"></option>
+            </select>
+        </label>
+        <label>Procedure type <input type="text" name="examTypeCode" maxlength="64" th:value="${filter.examTypeCode}" placeholder="CT-HEAD"/>
+            <span class="field-error" id="examTypeCode-error" th:if="${errors != null and errors['examTypeCode'] != null}" th:text="${errors['examTypeCode']}"></span>
+        </label>
+        <label>Priority
+            <select name="priority">
+                <option value="">Any</option>
+                <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}" th:selected="${p == filter.priority}"></option>
+            </select>
+        </label>
+        <button type="submit">Calculate</button>
+        <label>Export
+            <select name="format">
+                <option th:each="f : ${formats}" th:value="${f}" th:text="${f}"></option>
+            </select>
+        </label>
+        <button type="submit" class="secondary" id="export" th:formaction="@{/analytics/order-metrics/export}">Download summary</button>
+        <span class="field-error" id="format-error" th:if="${errors != null and errors['format'] != null}" th:text="${errors['format']}"></span>
+    </form>
+
+    <div th:if="${metrics != null and metrics.hasNoData()}" class="message warn" id="empty" role="status">
+        No order records match the selected period and filters. Try a longer period or remove a filter.
+    </div>
+
+    <section th:if="${metrics != null and !metrics.hasNoData()}" id="results">
+        <p class="hint" th:text="|Period ${metrics.fromDate()} to ${metrics.toDate()} · calculated ${#temporals.format(metrics.generatedAt(), 'yyyy-MM-dd HH:mm', 'Europe/Madrid')}|"></p>
+
+        <div class="cards" id="cards">
+            <div class="card"><div class="value" id="total-orders" th:text="${metrics.totalOrders()}"></div><div class="label">Orders prescribed</div></div>
+            <div class="card"><div class="value" th:text="${metrics.executedOrders()}"></div><div class="label">Executed</div></div>
+            <div class="card"><div class="value" th:text="${metrics.reportedOrders()}"></div><div class="label">Reported</div></div>
+            <div class="card" th:classappend="${metrics.pendingReportBacklog() > 0} ? 'warn'"><div class="value" id="backlog" th:text="${metrics.pendingReportBacklog()}"></div><div class="label">Waiting for report</div></div>
+            <div class="card"><div class="value" id="tat" th:text="|${metrics.prescriptionToReport().averageHours()} h|"></div><div class="label">Average turnaround (prescription to report)</div></div>
+            <div class="card"><div class="value" id="adherence" th:text="|${metrics.followUpAdherence().adherencePercent()} %|"></div><div class="label">Follow-up adherence</div></div>
+        </div>
+
+        <h2>Patient waiting times (hours)</h2>
+        <div class="table-wrap">
+            <table id="waiting-times">
+                <thead><tr><th>Interval</th><th class="num">Orders</th><th class="num">Average</th><th class="num">Median</th><th class="num">Max</th></tr></thead>
+                <tbody>
+                <tr th:each="w : ${ {metrics.prescriptionToExecution(), metrics.executionToReport(), metrics.prescriptionToReport()} }">
+                    <td th:text="${w.label()}"></td>
+                    <td class="num" th:text="${w.sampleSize()}"></td>
+                    <td class="num" th:text="${w.averageHours()}"></td>
+                    <td class="num" th:text="${w.medianHours()}"></td>
+                    <td class="num" th:text="${w.maxHours()}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <h2>Orders per modality</h2>
+        <div class="chart" id="modality-chart">
+            <div class="row" th:each="w : ${metrics.workloadByModality()}"
+                 th:title="|${w.modality()}: ${w.orders()} orders, ${w.executed()} executed, ${w.reported()} reported, ${w.pendingReport()} waiting for report, ${w.cancelled()} cancelled, average turnaround ${w.averagePrescriptionToReportHours()} h|">
+                <span th:text="${w.modality()}"></span>
+                <div class="track"><div class="fill" th:style="|width: ${maxModalityOrders == 0 ? 0 : w.orders() * 100 / maxModalityOrders}%|"></div></div>
+                <span class="num" th:text="${w.orders()}"></span>
+            </div>
+        </div>
+
+        <h2>Technical resource utilization</h2>
+        <div class="legend"><span>Occupancy (all bookings)</span><span class="own">Your appointments</span></div>
+        <div class="chart" id="utilization-chart">
+            <div class="row" th:each="r : ${metrics.resourceUtilization()}"
+                 th:title="|${r.resourceId()} (${r.modality()}, ${r.locationId()}): ${r.bookedSlots()} of ${r.capacitySlots()} slots booked, ${r.physicianAppointments()} of your appointments|">
+                <span th:text="${r.resourceId()}"></span>
+                <div class="track">
+                    <div class="fill" th:style="|width: ${r.occupancyPercent() > 100 ? 100 : r.occupancyPercent()}%|"></div>
+                    <div class="fill own" th:style="|width: ${r.physicianSharePercent() > 100 ? 100 : r.physicianSharePercent()}%|"></div>
+                </div>
+                <span class="num" th:text="|${r.occupancyPercent()} %|"></span>
+            </div>
+        </div>
+        <p class="hint" th:if="${#lists.isEmpty(metrics.resourceUtilization())}">No appointments or room capacity in the period.</p>
+
+        <h2>Periodic follow-up adherence</h2>
+        <div class="cards" id="follow-ups">
+            <div class="card"><div class="value" th:text="${metrics.followUpAdherence().due()}"></div><div class="label">Due</div></div>
+            <div class="card"><div class="value" th:text="${metrics.followUpAdherence().adhered()}"></div><div class="label">Booked on time</div></div>
+            <div class="card" th:classappend="${metrics.followUpAdherence().missed() > 0} ? 'warn'"><div class="value" th:text="${metrics.followUpAdherence().missed()}"></div><div class="label">Not booked</div></div>
+            <div class="card"><div class="value" th:text="${metrics.followUpAdherence().upcoming()}"></div><div class="label">Upcoming</div></div>
+        </div>
+        <p class="hint" th:text="|A due follow-up counts as booked on time when admissions booked it within ${metrics.followUpAdherence().toleranceDays()} days of its due date.|"></p>
+    </section>
+</main>
+</body>
+</html>
