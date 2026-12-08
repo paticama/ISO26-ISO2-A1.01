@@ -1,8 +1,10 @@
 @startuml uc-pat-04-client-class-design
+set namespaceSeparator none
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 6
 skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
 
 title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Client Design Class Diagram\nC4 sescam-orders v1.3.0
 
