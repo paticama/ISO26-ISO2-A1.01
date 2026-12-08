@@ -2,6 +2,8 @@ package com.sescam.radiodiagnostics.orders.service;
 
 import com.sescam.radiodiagnostics.common.admissions.BookingStatus;
 import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineDTO;
+import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineService;
+import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineSummaryDTO;
 import com.sescam.radiodiagnostics.common.catalogue.GuidelineNotFoundException;
 import com.sescam.radiodiagnostics.common.catalogue.ModalityType;
 import com.sescam.radiodiagnostics.common.orders.ConsentAndPreparationDTO;
@@ -19,7 +21,6 @@ import com.sescam.radiodiagnostics.common.security.AuditEventDTO;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.orders.domain.FollowUpOccurrence;
 import com.sescam.radiodiagnostics.orders.domain.SurveillancePlan;
-import com.sescam.radiodiagnostics.orders.internal.InMemoryClinicalGuidelineService;
 import com.sescam.radiodiagnostics.orders.repository.InMemorySurveillancePlanRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -51,7 +52,7 @@ class PatientFollowUpServiceImplTest {
     private static final Instant NOW = Instant.parse("2026-12-07T10:00:00Z");
 
     private InMemorySurveillancePlanRepository planRepository;
-    private InMemoryClinicalGuidelineService guidelineService;
+    private ClinicalGuidelineService guidelineService;
     private FollowUpBookingLookupGateway bookingLookup;
     private AccessControlService accessControl;
     private AuditService auditService;
@@ -60,15 +61,46 @@ class PatientFollowUpServiceImplTest {
     @BeforeEach
     void setUp() {
         planRepository = new InMemorySurveillancePlanRepository();
-        guidelineService = new InMemoryClinicalGuidelineService();
+        guidelineService = mock(ClinicalGuidelineService.class);
         bookingLookup = mock(FollowUpBookingLookupGateway.class);
         accessControl = (actorId, role) -> false;
         auditService = mock(AuditService.class);
         when(bookingLookup.findBookingForFollowUp(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
+        configureStubGuidelines();
 
         service = new PatientFollowUpServiceImpl(
                 planRepository, guidelineService, bookingLookup, accessControl, auditService,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private void configureStubGuidelines() {
+        ClinicalGuidelineSummaryDTO pnSummary = new ClinicalGuidelineSummaryDTO(
+                "GL-PN-2", "Pulmonary nodule surveillance", "Pulmonary Nodule Surveillance Guide",
+                "2.0", LocalDate.of(2026, 9, 15));
+        ClinicalGuidelineDTO pnFull = new ClinicalGuidelineDTO(
+                "GL-PN-2", "Pulmonary nodule surveillance", "Pulmonary Nodule Surveillance Guide",
+                "2.0", LocalDate.of(2026, 9, 15),
+                "Updated Fleischner surveillance guidance.",
+                "This guideline is informational and does not replace clinical advice.");
+        ClinicalGuidelineDTO oncFull = new ClinicalGuidelineDTO(
+                "GL-ONC-1", "Oncological restaging", "Oncological Restaging Guide",
+                "1.0", LocalDate.of(2026, 4, 1),
+                "Restaging preparation guidance.",
+                "This guideline is informational and does not replace clinical advice.");
+
+        when(guidelineService.listPublishedGuidelinesForProtocol(anyString())).thenReturn(List.of());
+        when(guidelineService.listPublishedGuidelinesForProtocol("Pulmonary nodule surveillance"))
+                .thenReturn(List.of(pnSummary));
+        when(guidelineService.getPublishedGuideline(anyString())).thenAnswer(inv -> {
+            String id = inv.getArgument(0);
+            if ("GL-PN-2".equals(id)) {
+                return pnFull;
+            }
+            if ("GL-ONC-1".equals(id)) {
+                return oncFull;
+            }
+            throw new GuidelineNotFoundException(id, "Clinical guideline '" + id + "' is not available.");
+        });
     }
 
     private SurveillancePlan savePlan(String id, String number, String patientId, String protocol,
