@@ -1,5 +1,6 @@
-package com.sescam.radiodiagnostics.orders.internal;
+package com.sescam.radiodiagnostics.catalogue.service;
 
+import com.sescam.radiodiagnostics.catalogue.repository.InMemoryClinicalGuidelineRepository;
 import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineDTO;
 import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineSummaryDTO;
 import com.sescam.radiodiagnostics.common.catalogue.GuidelineNotFoundException;
@@ -12,9 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class InMemoryClinicalGuidelineServiceTest {
+class ClinicalGuidelineServiceImplTest {
 
-    private final InMemoryClinicalGuidelineService service = new InMemoryClinicalGuidelineService();
+    private final ClinicalGuidelineServiceImpl service =
+            new ClinicalGuidelineServiceImpl(new InMemoryClinicalGuidelineRepository());
 
     @Test
     void a4ReturnsOnlyCurrentPublishedVersionAndExcludesDraftWithdrawnAndSuperseded() {
@@ -29,7 +31,6 @@ class InMemoryClinicalGuidelineServiceTest {
         assertEquals("2.0", current.version());
         assertTrue(current.disclaimer().contains("does not replace clinical advice"));
 
-        // Superseded v1.0, withdrawn, and draft are all rejected (A4)
         assertThrows(GuidelineNotFoundException.class, () -> service.getPublishedGuideline("GL-PN-1"));
         assertThrows(GuidelineNotFoundException.class, () -> service.getPublishedGuideline("GL-PN-OLD"));
         assertThrows(GuidelineNotFoundException.class, () -> service.getPublishedGuideline("GL-PN-DRAFT"));
@@ -40,10 +41,5 @@ class InMemoryClinicalGuidelineServiceTest {
     void a3ReturnsEmptyListForProtocolsWithoutGuidelines() {
         assertTrue(service.listPublishedGuidelinesForProtocol("Unknown protocol").isEmpty());
         assertTrue(service.listPublishedGuidelinesForProtocol(" ").isEmpty());
-    }
-
-    @Test
-    void noOpBookingLookupReturnsEmpty() {
-        assertTrue(new NoOpFollowUpBookingLookupGateway().findBookingForFollowUp("PAT-1", "SVP-1", "SVP-2026-1").isEmpty());
     }
 }

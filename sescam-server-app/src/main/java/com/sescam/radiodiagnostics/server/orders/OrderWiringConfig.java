@@ -16,7 +16,6 @@ import com.sescam.radiodiagnostics.common.orders.SurveillanceService;
 import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
-import com.sescam.radiodiagnostics.orders.internal.InMemoryClinicalGuidelineService;
 import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
 import com.sescam.radiodiagnostics.orders.internal.NoOpFollowUpBookingLookupGateway;
 import com.sescam.radiodiagnostics.orders.internal.NoOpPatientSafetyGateway;
@@ -123,12 +122,6 @@ public class OrderWiringConfig {
                                                          ScheduleService scheduleService) {
         return new OrderTrackingServiceImpl(orderRepository, accessControlService, auditService, orderBookingGateway,
                 scheduleService);
-    }
-
-    /** UC-PAT-04: stand-in clinical guidelines service for C2 until C2 exposes guideline administration. */
-    @Bean
-    public ClinicalGuidelineService clinicalGuidelineService() {
-        return new InMemoryClinicalGuidelineService();
     }
 
     /**
