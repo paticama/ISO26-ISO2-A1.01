@@ -51,6 +51,10 @@ class OperationalMetricsViewControllerTest {
     private OperationalMetricsApiClient apiClient;
 
     static OperationalMetricsDTO metrics(ReportDataQualityStatus status) {
+        return metrics(status, new FollowUpAdherenceDTO(true, 4, 2, 2, 1, 50.0, 14, null));
+    }
+
+    static OperationalMetricsDTO metrics(ReportDataQualityStatus status, FollowUpAdherenceDTO adherence) {
         boolean empty = status == ReportDataQualityStatus.EMPTY;
         return new OperationalMetricsDTO("OPM-1", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 7),
                 null, null, null, "dr-1", status, empty ? "NO_DATA: nothing" : "ok",
@@ -62,7 +66,7 @@ class OperationalMetricsViewControllerTest {
                         new ModalityWorkloadDTO(ModalityType.MRI, 1, 1, 1, 0, 0, 78.0)),
                 empty ? List.of() : List.of(new ResourceUtilizationDTO("CT-1", "LOC-MAIN", "CT", 18, 10, 3,
                         55.56, 16.67)),
-                new FollowUpAdherenceDTO(4, 2, 2, 1, 50.0, 14), NOW);
+                adherence, NOW);
     }
 
     @Test
@@ -93,6 +97,22 @@ class OperationalMetricsViewControllerTest {
         assertThat(filter.getValue().examTypeCode()).isEqualTo("CT-HEAD");
         assertThat(filter.getValue().actorId()).isEqualTo("dr-1");
         assertThat(filter.getValue().actorRole()).isEqualTo("PHYSICIAN");
+    }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("Adherence not available: the note is shown instead of 0%")
+    void showsThatAdherenceIsNotAvailable() throws Exception {
+        when(apiClient.consult(any())).thenReturn(metrics(ReportDataQualityStatus.COMPLETE,
+                new FollowUpAdherenceDTO(false, 3, 0, 0, 1, 0.0, 14, FollowUpAdherenceDTO.NOT_TRACKED_NOTE)));
+
+        mockMvc.perform(get(PATH).param("fromDate", "2026-12-01").param("toDate", "2026-12-07"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(
+                        containsString("id=\"adherence\">N/A<"),
+                        containsString("id=\"adherence-not-available\""),
+                        containsString("cannot be linked"),
+                        not(containsString("Booked on time")),
+                        not(containsString("0.0 %")))));
     }
 
     @Test

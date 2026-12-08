@@ -108,7 +108,7 @@
             <div class="card"><div class="value" th:text="${metrics.reportedOrders()}"></div><div class="label">Reported</div></div>
             <div class="card" th:classappend="${metrics.pendingReportBacklog() > 0} ? 'warn'"><div class="value" id="backlog" th:text="${metrics.pendingReportBacklog()}"></div><div class="label">Waiting for report</div></div>
             <div class="card"><div class="value" id="tat" th:text="|${metrics.prescriptionToReport().averageHours()} h|"></div><div class="label">Average turnaround (prescription to report)</div></div>
-            <div class="card"><div class="value" id="adherence" th:text="|${metrics.followUpAdherence().adherencePercent()} %|"></div><div class="label">Follow-up adherence</div></div>
+            <div class="card"><div class="value" id="adherence" th:text="${metrics.followUpAdherence().available()} ? |${metrics.followUpAdherence().adherencePercent()} %| : 'N/A'"></div><div class="label">Follow-up adherence</div></div>
         </div>
 
         <h2>Patient waiting times (hours)</h2>
@@ -155,11 +155,12 @@
         <h2>Periodic follow-up adherence</h2>
         <div class="cards" id="follow-ups">
             <div class="card"><div class="value" th:text="${metrics.followUpAdherence().due()}"></div><div class="label">Due</div></div>
-            <div class="card"><div class="value" th:text="${metrics.followUpAdherence().adhered()}"></div><div class="label">Booked on time</div></div>
-            <div class="card" th:classappend="${metrics.followUpAdherence().missed() > 0} ? 'warn'"><div class="value" th:text="${metrics.followUpAdherence().missed()}"></div><div class="label">Not booked</div></div>
+            <div class="card" th:if="${metrics.followUpAdherence().available()}"><div class="value" th:text="${metrics.followUpAdherence().adhered()}"></div><div class="label">Booked on time</div></div>
+            <div class="card" th:if="${metrics.followUpAdherence().available()}" th:classappend="${metrics.followUpAdherence().missed() > 0} ? 'warn'"><div class="value" th:text="${metrics.followUpAdherence().missed()}"></div><div class="label">Not booked</div></div>
             <div class="card"><div class="value" th:text="${metrics.followUpAdherence().upcoming()}"></div><div class="label">Upcoming</div></div>
         </div>
-        <p class="hint" th:text="|A due follow-up counts as booked on time when admissions booked it within ${metrics.followUpAdherence().toleranceDays()} days of its due date.|"></p>
+        <p class="message warn" id="adherence-not-available" role="status" th:unless="${metrics.followUpAdherence().available()}" th:text="${metrics.followUpAdherence().note()}"></p>
+        <p class="hint" th:if="${metrics.followUpAdherence().available()}" th:text="|A due follow-up counts as booked on time when admissions booked it within ${metrics.followUpAdherence().toleranceDays()} days of its due date.|"></p>
     </section>
 </main>
 </body>

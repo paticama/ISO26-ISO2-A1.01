@@ -50,8 +50,8 @@ class OperationalMetricsApiClientTest {
              "resourceUtilization":[{"resourceId":"CT-1","locationId":"LOC-MAIN","modality":"CT",
                 "capacitySlots":18,"bookedSlots":10,"physicianAppointments":3,"occupancyPercent":55.56,
                 "physicianSharePercent":16.67}],
-             "followUpAdherence":{"due":4,"adhered":2,"missed":2,"upcoming":0,"adherencePercent":50.0,
-                "toleranceDays":14},
+             "followUpAdherence":{"available":true,"due":4,"adhered":2,"missed":2,"upcoming":0,"adherencePercent":50.0,
+                "toleranceDays":14,"note":null},
              "generatedAt":"2026-12-08T10:00:00Z"}
             """;
 
@@ -87,6 +87,7 @@ class OperationalMetricsApiClientTest {
         assertThat(metrics.prescriptionToReport().averageHours()).isEqualTo(57.0);
         assertThat(metrics.resourceUtilization()).hasSize(1);
         assertThat(metrics.followUpAdherence().adherencePercent()).isEqualTo(50.0);
+        assertThat(metrics.followUpAdherence().available()).isTrue();
         server.verify();
     }
 
