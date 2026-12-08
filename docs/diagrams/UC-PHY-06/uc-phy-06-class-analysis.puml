@@ -1,0 +1,75 @@
+@startuml uc-phy-06-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+allowmixing
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nAnalysis Class Diagram
+
+actor Physician
+
+class "OperationalMetricsView" as view <<boundary>>
+class "OperationalMetricsController" as ctrl <<control>>
+class "OrderMetricsCalculator" as calc <<control>>
+
+class "MetricsFilter" as filter <<entity>> {
+  date range (max 366 days)
+  modality
+  procedure type
+  priority tier
+}
+class "OperationalMetrics" as metrics <<entity>> {
+  data status (COMPLETE / EMPTY)
+  order volumes and report backlog
+  generated at
+}
+class "WaitingTime" as wait <<entity>> {
+  prescription -> execution
+  execution -> report
+  prescription -> report (turnaround)
+  sample / average / median / max hours
+}
+class "ModalityWorkload" as workload <<entity>> {
+  modality
+  orders / executed / reported
+  pending report
+}
+class "ResourceUtilization" as util <<entity>> {
+  room / location
+  capacity / booked slots
+  physician appointments
+  occupancy % / physician share %
+}
+class "FollowUpAdherence" as adh <<entity>> {
+  due / adhered / missed / upcoming
+  adherence %
+  tolerance days
+}
+
+class "DiagnosticOrder + history (C4)" as order <<entity>>
+class "SurveillancePlan + follow-ups (C4)" as plan <<entity>>
+class "Booking (C5)" as booking <<entity>>
+class "Schedule capacity (C3)" as c3 <<entity>>
+class "Audit trail (C1)" as audit <<entity>>
+
+Physician -- view
+view --> ctrl : filters
+ctrl --> filter
+ctrl --> calc
+calc ..> order : reads (own orders only)
+calc ..> plan : reads (own plans only)
+calc ..> booking : reads room / plan bookings
+calc ..> c3 : reads room capacity
+calc --> metrics : creates
+metrics *-- "3" wait
+metrics *-- "*" workload
+metrics *-- "*" util
+metrics *-- "1" adh
+ctrl ..> audit : records every access
+
+note bottom of calc
+  C10 owns no entity (read only, ADR-014).
+  Milestones come from the order tracking
+  history of UC-PHY-03 (EXECUTED, REPORTED).
+end note
+@enduml

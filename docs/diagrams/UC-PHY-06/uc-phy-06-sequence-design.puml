@@ -1,0 +1,41 @@
+@startuml uc-phy-06-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nDesign Sequence Diagram (server)
+
+participant ":OperationalMetricsRestController" as ctrl
+participant ":OperationalMetricsServiceImpl" as srv
+participant ":AccessControlService" as acl
+participant ":MetricsFilterRules" as rules
+participant ":OrderMetricsDataAdapter" as gw
+participant ":OperationalDataGateway" as cap
+participant ":OrderMetricsCalculator" as calc
+participant ":AuditService" as audit
+
+ctrl -> srv : consultOrderMetrics(filter)
+srv -> acl : canOrderProcedures(actorId, role)
+alt not a physician
+  srv -> audit : recordEvent(ORDER_METRICS_ACCESS_DENIED)
+  srv --> ctrl : UnauthorizedReportAccessException (403)
+end
+srv -> rules : invalidFields(filter)
+alt invalid filters
+  srv -> audit : recordEvent(ORDER_METRICS_REJECTED)
+  srv --> ctrl : InvalidReportFilterException (400)
+end
+srv -> gw : readOrdersOf(physicianId)
+note right of gw : C4 orders + tracking history,\nC5 booking of the appointment (room)
+srv -> gw : readFollowUpsOf(physicianId)
+note right of gw : C4 plans, C5 bookings of each plan
+srv -> cap : readScheduleCapacity(from, to, modality, null, null)
+alt a source fails
+  srv -> audit : recordEvent(ORDER_METRICS_SOURCE_UNAVAILABLE)
+  srv --> ctrl : ReportingSourceUnavailableException (503)
+end
+srv -> calc : calculate(criteria, orders, followUps, capacity, today)
+calc --> srv : Result(volumes, waiting times, workload, utilization, adherence, empty)
+srv -> audit : recordEvent(ORDER_METRICS_CONSULTED)
+srv --> ctrl : OperationalMetricsDTO (COMPLETE or EMPTY for 3a)
+@enduml

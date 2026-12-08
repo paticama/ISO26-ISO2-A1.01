@@ -31,18 +31,25 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify metrics computation (waiting times, utilization, surveillance adherence).
-- [ ] Analysis: Aggregation and query service architecture.
-- [ ] Design: Analytics interfaces and DTOs.
-- [ ] Implementation: Analytics service and summary cards.
-- [ ] Testing: Calculation accuracy verification tests.
+- [x] Analysis: [analysis class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-analysis.puml) (C10 owns no entity and only reads: orders and their tracking history and surveillance plans in C4, bookings in C5, room capacity in C3, audit in C1) and communication diagrams ([normal](../diagrams/UC-PHY-06/uc-phy-06-comm-normal.puml), [3a, no data](../diagrams/UC-PHY-06/uc-phy-06-comm-alt.puml)).
+- [x] Design: query interface and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-06/uc-phy-06-sequence-design.puml).
+- [ ] Implementation: server slice (`sescam-analytics` 1.2.0 + `OperationalMetricsRestController`, `GET /api/v1/analytics/order-metrics` and `/export`) done; client slice pending.
+- [ ] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow (server done, JaCoCo: analytics module 96.6%, UC-PHY-06 server classes 99.5%; client pending).
 
 ## Contracts and Interfaces
-- `es.uclm.esi.sescam.analytics.api.OperationalMetricsService`
-- `MetricsFilterDTO`, `OperationalMetricsDTO`
+- `Metrics interface:` `com.sescam.radiodiagnostics.common.analytics.OperationalMetricsService` (C10): `consultOrderMetrics(MetricsFilterDTO)` and `exportOrderMetrics(MetricsFilterDTO, ReportExportFormat)` (CSV or JSON summary, aggregated values only). Only physicians (`AccessControlService.canOrderProcedures`, the same rule as UC-PHY-01, so no change in C1), and only over the orders and plans they prescribed. Every consultation, refusal and export is audited.
+- DTOs in `common.analytics`: `MetricsFilterDTO` (date range of at most 366 days, modality, procedure type, priority tier), `OperationalMetricsDTO` (data status, volumes, pending report backlog, waiting times, workload per modality, resource utilization, follow-up adherence), `WaitingTimeMetricDTO`, `ModalityWorkloadDTO`, `ResourceUtilizationDTO`, `FollowUpAdherenceDTO`. Errors reuse the UC-AAD-06 exceptions: `UnauthorizedReportAccessException` (403), `InvalidReportFilterException` (400), `ReportingSourceUnavailableException` (503), `ReportExportException` (502).
+- Data port: `OrderMetricsDataGateway` (`OrderMetricsSnapshotDTO`, `FollowUpSnapshotDTO`), implemented in the server app by `OrderMetricsDataAdapter` over the C4 and C5 repositories (read only). Room capacity reuses `OperationalDataGateway.readScheduleCapacity` of UC-AAD-06.
+- Metric rules:
+  - The date range selects the orders **prescribed** in it (volumes, backlog, waiting times, workload), the appointments **scheduled** in it (utilization) and the follow-ups **due** in it (adherence).
+  - Waiting times in hours (sample, average, median, max) from the order tracking history of UC-PHY-03: prescription → first `EXECUTED`, first `EXECUTED` → first `REPORTED`, and prescription → report (turnaround).
+  - Resource utilization per room: capacity without blocked slots, slots booked by anyone, appointments of the physician's orders, occupancy % and physician share %.
+  - Follow-up adherence: a follow-up is due when its due date is in the range and not after today, and it was not cancelled; it is adhered when admissions booked it within ±14 days of the due date (or it is `SCHEDULED`). Bookings of a plan are found as in UC-PAT-04 (same patient, order reference = plan id or plan number).
+  - 3a: when no order, appointment or follow-up matches, the server answers 200 with `dataStatus = EMPTY` and a `NO_DATA:` message, not an error.
 
 ## Acceptance Criteria
-- [ ] Metrics calculated correctly across specified date ranges and modalities.
-- [ ] Empty state handled gracefully when no records match filter criteria.
+- [x] Metrics calculated correctly across specified date ranges and modalities (`OrderMetricsCalculatorTest`, `OperationalMetricsRestControllerTest`).
+- [ ] Empty state handled gracefully when no records match filter criteria (server: `OperationalMetricsServiceImplTest`, `OperationalMetricsRestControllerTest`; client view pending).
 
 ## Decisions (DECISIONS.md)
 - Complies with **ADR-003** and **ADR-009** (Product Quality).

@@ -1,0 +1,99 @@
+@startuml uc-phy-06-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nDesign Class Diagram (server)
+
+package "sescam-common :: common.analytics" {
+  interface OperationalMetricsService {
+    +consultOrderMetrics(filter : MetricsFilterDTO) : OperationalMetricsDTO
+    +exportOrderMetrics(filter : MetricsFilterDTO, format : ReportExportFormat) : ExportedReportDTO
+  }
+  interface OrderMetricsDataGateway {
+    +readOrdersOf(physicianId : String) : List<OrderMetricsSnapshotDTO>
+    +readFollowUpsOf(physicianId : String) : List<FollowUpSnapshotDTO>
+  }
+  interface OperationalDataGateway <<UC-AAD-06>> {
+    +readScheduleCapacity(from, to, modality, resourceId, locationId)
+  }
+  class MetricsFilterDTO <<record>> {
+    fromDate, toDate : LocalDate
+    modality : ModalityType
+    examTypeCode : String
+    priority : PriorityLevel
+    actorId, actorRole : String
+  }
+  class OperationalMetricsDTO <<record>> {
+    metricsId, physicianId : String
+    dataStatus : ReportDataQualityStatus
+    statusMessage : String
+    totalOrders, executedOrders, reportedOrders
+    cancelledOrders, pendingReportBacklog : int
+    generatedAt : Instant
+  }
+  class WaitingTimeMetricDTO <<record>>
+  class ModalityWorkloadDTO <<record>>
+  class ResourceUtilizationDTO <<record>>
+  class FollowUpAdherenceDTO <<record>>
+  class OrderMetricsSnapshotDTO <<record>>
+  class FollowUpSnapshotDTO <<record>>
+}
+
+package "sescam-analytics (C10 1.2.0)" {
+  class OperationalMetricsServiceImpl
+  class MetricsFilterRules {
+    +invalidFields(filter) : List<String>
+    +normalizeExamTypeCode(code) : String
+  }
+  class OrderMetricsCalculator {
+    +ADHERENCE_TOLERANCE_DAYS = 14
+    +calculate(criteria, orders, followUps, capacity, today) : Result
+  }
+  class OrderMetricsExporter {
+    +export(metrics, format) : ExportedReportDTO
+  }
+}
+
+package "sescam-server-app :: server.analytics" {
+  class OperationalMetricsRestController <<RestController>> {
+    GET /api/v1/analytics/order-metrics
+    GET /api/v1/analytics/order-metrics/export
+  }
+  class OperationalMetricsExceptionHandler <<RestControllerAdvice>>
+  class OrderMetricsDataAdapter
+  class OperationalMetricsWiringConfig <<Configuration>>
+}
+
+package "C4 / C5 / C1" {
+  interface OrderRepository
+  interface SurveillancePlanRepository
+  interface BookingRepository
+  interface AccessControlService
+  interface AuditService
+}
+
+OperationalMetricsServiceImpl ..|> OperationalMetricsService
+OperationalMetricsServiceImpl --> OrderMetricsDataGateway
+OperationalMetricsServiceImpl --> OperationalDataGateway
+OperationalMetricsServiceImpl --> MetricsFilterRules
+OperationalMetricsServiceImpl --> OrderMetricsCalculator
+OperationalMetricsServiceImpl --> OrderMetricsExporter
+OperationalMetricsServiceImpl --> AccessControlService : canOrderProcedures
+OperationalMetricsServiceImpl --> AuditService
+OperationalMetricsServiceImpl ..> OperationalMetricsDTO : creates
+OperationalMetricsDTO *-- "3" WaitingTimeMetricDTO
+OperationalMetricsDTO *-- "*" ModalityWorkloadDTO
+OperationalMetricsDTO *-- "*" ResourceUtilizationDTO
+OperationalMetricsDTO *-- "1" FollowUpAdherenceDTO
+OrderMetricsDataAdapter ..|> OrderMetricsDataGateway
+OrderMetricsDataAdapter --> OrderRepository
+OrderMetricsDataAdapter --> SurveillancePlanRepository
+OrderMetricsDataAdapter --> BookingRepository
+OrderMetricsDataAdapter ..> OrderMetricsSnapshotDTO
+OrderMetricsDataAdapter ..> FollowUpSnapshotDTO
+OperationalMetricsRestController --> OperationalMetricsService
+OperationalMetricsWiringConfig ..> OperationalMetricsServiceImpl : @Bean
+OperationalMetricsWiringConfig ..> OrderMetricsDataAdapter : @Bean
+@enduml
