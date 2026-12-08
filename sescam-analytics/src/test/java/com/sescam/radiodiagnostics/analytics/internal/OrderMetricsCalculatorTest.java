@@ -241,6 +241,8 @@ class OrderMetricsCalculatorTest {
         assertThat(a.upcoming()).isZero();
         assertThat(a.adherencePercent()).isEqualTo(50.0);
         assertThat(a.toleranceDays()).isEqualTo(OrderMetricsCalculator.ADHERENCE_TOLERANCE_DAYS);
+        assertThat(a.available()).isTrue();
+        assertThat(a.note()).isNull();
     }
 
     @Test
@@ -257,6 +259,27 @@ class OrderMetricsCalculatorTest {
         assertThat(a.due()).isEqualTo(2);
         assertThat(a.adhered()).isEqualTo(1);
         assertThat(a.upcoming()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Untracked follow-up bookings: adherence not available instead of 0%")
+    void adherenceNotAvailableWhenBookingsAreNotTracked() {
+        List<FollowUpSnapshotDTO> followUps = List.of(
+                followUp("A", 1, LocalDate.of(2026, 12, 2), FollowUpStatus.QUEUED, List.of()),
+                followUp("A", 2, LocalDate.of(2026, 12, 20), FollowUpStatus.QUEUED, List.of()));
+        OrderMetricsCalculator.Criteria december = new OrderMetricsCalculator.Criteria(
+                FROM, LocalDate.of(2026, 12, 31), null, null, null);
+
+        FollowUpAdherenceDTO a = calculator.calculate(december, List.of(), followUps, List.of(), TODAY, false)
+                .followUpAdherence();
+
+        assertThat(a.available()).isFalse();
+        assertThat(a.note()).isEqualTo(FollowUpAdherenceDTO.NOT_TRACKED_NOTE);
+        assertThat(a.due()).isEqualTo(1);
+        assertThat(a.upcoming()).isEqualTo(1);
+        assertThat(a.adhered()).isZero();
+        assertThat(a.missed()).isZero();
+        assertThat(a.adherencePercent()).isZero();
     }
 
     @Test

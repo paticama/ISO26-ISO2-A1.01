@@ -17,7 +17,7 @@ class OperationalMetricsContractsTest {
                 0, 0, 0, 0, 0,
                 WaitingTimeMetricDTO.empty("a", "A"), WaitingTimeMetricDTO.empty("b", "B"),
                 WaitingTimeMetricDTO.empty("c", "C"), null, null,
-                new FollowUpAdherenceDTO(0, 0, 0, 0, 0.0, 14), Instant.parse("2026-12-08T10:00:00Z"));
+                new FollowUpAdherenceDTO(true, 0, 0, 0, 0, 0.0, 14, null), Instant.parse("2026-12-08T10:00:00Z"));
 
         assertThat(dto.workloadByModality()).isEmpty();
         assertThat(dto.resourceUtilization()).isEmpty();

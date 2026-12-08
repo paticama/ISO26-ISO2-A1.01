@@ -14,6 +14,7 @@ package "sescam-common :: common.analytics" {
   interface OrderMetricsDataGateway {
     +readOrdersOf(physicianId : String) : List<OrderMetricsSnapshotDTO>
     +readFollowUpsOf(physicianId : String) : List<FollowUpSnapshotDTO>
+    +followUpBookingsTracked() : boolean
   }
   interface OperationalDataGateway <<UC-AAD-06>> {
     +readScheduleCapacity(from, to, modality, resourceId, locationId)

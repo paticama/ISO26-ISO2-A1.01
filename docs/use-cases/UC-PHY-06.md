@@ -44,7 +44,8 @@
   - The date range selects the orders **prescribed** in it (volumes, backlog, waiting times, workload), the appointments **scheduled** in it (utilization) and the follow-ups **due** in it (adherence).
   - Waiting times in hours (sample, average, median, max) from the order tracking history of UC-PHY-03: prescription → first `EXECUTED`, first `EXECUTED` → first `REPORTED`, and prescription → report (turnaround).
   - Resource utilization per room: capacity without blocked slots, slots booked by anyone, appointments of the physician's orders, occupancy % and physician share %.
-  - Follow-up adherence: a follow-up is due when its due date is in the range and not after today, and it was not cancelled; it is adhered when admissions booked it within ±14 days of the due date (or it is `SCHEDULED`). Bookings of a plan are found as in UC-PAT-04 (same patient, order reference = plan id or plan number).
+  - Follow-up adherence: a follow-up is due when its due date is in the range and not after today, and it was not cancelled; it is adhered when admissions booked it within ±14 days of the due date (or it is `SCHEDULED`).
+  - **Known limitation:** admissions (C5) can only book orders created through UC-PHY-01, and no order keeps the surveillance plan and follow-up it fulfils, so no booking can be linked to a follow-up yet. Until C4 and C5 agree on that link, `OrderMetricsDataGateway.followUpBookingsTracked()` is `false` and adherence is reported as **not available** (`FollowUpAdherenceDTO.available = false`, with a note), never as 0%. Due and upcoming follow-ups are still counted.
   - 3a: when no order, appointment or follow-up matches, the server answers 200 with `dataStatus = EMPTY` and a `NO_DATA:` message, not an error.
 
 ## Acceptance Criteria

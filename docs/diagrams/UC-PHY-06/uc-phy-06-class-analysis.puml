@@ -41,6 +41,7 @@ class "ResourceUtilization" as util <<entity>> {
   occupancy % / physician share %
 }
 class "FollowUpAdherence" as adh <<entity>> {
+  available (false while follow-up\n  bookings cannot be tracked)
   due / adhered / missed / upcoming
   adherence %
   tolerance days

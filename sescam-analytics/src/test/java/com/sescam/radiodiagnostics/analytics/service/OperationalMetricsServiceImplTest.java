@@ -78,6 +78,7 @@ class OperationalMetricsServiceImplTest {
                         Instant.parse("2026-12-02T08:00:00Z"), Instant.parse("2026-12-02T20:00:00Z"),
                         LocalDateTime.of(2026, 12, 2, 8, 0), "CT-1", "LOC-MAIN")));
         when(orderData.readFollowUpsOf("phy-1")).thenReturn(List.of());
+        when(orderData.followUpBookingsTracked()).thenReturn(true);
         when(capacity.readScheduleCapacity(any(), any(), any(), any(), any())).thenReturn(List.of(
                 new ScheduleCapacitySnapshotDTO("S1", "CT-1", "LOC-MAIN", "CT", FROM, 10, 5, 0, 5)));
     }
@@ -113,6 +114,17 @@ class OperationalMetricsServiceImplTest {
             assertThat(e.actorId()).isEqualTo("phy-1");
             assertThat(e.resourceKey()).isEqualTo(m.metricsId());
         });
+    }
+
+    @Test
+    @DisplayName("Adherence is reported as not available while the source cannot track follow-up bookings")
+    void adherenceNotAvailableWhenTheSourceCannotTrackBookings() {
+        when(orderData.followUpBookingsTracked()).thenReturn(false);
+
+        OperationalMetricsDTO m = service.consultOrderMetrics(filter(null, "PHYSICIAN"));
+
+        assertThat(m.followUpAdherence().available()).isFalse();
+        assertThat(m.followUpAdherence().note()).isNotBlank();
     }
 
     @Test

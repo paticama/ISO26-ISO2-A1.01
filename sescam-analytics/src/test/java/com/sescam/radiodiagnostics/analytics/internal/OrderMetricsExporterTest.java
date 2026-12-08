@@ -36,7 +36,7 @@ class OrderMetricsExporterTest {
                 new WaitingTimeMetricDTO("prescription_to_report", "P-R", 2, 57.0, 57.0, 78.0),
                 List.of(new ModalityWorkloadDTO(ModalityType.CT, 3, 2, 1, 1, 1, 36.0)),
                 List.of(new ResourceUtilizationDTO("CT-1", "LOC, MAIN", "CT", 18, 10, 3, 55.56, 16.67)),
-                new FollowUpAdherenceDTO(4, 2, 2, 0, 50.0, 14), NOW);
+                new FollowUpAdherenceDTO(true, 4, 2, 2, 0, 50.0, 14, null), NOW);
     }
 
     @Test
@@ -50,6 +50,7 @@ class OrderMetricsExporterTest {
                 .contains("META,modality,ANY")
                 .contains("SUMMARY,pendingReportBacklog,1")
                 .contains("WAIT_HOURS,prescription_to_report.average,57.0")
+                .contains("ADHERENCE,available,true")
                 .contains("ADHERENCE,adherencePercent,50.0")
                 .contains("CT,3,2,1,1,1,36.0")
                 .contains("CT-1,\"LOC, MAIN\",CT,18,10,3,55.56,16.67")
@@ -67,6 +68,7 @@ class OrderMetricsExporterTest {
                 .contains("\"modality\":\"CT\"")
                 .contains("\"priority\":\"ROUTINE\"")
                 .contains("\"examTypeCode\":null")
+                .contains("\"available\":true")
                 .contains("\"adherencePercent\":50.0")
                 .contains("\"resourceId\":\"CT-1\"")
                 .endsWith("]}");
