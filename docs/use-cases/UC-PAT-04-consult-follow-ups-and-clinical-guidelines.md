@@ -40,7 +40,7 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify follow-up consultation and guideline display.
-- [x] Analysis: Define read access from the patient views to `sescam-orders` and `sescam-catalogue` ([Analysis Class Diagram](../diagrams/UC-PAT-04/uc-pat-04-class-analysis.puml), [Normal Communication](../diagrams/UC-PAT-04/uc-pat-04-comm-normal.puml), [Alternative Flows A1–A5](../diagrams/UC-PAT-04/uc-pat-04-comm-alt.puml)).
+- [x] Analysis: Define read access from the patient views to `sescam-orders` and `sescam-catalogue` ([Activity Diagram](../diagrams/UC-PAT-04/uc-pat-04-activity.puml), [Analysis Class Diagram](../diagrams/UC-PAT-04/uc-pat-04-class-analysis.puml), [Normal Communication](../diagrams/UC-PAT-04/uc-pat-04-comm-normal.puml), [Alternative Flows A1–A5](../diagrams/UC-PAT-04/uc-pat-04-comm-alt.puml)). Each diagram has its rendered `.png` next to the `.puml`.
 - [x] Design: Define follow-up and guideline DTOs and read-only query interfaces ([Server Design Class](../diagrams/UC-PAT-04/uc-pat-04-class-design.puml), [Server Sequence](../diagrams/UC-PAT-04/uc-pat-04-sequence-design.puml)).
 - [ ] Implementation: Implement the patient follow-up service and portal views (server slice implemented in `sescam-orders` `v1.3.0` and `sescam-server-app`; client slice pending).
 - [ ] Testing: Tests for ownership, status display, booked-follow-up linking, and guideline versioning (server tests passing; client tests pending).

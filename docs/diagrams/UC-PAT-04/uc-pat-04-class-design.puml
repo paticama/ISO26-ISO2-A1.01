@@ -1,12 +1,39 @@
 @startuml uc-pat-04-class-design
+set namespaceSeparator none
+top to bottom direction
 skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 6
 skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
 
 title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Server Design Class Diagram\nC4 sescam-orders v1.3.0
 
-package "sescam-common :: common.orders" {
+package "sescam-server-app (server.orders)" as SRV {
+    class PatientFollowUpRestController {
+        + listMyFollowUps(actorId, actorRole)
+        + getMyFollowUpDetail(planId, actorId, actorRole)
+        + getGuidelineForFollowUp(planId, guidelineId, actorId, actorRole)
+    }
+    class PatientFollowUpExceptionHandler
+    class OrderWiringConfig
+}
+
+package "sescam-orders (C4 v1.3.0)" as C4 {
+    class PatientFollowUpServiceImpl
+    class InMemoryClinicalGuidelineService
+    class NoOpFollowUpBookingLookupGateway
+    interface SurveillancePlanRepository {
+        + save(plan)
+        + findById(id)
+        + findByOrderedBy(orderedBy)
+        + findByPatientId(patientId)
+    }
+    class InMemorySurveillancePlanRepository
+    class SurveillancePlan
+}
+
+package "sescam-common (common.orders)" as COM_ORD {
     interface PatientFollowUpService {
         + listMyFollowUps(actorId, actorRole): List<PatientFollowUpSummaryDTO>
         + getMyFollowUpDetail(planId, actorId, actorRole): PatientFollowUpDetailDTO
@@ -21,16 +48,13 @@ package "sescam-common :: common.orders" {
         BOOKED
         COMPLETED
     }
-    class PatientFollowUpSummaryDTO <<record>>
-    class PatientFollowUpDetailDTO <<record>>
-    class LinkedAppointmentDTO <<record>>
-    class FollowUpNotFoundException
-    class UnauthorizedFollowUpAccessException
+    class "PatientFollowUpSummaryDTO\nPatientFollowUpDetailDTO\nLinkedAppointmentDTO" as OrderDTOs <<record>>
+    class "FollowUpNotFoundException\nUnauthorizedFollowUpAccessException" as OrderEx <<exception>>
 }
 
-package "sescam-common :: common.catalogue" {
+package "sescam-common (common.catalogue)" as COM_CAT {
     interface ClinicalGuidelineService {
-        + listPublishedGuidelinesForProtocol(surveillanceProtocol): List<ClinicalGuidelineSummaryDTO>
+        + listPublishedGuidelinesForProtocol(protocol): List<ClinicalGuidelineSummaryDTO>
         + getPublishedGuideline(guidelineId): ClinicalGuidelineDTO
     }
     enum GuidelineStatus {
@@ -38,31 +62,12 @@ package "sescam-common :: common.catalogue" {
         PUBLISHED
         WITHDRAWN
     }
-    class ClinicalGuidelineSummaryDTO <<record>>
-    class ClinicalGuidelineDTO <<record>>
-    class GuidelineNotFoundException
+    class "ClinicalGuidelineSummaryDTO\nClinicalGuidelineDTO" as CatDTOs <<record>>
+    class GuidelineNotFoundException <<exception>>
 }
 
-package "sescam-orders (C4 v1.3.0)" {
-    class PatientFollowUpServiceImpl
-    class InMemoryClinicalGuidelineService
-    class NoOpFollowUpBookingLookupGateway
-    interface SurveillancePlanRepository {
-        + save(plan)
-        + findById(id)
-        + findByOrderedBy(orderedBy)
-        + findByPatientId(patientId)
-    }
-    class InMemorySurveillancePlanRepository
-    class SurveillancePlan
-}
-
-package "sescam-server-app :: server.orders" {
-    class PatientFollowUpRestController
-    class PatientFollowUpExceptionHandler
-    class OrderWiringConfig
-}
-
+PatientFollowUpRestController --> PatientFollowUpService
+OrderWiringConfig ..> PatientFollowUpServiceImpl : wires
 PatientFollowUpServiceImpl ..|> PatientFollowUpService
 PatientFollowUpServiceImpl --> SurveillancePlanRepository
 PatientFollowUpServiceImpl --> ClinicalGuidelineService
@@ -71,6 +76,10 @@ InMemoryClinicalGuidelineService ..|> ClinicalGuidelineService
 NoOpFollowUpBookingLookupGateway ..|> FollowUpBookingLookupGateway
 InMemorySurveillancePlanRepository ..|> SurveillancePlanRepository
 SurveillancePlanRepository --> SurveillancePlan
-PatientFollowUpRestController --> PatientFollowUpService
-OrderWiringConfig ..> PatientFollowUpServiceImpl : wires
+PatientFollowUpService ..> OrderDTOs
+PatientFollowUpService ..> OrderEx
+PatientFollowUpService ..> PatientFollowUpStatus
+ClinicalGuidelineService ..> CatDTOs
+ClinicalGuidelineService ..> GuidelineNotFoundException
+ClinicalGuidelineService ..> GuidelineStatus
 @enduml
