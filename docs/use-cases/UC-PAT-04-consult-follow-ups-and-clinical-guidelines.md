@@ -48,7 +48,8 @@
 ## Contracts and Interfaces
 - `Client:` Patient portal (web and mobile) for follow-up list, details, and guidelines (`/follow-ups`).
 - `Server:` `PatientFollowUpService` / `PatientFollowUpServiceImpl` in `sescam-orders` (`v1.3.0`), REST API in `sescam-server-app` (`/api/v1/my-follow-ups`, `/api/v1/my-follow-ups/{planId}`, `/api/v1/my-follow-ups/{planId}/guidelines/{guidelineId}`).
-- `Surveillance interface:` Read-only access to surveillance plans created in UC-PHY-02 (`SurveillancePlanRepository.findByPatientId`), enriched with linked bookings via `FollowUpBookingLookupGateway` (C5).
+- `Surveillance interface:` Read-only access to surveillance plans created in UC-PHY-02 (`SurveillancePlanRepository.findByPatientId`), enriched with linked bookings via the `FollowUpBookingLookupGateway` port (C5).
+- **Known limitation (A2 linked appointment):** Admissions (C5) currently books only `DiagnosticOrder`s created through UC-PHY-01 (`ORD-...`), and no order keeps a reference to the surveillance plan (`SVP-...`) and follow-up occurrence it fulfils. Until C4 and C5 agree at the team meeting how a due follow-up becomes a bookable order that retains its plan reference, the server wires `NoOpFollowUpBookingLookupGateway` and linked appointments (`linkedBookingId` / `linkedAppointment`) are not available in the running application. Once agreed, only the server adapter needs to change.
 - `Protocol catalogue interface:` Read-only `ClinicalGuidelineService` (`common.catalogue`, C2) returning only current `PUBLISHED` guidelines.
 - `Errors:` `FOLLOW_UP_NOT_FOUND` (404), `GUIDELINE_NOT_FOUND` (404), and `ACCESS_DENIED` (403) are returned explicitly; no error is treated as success.
 
