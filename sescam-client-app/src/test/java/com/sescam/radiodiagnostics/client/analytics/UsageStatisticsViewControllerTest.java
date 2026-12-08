@@ -24,6 +24,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
+import org.mockito.Mockito;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -304,5 +307,20 @@ class UsageStatisticsViewControllerTest {
         mockMvc.perform(validReport("/statistics/usage/export").param("format", "PDF"))
                 .andExpect(content().string(containsString("The export format is not available.")));
         verifyNoInteractions(apiClient);
+    }
+
+    @Test
+    void clientRoleRuleMatchesTheC1Rule() {
+        AccessControlService c1 = Mockito.mock(AccessControlService.class, Mockito.CALLS_REAL_METHODS);
+        String[] roles = {"SYSTEM_ADMINISTRATOR", " administrator ", "Admin", "ADMINISTRATIVE_STAFF", "COMPLIANCE_REVIEWER",
+                "PHYSICIAN", "PATIENT", "SYSTEM_ADMINISTRATOR_ASSISTANT", "", " "};
+        for (String role : roles) {
+            assertThat(UsageStatisticsViewController.isAdministrator("admin-1", role))
+                    .as(role).isEqualTo(c1.canViewUsageStatistics("admin-1", role));
+        }
+        assertThat(UsageStatisticsViewController.isAdministrator(null, "ADMIN"))
+                .isEqualTo(c1.canViewUsageStatistics(null, "ADMIN"));
+        assertThat(UsageStatisticsViewController.isAdministrator("admin-1", null))
+                .isEqualTo(c1.canViewUsageStatistics("admin-1", null));
     }
 }

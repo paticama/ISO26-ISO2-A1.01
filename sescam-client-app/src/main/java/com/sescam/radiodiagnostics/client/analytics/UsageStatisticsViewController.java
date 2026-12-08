@@ -199,7 +199,12 @@ public class UsageStatisticsViewController {
         model.addAttribute("modules", Arrays.asList(UsageModule.values()));
     }
 
-    /** Same rule as {@code AccessControlService.canViewUsageStatistics}: the whole role name, trimmed, any case. */
+    /**
+     * Same rule as {@code AccessControlService.canViewUsageStatistics} (C1): the whole role name, trimmed, any case.
+     * The client only uses it to avoid a useless call; the server check is the one that counts. The role list is
+     * duplicated on purpose (the client has no {@code AccessControlService}); if C1 changes its administrator roles,
+     * {@code UsageStatisticsViewControllerTest.clientRoleRuleMatchesTheC1Rule} fails until both are aligned.
+     */
     static boolean isAdministrator(String actorId, String actorRole) {
         if (actorId == null || actorId.isBlank() || actorRole == null) {
             return false;

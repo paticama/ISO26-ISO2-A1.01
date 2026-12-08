@@ -55,10 +55,10 @@
 ## Acceptance Criteria
 - [x] Authorized administrators can generate global statistics and usage reports for a selected period.
 - [x] Reports identify metrics, period, and filters used.
-- [x] Empty or incomplete data coverage is communicated and not misrepresented. *`EMPTY` shows a message and no figures; `INCOMPLETE` lists the days that could not be read.*
-- [x] Invalid requests and report-generation failures are clearly reported. *A3 names the fields and how to narrow the request; A4 shows no partial figures.*
-- [x] Unauthorized users cannot access global reporting data. *Refused by the client before any call and by the server before reading the audit trail (`canViewUsageStatistics`, needs the C1 owner's approval).*
-- [x] Export follows access-control and data-protection requirements. *Same role check, mandatory `USAGE_STATISTICS_EXPORTED` audit; the file has counts only.*
+- [x] Empty or incomplete data coverage is communicated and not misrepresented. *`EMPTY` shows a message and no figures; `INCOMPLETE` lists the days that could not be read.*
+- [x] Invalid requests and report-generation failures are clearly reported. *A3 names the fields and how to narrow the request; A4 shows no partial figures.*
+- [x] Unauthorized users cannot access global reporting data. *Refused by the client before any call and by the server before reading the audit trail (`canViewUsageStatistics`, needs the C1 owner's approval).*
+- [x] Export follows access-control and data-protection requirements. *Same role check, mandatory `USAGE_STATISTICS_EXPORTED` audit; the file has counts only.*
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
