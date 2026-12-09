@@ -1,0 +1,55 @@
+@startuml uc-pat-04-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Server Sequence Diagram (C4 v1.3.0)
+
+actor "Patient" as Pat
+participant ":PatientFollowUpRestController" as Ctrl
+participant ":PatientFollowUpServiceImpl" as Svc
+participant ":AccessControlService (C1)" as ACL
+participant ":SurveillancePlanRepository" as Repo
+participant ":FollowUpBookingLookupGateway (C5)" as C5
+participant ":ClinicalGuidelineService (C2)" as C2
+participant ":AuditService (C1)" as Audit
+
+Pat -> Ctrl : GET /api/v1/my-follow-ups/{planId} (X-Actor-Id, X-Actor-Role)
+Ctrl -> Svc : getMyFollowUpDetail(planId, actorId, actorRole)
+Svc -> ACL : canConsultFollowUps(actorId, actorRole)
+alt non-patient role
+    Svc -> Audit : recordEvent(FOLLOW_UP_ACCESS_DENIED)
+    Svc --> Ctrl : throw UnauthorizedFollowUpAccessException (403)
+end
+
+Svc -> Repo : findById(planId)
+alt unknown planId
+    Svc -> Audit : recordEvent(FOLLOW_UP_NOT_FOUND)
+    Svc --> Ctrl : throw FollowUpNotFoundException (404)
+else A5: plan.patientId != actorId
+    Svc -> Audit : recordEvent(FOLLOW_UP_ACCESS_DENIED)
+    Svc --> Ctrl : throw UnauthorizedFollowUpAccessException (403)
+end
+
+Svc -> C5 : findBookingForFollowUp(patientId, planId, planNumber)
+Note right of C5: A2: returns LinkedAppointmentDTO\nwhen booked or executed in C5
+
+Svc -> C2 : listPublishedGuidelinesForProtocol(protocol)
+Note right of C2: A3: empty list if none\nA4: only current PUBLISHED version
+
+Svc -> Audit : recordEvent(FOLLOW_UP_DETAIL_VIEWED)
+Svc --> Ctrl : PatientFollowUpDetailDTO
+Ctrl --> Pat : 200 OK
+
+Pat -> Ctrl : GET /api/v1/my-follow-ups/{planId}/guidelines/{guidelineId}
+Ctrl -> Svc : getGuidelineForFollowUp(planId, guidelineId, actorId, actorRole)
+Svc -> Repo : findById(planId) [verify ownership A5]
+Svc -> C2 : listPublishedGuidelinesForProtocol(protocol)
+alt A4: guideline withdrawn, superseded, or not linked to protocol
+    Svc -> Audit : recordEvent(CLINICAL_GUIDELINE_NOT_FOUND)
+    Svc --> Ctrl : throw GuidelineNotFoundException (404)
+end
+Svc -> C2 : getPublishedGuideline(guidelineId)
+Svc -> Audit : recordEvent(CLINICAL_GUIDELINE_VIEWED)
+Svc --> Ctrl : ClinicalGuidelineDTO
+Ctrl --> Pat : 200 OK
+@enduml

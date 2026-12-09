@@ -1,0 +1,46 @@
+@startuml uc-pat-04-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Client Sequence Diagram (C4 v1.3.0)
+
+actor "Patient" as Pat
+participant "follow-ups/index.html\n/ detail.html / guideline.html" as View
+participant ":PatientFollowUpViewController" as Ctrl
+participant ":PatientFollowUpApiClient" as Client
+participant "Server (/api/v1/my-follow-ups)" as Server
+
+Pat -> Ctrl : GET /follow-ups (X-Actor-Id, X-Actor-Role)
+alt not PATIENT role
+    Ctrl --> View : render index with sign-in error
+else authenticated PATIENT
+    Ctrl -> Client : listMyFollowUps(actorId, actorRole)
+    Client -> Server : GET /api/v1/my-follow-ups
+    Server --> Client : 200 OK (List<PatientFollowUpSummaryDTO>)
+    Ctrl --> View : render follow-up list (or A1 empty message)
+end
+
+Pat -> Ctrl : GET /follow-ups/{planId}
+Ctrl -> Client : getMyFollowUpDetail(planId, actorId, actorRole)
+Client -> Server : GET /api/v1/my-follow-ups/{planId}
+alt 200 OK
+    Server --> Client : PatientFollowUpDetailDTO
+    Ctrl --> View : render details, A2 /appointments/{bookingId} link,\nand published guidelines (or A3 empty notice)
+else 403 / 404
+    Server --> Client : FollowUpErrorResponse
+    Client --> Ctrl : throw PatientFollowUpClientException
+    Ctrl --> View : render failure banner
+end
+
+Pat -> Ctrl : GET /follow-ups/{planId}/guidelines/{guidelineId}
+Ctrl -> Client : getGuideline(planId, guidelineId, actorId, actorRole)
+Client -> Server : GET /api/v1/my-follow-ups/{planId}/guidelines/{guidelineId}
+alt 200 OK
+    Server --> Client : ClinicalGuidelineDTO
+    Ctrl --> View : render guideline version, published date, content & disclaimer
+else 404 GUIDELINE_NOT_FOUND (A4)
+    Server --> Client : FollowUpErrorResponse
+    Client --> Ctrl : throw PatientFollowUpClientException
+    Ctrl --> View : render failure banner
+end
+@enduml

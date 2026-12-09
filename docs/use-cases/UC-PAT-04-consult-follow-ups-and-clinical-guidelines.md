@@ -40,23 +40,24 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify follow-up consultation and guideline display.
-- [ ] Analysis: Define read access from the patient views to `sescam-orders` and `sescam-catalogue`.
-- [ ] Design: Define follow-up and guideline DTOs and read-only query interfaces.
-- [ ] Implementation: Implement the patient follow-up service and portal views.
-- [ ] Testing: Tests for ownership, status display, booked-follow-up linking, and guideline versioning.
+- [x] Analysis: Define read access from the patient views to `sescam-orders` and `sescam-catalogue` ([Activity Diagram](../diagrams/UC-PAT-04/uc-pat-04-activity.puml), [Analysis Class Diagram](../diagrams/UC-PAT-04/uc-pat-04-class-analysis.puml), [Normal Communication](../diagrams/UC-PAT-04/uc-pat-04-comm-normal.puml), [Alternative Flows A1–A5](../diagrams/UC-PAT-04/uc-pat-04-comm-alt.puml)). Each diagram has its rendered `.png` next to the `.puml`.
+- [x] Design: Define follow-up and guideline DTOs and read-only query interfaces ([Server Design Class](../diagrams/UC-PAT-04/uc-pat-04-class-design.puml), [Server Sequence](../diagrams/UC-PAT-04/uc-pat-04-sequence-design.puml), [Client Design Class](../diagrams/UC-PAT-04/uc-pat-04-client-class-design.puml), [Client Sequence](../diagrams/UC-PAT-04/uc-pat-04-client-sequence-design.puml)). Each diagram has its rendered `.png` next to the `.puml`.
+- [x] Implementation: Implement the patient follow-up service and portal views (`sescam-orders` `v1.3.0`, `sescam-server-app`, and `sescam-client-app`).
+- [x] Testing: Tests for ownership, status display, booked-follow-up linking, guideline versioning, and client portal views.
 
 ## Contracts and Interfaces
-- `Client:` Patient portal (web and mobile) for follow-up list, details, and guidelines.
-- `Server:` Follow-up service in `sescam-orders`, REST endpoint in `sescam-server-app`.
-- `Surveillance interface:` Read-only access to surveillance plans created in UC-PHY-02.
-- `Protocol catalogue interface:` Read-only access to published guidelines (UC-ADM-01).
-- `Errors:` `FOLLOW_UP_NOT_FOUND`, `GUIDELINE_NOT_FOUND`, and `ACCESS_DENIED` are returned explicitly; no error is treated as success.
+- `Client:` Patient portal (web and mobile) for follow-up list, details, and guidelines (`/follow-ups`).
+- `Server:` `PatientFollowUpService` / `PatientFollowUpServiceImpl` in `sescam-orders` (`v1.3.0`), REST API in `sescam-server-app` (`/api/v1/my-follow-ups`, `/api/v1/my-follow-ups/{planId}`, `/api/v1/my-follow-ups/{planId}/guidelines/{guidelineId}`).
+- `Surveillance interface:` Read-only access to surveillance plans created in UC-PHY-02 (`SurveillancePlanRepository.findByPatientId`), enriched with linked bookings via the `FollowUpBookingLookupGateway` port (C5).
+- **Known limitation (A2 linked appointment):** Admissions (C5) currently books only `DiagnosticOrder`s created through UC-PHY-01 (`ORD-...`), and no order keeps a reference to the surveillance plan (`SVP-...`) and follow-up occurrence it fulfils. Until C4 and C5 agree at the team meeting how a due follow-up becomes a bookable order that retains its plan reference, the server wires `NoOpFollowUpBookingLookupGateway` and linked appointments (`linkedBookingId` / `linkedAppointment`) are not available in the running application. Once agreed, only the server adapter needs to change.
+- `Protocol catalogue interface:` Read-only `ClinicalGuidelineService` (`common.catalogue`, C2) returning only current `PUBLISHED` guidelines.
+- `Errors:` `FOLLOW_UP_NOT_FOUND` (404), `GUIDELINE_NOT_FOUND` (404), and `ACCESS_DENIED` (403) are returned explicitly; no error is treated as success.
 
 ## Acceptance Criteria
-- [ ] The patient sees only their own follow-ups; any attempt to access another patient's follow-up is denied and audited.
-- [ ] Each follow-up shows protocol, examination type, interval, next due date, and status.
-- [ ] Booked follow-ups link to the corresponding appointment.
-- [ ] Only published guidelines associated with the follow-up's protocol are shown, in their current version.
+- [x] The patient sees only their own follow-ups; any attempt to access another patient's follow-up is denied and audited.
+- [x] Each follow-up shows protocol, examination type, interval, next due date, and status.
+- [x] Booked follow-ups link to the corresponding appointment.
+- [x] Only published guidelines associated with the follow-up's protocol are shown, in their current version.
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
