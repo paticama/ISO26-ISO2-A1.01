@@ -40,18 +40,19 @@ workload per modality, resource utilization
 and follow-up adherence (not available while
 follow-up bookings cannot be tracked);
 :Record ORDER_METRICS_CONSULTED audit;
-if (Any order record matches the filters?) then (yes)
-  :Return metrics (COMPLETE);
-  |Physician (Client)|
+:Return metrics with dataStatus
+COMPLETE, or EMPTY (NO_DATA) when
+no order record matches the filters;
+
+|Physician (Client)|
+if (dataStatus is EMPTY?) then (no)
   :Render summary indicator cards and charts;
   if (Export summary?) then (yes)
     :Download CSV or JSON summary
     (ORDER_METRICS_EXPORTED audit);
   else (no)
   endif
-else (no [3a])
-  :Return metrics (EMPTY, NO_DATA);
-  |Physician (Client)|
+else (yes [3a])
   :Inform that no order records match the filters;
 endif
 stop

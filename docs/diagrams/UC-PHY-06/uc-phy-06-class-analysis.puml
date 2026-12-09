@@ -13,20 +13,20 @@ class "OperationalMetricsController" as ctrl <<control>>
 class "OrderMetricsCalculator" as calc <<control>>
 
 class "MetricsFilter" as filter <<entity>> {
-  date range (max 366 days)
+  {field} date range (max 366 days)
   modality
   procedure type
   priority tier
 }
 class "OperationalMetrics" as metrics <<entity>> {
-  data status (COMPLETE / EMPTY)
+  {field} data status (COMPLETE / EMPTY)
   order volumes and report backlog
   generated at
 }
 class "WaitingTime" as wait <<entity>> {
   prescription -> execution
   execution -> report
-  prescription -> report (turnaround)
+  {field} prescription -> report (turnaround)
   sample / average / median / max hours
 }
 class "ModalityWorkload" as workload <<entity>> {
@@ -41,7 +41,7 @@ class "ResourceUtilization" as util <<entity>> {
   occupancy % / physician share %
 }
 class "FollowUpAdherence" as adh <<entity>> {
-  available (false while follow-up\n  bookings cannot be tracked)
+  {field} available (false while follow-up\n  bookings cannot be tracked)
   due / adhered / missed / upcoming
   adherence %
   tolerance days
@@ -59,7 +59,7 @@ ctrl --> filter
 ctrl --> calc
 calc ..> order : reads (own orders only)
 calc ..> plan : reads (own plans only)
-calc ..> booking : reads room / plan bookings
+calc ..> booking : reads room of the appointment
 calc ..> c3 : reads room capacity
 calc --> metrics : creates
 metrics *-- "3" wait
