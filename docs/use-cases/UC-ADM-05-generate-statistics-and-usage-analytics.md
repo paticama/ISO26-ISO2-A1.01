@@ -62,7 +62,7 @@
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
-- **Proposals to ratify at the meeting:**
+- **Ratified at the team meeting of 09/12 as [ADR-020](../../DECISIONS18-11.md#adr-020-usage-statistics-are-computed-from-the-c1-audit-trail):**
   - *Usage data = the audit trail of C1.* Every module already records who did what and when (NFR-11), so no new usage counters are added to the modules.
   - *Available reports:* system activity, access denials and failed operations, grouped by day, module or action, with an optional module filter (FR-ADM-22..26).
   - *Limits:* at most 31 days per report (the audit search limit of UC-ADM-03); a day with more than 500 events is reported as not read (`INCOMPLETE`) instead of failing the report. Each audit search is itself audited by C1 (`AUDIT_RECORDS_QUERIED`), so the day-by-day fallback adds up to 31 such entries, which appear as SECURITY activity. If more volume is needed, C1 could offer an aggregate count method (C1 owner's decision).

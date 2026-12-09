@@ -13,11 +13,11 @@
     </parent>
 
     <artifactId>sescam-catalogue</artifactId>
-    <version>1.0.0</version>
+    <version>1.0.1</version>
     <packaging>jar</packaging>
 
     <name>SESCAM Catalogue Module (C2)</name>
-    <description>C2 domain module: system configuration parameters, examination catalogue, protocols, and policies (UC-ADM-01)</description>
+    <description>C2 domain module: system configuration parameters, examination catalogue, protocols, clinical guidelines, and policies (UC-ADM-01, UC-PAT-04)</description>
 
     <dependencies>
         <dependency>

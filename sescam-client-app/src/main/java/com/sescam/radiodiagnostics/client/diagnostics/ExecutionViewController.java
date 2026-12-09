@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -45,9 +46,10 @@ public class ExecutionViewController {
         return VIEW;
     }
 
-    /** Steps 2-5, 2a and 2b. */
+    /** Steps 2-5, 2a and 2b. After a successful save the browser is redirected (Post/Redirect/Get), so a reload
+     * does not send the log again; the record travels as a flash attribute. */
     @PostMapping
-    public String submit(@ModelAttribute("form") ExecutionForm form, Model model,
+    public String submit(@ModelAttribute("form") ExecutionForm form, Model model, RedirectAttributes redirect,
                          @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
                          @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
         Map<String, String> errors = form.validate();
@@ -58,9 +60,8 @@ public class ExecutionViewController {
         }
         try {
             ExecutionRecordDTO record = apiClient.recordExecution(form.toPayload(zone), actorId, actorRole);
-            model.addAttribute("form", form);
-            model.addAttribute("record", record);
-            model.addAttribute("zone", zone);
+            redirect.addFlashAttribute("record", record);
+            return "redirect:/executions/new";
         } catch (ExecutionClientException ex) {
             prepare(model, form, actorId, actorRole);
             model.addAttribute("failure", ex);

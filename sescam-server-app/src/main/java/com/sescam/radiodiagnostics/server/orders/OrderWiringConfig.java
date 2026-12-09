@@ -2,11 +2,14 @@ package com.sescam.radiodiagnostics.server.orders;
 
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
 import com.sescam.radiodiagnostics.common.admissions.PendingOrderGateway;
+import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineService;
 import com.sescam.radiodiagnostics.common.catalogue.ExamTypeService;
+import com.sescam.radiodiagnostics.common.orders.FollowUpBookingLookupGateway;
 import com.sescam.radiodiagnostics.common.orders.OrderBookingGateway;
 import com.sescam.radiodiagnostics.common.orders.OrderEventPublisher;
 import com.sescam.radiodiagnostics.common.orders.OrderService;
 import com.sescam.radiodiagnostics.common.orders.OrderTrackingService;
+import com.sescam.radiodiagnostics.common.orders.PatientFollowUpService;
 import com.sescam.radiodiagnostics.common.orders.PatientSafetyGateway;
 import com.sescam.radiodiagnostics.common.orders.SurveillanceEventPublisher;
 import com.sescam.radiodiagnostics.common.orders.SurveillanceService;
@@ -14,6 +17,7 @@ import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
+import com.sescam.radiodiagnostics.orders.internal.NoOpFollowUpBookingLookupGateway;
 import com.sescam.radiodiagnostics.orders.internal.NoOpPatientSafetyGateway;
 import com.sescam.radiodiagnostics.orders.internal.NoOpSurveillanceEventPublisher;
 import com.sescam.radiodiagnostics.orders.repository.InMemoryOrderRepository;
@@ -22,6 +26,7 @@ import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
 import com.sescam.radiodiagnostics.orders.repository.SurveillancePlanRepository;
 import com.sescam.radiodiagnostics.orders.service.OrderServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.OrderTrackingServiceImpl;
+import com.sescam.radiodiagnostics.orders.service.PatientFollowUpServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.SurveillanceServiceImpl;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -117,5 +122,24 @@ public class OrderWiringConfig {
                                                          ScheduleService scheduleService) {
         return new OrderTrackingServiceImpl(orderRepository, accessControlService, auditService, orderBookingGateway,
                 scheduleService);
+    }
+
+    /**
+     * UC-PAT-04 (A2): returns empty until C4 and C5 agree how a due surveillance follow-up becomes a
+     * bookable order that retains its plan reference. Once agreed, only this adapter needs to change.
+     */
+    @Bean
+    public FollowUpBookingLookupGateway followUpBookingLookupGateway() {
+        return new NoOpFollowUpBookingLookupGateway();
+    }
+
+    @Bean
+    public PatientFollowUpService patientFollowUpService(SurveillancePlanRepository surveillancePlanRepository,
+                                                         ClinicalGuidelineService clinicalGuidelineService,
+                                                         FollowUpBookingLookupGateway followUpBookingLookupGateway,
+                                                         AccessControlService accessControlService,
+                                                         AuditService auditService) {
+        return new PatientFollowUpServiceImpl(surveillancePlanRepository, clinicalGuidelineService,
+                followUpBookingLookupGateway, accessControlService, auditService);
     }
 }
