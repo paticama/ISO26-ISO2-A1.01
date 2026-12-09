@@ -32,9 +32,9 @@
 ## RADIT Disciplines
 - [x] Requirements
 - [x] Analysis: [activity diagram](../diagrams/UC-ADM-05/uc-adm-05-activity.puml) (client/server swimlanes, main flow + A1–A4), [analysis class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-analysis.puml) and communication diagrams of the [normal flow](../diagrams/UC-ADM-05/uc-adm-05-comm-normal.puml), [A1](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a1.puml), [A2](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a2.puml), [A3](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a3.puml) and [A4](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a4.puml). Each diagram has its rendered `.png` next to the `.puml`. `UsageReport` belongs to C10 and is calculated on each request (not stored); the audit trail of C1 is only read.
-- [x] Design: contracts in `sescam-common` (`common.analytics`, see below), [design class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-design.puml) and [design sequence diagram](../diagrams/UC-ADM-05/uc-adm-05-sequence-design.puml) of the server. The client design diagrams come with the client slice.
-- [ ] Implementation: **server slice done** – `sescam-analytics` 1.1.0: `UsageStatisticsServiceImpl`, `UsageStatisticsRules`, `UsageModuleClassifier`, `UsageReportCalculator`, `UsageReportExporter`; `sescam-server-app`: `AuditTrailUsageEventSource`, `UsageStatisticsRestController`, `UsageStatisticsExceptionHandler`, `UsageStatisticsWiringConfig`. Client slice in its own branch.
-- [ ] Testing: **server** `UsageStatisticsRulesTest` (6), `UsageModuleClassifierTest` (35, real audit action names), `UsageReportCalculatorTest` (11), `UsageReportExporterTest` (6), `UsageStatisticsServiceImplTest` (24: main flow per grouping and report type, module filter, A1 incl. compliance reviewer and blank actor, A2 `EMPTY`, `INCOMPLETE` and all days unread, A3 per field with the hint, A4, mandatory audit failing, CSV/JSON export, export failure), `AuditTrailUsageEventSourceTest` (9: whole period, day by day, day still too broad, mapped errors, Madrid day boundaries and DST), `UsageStatisticsRestControllerTest` (11, MockMvc), `UsageStatisticsIntegrationTest` (4, real C1 audit wiring); **common** `UsageStatisticsContractsTest` (6). `sescam-analytics` 95 tests, line coverage 96.3%; `sescam-server-app` 151 tests, 90.1%; `sescam-common` 83.5%.
+- [x] Design: contracts in `sescam-common` (`common.analytics`, see below), [design class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-design.puml) and [design sequence diagram](../diagrams/UC-ADM-05/uc-adm-05-sequence-design.puml) of the server; [client design class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-design-client.puml) and [client design sequence diagram](../diagrams/UC-ADM-05/uc-adm-05-sequence-design-client.puml).
+- [x] Implementation: **server** – `sescam-analytics` 1.1.0: `UsageStatisticsServiceImpl`, `UsageStatisticsRules`, `UsageModuleClassifier`, `UsageReportCalculator`, `UsageReportExporter`; `sescam-server-app`: `AuditTrailUsageEventSource`, `UsageStatisticsRestController`, `UsageStatisticsExceptionHandler`, `UsageStatisticsWiringConfig`. **Client** – `UsageStatisticsViewController` (`/statistics/usage`, linked from the audit page), `UsageStatisticsForm`, `UsageStatisticsApiClient`, `StatisticsClientException`, `statistics/usage.html`.
+- [x] Testing: **server** `UsageStatisticsRulesTest` (6), `UsageModuleClassifierTest` (35, real audit action names), `UsageReportCalculatorTest` (11), `UsageReportExporterTest` (6), `UsageStatisticsServiceImplTest` (24: main flow per grouping and report type, module filter, A1 incl. compliance reviewer and blank actor, A2 `EMPTY`, `INCOMPLETE` and all days unread, A3 per field with the hint, A4, mandatory audit failing, CSV/JSON export, export failure), `AuditTrailUsageEventSourceTest` (9: whole period, day by day, day still too broad, mapped errors, Madrid day boundaries and DST), `UsageStatisticsRestControllerTest` (11, MockMvc), `UsageStatisticsIntegrationTest` (4, real C1 audit wiring); **common** `UsageStatisticsContractsTest` (6). `sescam-analytics` 95 tests, line coverage 96.3%; `sescam-server-app` 151 tests, 90.1%; `sescam-common` 83.5%. **Client** `UsageStatisticsFormTest` (12), `UsageStatisticsApiClientTest` (13), `UsageStatisticsViewControllerTest` (17: A1 on every endpoint without server call, A2 without tables, `INCOMPLETE` warning, A3 client and server errors, A4 without partial figures, CSV/JSON download, export failure); `sescam-client-app` 380 tests, line coverage 94.3%.
 
 ## Contracts and Interfaces
 - **System:** sescam-analytics.
@@ -53,12 +53,12 @@
 - Data protection: the report has counts only (actions, distinct users, denials, failures); no patient ids, resource keys, values or details of the audit records leave C10, neither on screen nor in the export.
 
 ## Acceptance Criteria
-- [ ] Authorized administrators can generate global statistics and usage reports for a selected period.
-- [ ] Reports identify metrics, period, and filters used.
-- [ ] Empty or incomplete data coverage is communicated and not misrepresented.
-- [ ] Invalid requests and report-generation failures are clearly reported.
-- [ ] Unauthorized users cannot access global reporting data.
-- [ ] Export follows access-control and data-protection requirements.
+- [x] Authorized administrators can generate global statistics and usage reports for a selected period.
+- [x] Reports identify metrics, period, and filters used.
+- [x] Empty or incomplete data coverage is communicated and not misrepresented. *`EMPTY` shows a message and no figures; `INCOMPLETE` lists the days that could not be read.*
+- [x] Invalid requests and report-generation failures are clearly reported. *A3 names the fields and how to narrow the request; A4 shows no partial figures.*
+- [x] Unauthorized users cannot access global reporting data. *Refused by the client before any call and by the server before reading the audit trail (`canViewUsageStatistics`, needs the C1 owner's approval).*
+- [x] Export follows access-control and data-protection requirements. *Same role check, mandatory `USAGE_STATISTICS_EXPORTED` audit; the file has counts only.*
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).

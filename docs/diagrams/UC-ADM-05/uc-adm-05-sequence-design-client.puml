@@ -1,0 +1,54 @@
+@startuml uc-adm-05-sequence-design-client
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+title UC-ADM-05: Design Sequence Diagram - client (main flow, A1-A4, export)
+
+actor "System Administrator" as Adm
+participant "statistics/usage.html" as Page
+participant "UsageStatisticsViewController" as VC
+participant "UsageStatisticsForm" as F
+participant "UsageStatisticsApiClient" as API
+participant "server-app\n/api/v1/usage-statistics" as SRV
+
+Adm -> VC : GET /statistics/usage [X-Actor-Id, X-Actor-Role]
+alt A1. not a System Administrator
+  VC -> Page : "Global statistics are only available\nto system administrators" (no server call)
+else administrator
+  VC -> Page : form (defaults: SYSTEM_ACTIVITY,\nlast 7 days, grouping DAY)
+end
+
+Adm -> VC : GET /statistics/usage/report?reportType&fromDate&toDate&grouping&module
+VC -> F : validate(today)
+alt A3. invalid or longer than 31 days
+  VC -> Page : field errors + narrowing hint (no server call)
+else valid
+  VC -> F : toRequest(actorId, actorRole)
+  VC -> API : generate(UsageReportRequestDTO)
+  API -> SRV : GET /api/v1/usage-statistics
+  alt 200
+    SRV --> API : UsageReportDTO
+    API --> VC : report
+    alt status EMPTY (A2)
+      VC -> Page : "No activity was recorded for the\nselected period and filters." (no tables)
+    else INCOMPLETE
+      VC -> Page : warning + coverage notes,\nmetrics and breakdown
+    else COMPLETE
+      VC -> Page : period, filters, metrics and breakdown\n+ export CSV / JSON
+    end
+  else 403 / 400 / 503 / unreachable
+    API --> VC : StatisticsClientException(kind)
+    VC -> Page : access denied / server field errors /\n"The report could not be generated.\nNo partial figures are shown." (A4)
+  end
+end
+
+Adm -> VC : GET /statistics/usage/export?...&format=CSV
+VC -> F : validate(today)
+VC -> API : export(request, CSV)
+API -> SRV : GET /api/v1/usage-statistics/export
+SRV --> API : ExportedReportDTO
+alt export failed or empty file
+  VC -> Page : "The report could not be exported.\nNo file was produced."
+else
+  VC --> Adm : file download (Content-Disposition: attachment)
+end
+@enduml
