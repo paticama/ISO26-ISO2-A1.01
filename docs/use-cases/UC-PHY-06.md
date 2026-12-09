@@ -31,7 +31,7 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify metrics computation (waiting times, utilization, surveillance adherence).
-- [x] Analysis: [analysis class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-analysis.puml) (C10 owns no entity and only reads: orders and their tracking history and surveillance plans in C4, bookings in C5, room capacity in C3, audit in C1) and communication diagrams ([normal](../diagrams/UC-PHY-06/uc-phy-06-comm-normal.puml), [3a, no data](../diagrams/UC-PHY-06/uc-phy-06-comm-alt.puml)).
+- [x] Analysis: [activity diagram](../diagrams/UC-PHY-06/uc-phy-06-activity.puml) (main flow and 3a), [analysis class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-analysis.puml) (C10 owns no entity and only reads: orders and their tracking history and surveillance plans in C4, bookings in C5, room capacity in C3, audit in C1) and communication diagrams ([normal](../diagrams/UC-PHY-06/uc-phy-06-comm-normal.puml), [3a, no data](../diagrams/UC-PHY-06/uc-phy-06-comm-alt.puml)).
 - [x] Design: query interface and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-06/uc-phy-06-sequence-design.puml).
 - [ ] Implementation: server slice (`sescam-analytics` 1.2.0 + `OperationalMetricsRestController`, `GET /api/v1/analytics/order-metrics` and `/export`) done; client slice pending.
 - [ ] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow (server done, JaCoCo: analytics module 96.6%, UC-PHY-06 server classes 99.5%; client pending).
