@@ -3,6 +3,7 @@ skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 8
 skinparam classAttributeIconSize 0
+set separator none
 
 title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nDesign Class Diagram (server)
 
