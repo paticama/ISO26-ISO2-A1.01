@@ -81,7 +81,7 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>sescam-analytics</artifactId>
             <!-- module version (ADR-016), not the build version managed in the parent -->
-            <version>1.0.0</version>
+            <version>1.2.0</version>
         </dependency>
     </dependencies>
 
