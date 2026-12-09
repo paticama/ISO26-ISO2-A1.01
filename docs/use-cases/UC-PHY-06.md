@@ -32,9 +32,9 @@
 ## RADIT Disciplines
 - [x] Requirements: Specify metrics computation (waiting times, utilization, surveillance adherence).
 - [x] Analysis: [activity diagram](../diagrams/UC-PHY-06/uc-phy-06-activity.puml) (main flow and 3a), [analysis class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-analysis.puml) (C10 owns no entity and only reads: orders and their tracking history and surveillance plans in C4, bookings in C5, room capacity in C3, audit in C1) and communication diagrams ([normal](../diagrams/UC-PHY-06/uc-phy-06-comm-normal.puml), [3a, no data](../diagrams/UC-PHY-06/uc-phy-06-comm-alt.puml)).
-- [x] Design: query interface and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-06/uc-phy-06-sequence-design.puml).
-- [ ] Implementation: server slice (`sescam-analytics` 1.2.0 + `OperationalMetricsRestController`, `GET /api/v1/analytics/order-metrics` and `/export`) done; client slice pending.
-- [ ] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow (server done, JaCoCo: analytics module 96.6%, UC-PHY-06 server classes 99.5%; client pending).
+- [x] Design: query interface and DTOs in `sescam-common` (see Contracts below); server [design class diagram](../diagrams/UC-PHY-06/uc-phy-06-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-06/uc-phy-06-sequence-design.puml); client [design class diagram](../diagrams/UC-PHY-06/uc-phy-06-client-class-design.puml) and [sequence diagram](../diagrams/UC-PHY-06/uc-phy-06-client-sequence-design.puml).
+- [x] Implementation: server slice (`sescam-analytics` 1.2.0 + `OperationalMetricsRestController`, `GET /api/v1/analytics/order-metrics` and `/export`) and client slice (`sescam-client-app`: `/analytics/order-metrics` with summary cards, waiting times, charts per modality and per room, follow-up adherence, empty state and CSV/JSON download).
+- [x] Testing: JUnit 5 + Mockito, one test per acceptance criterion and per alternative flow, JaCoCo ≥ 80% (analytics module 96.6%, UC-PHY-06 server classes 99.5%, client classes 99%).
 
 ## Contracts and Interfaces
 - `Metrics interface:` `com.sescam.radiodiagnostics.common.analytics.OperationalMetricsService` (C10): `consultOrderMetrics(MetricsFilterDTO)` and `exportOrderMetrics(MetricsFilterDTO, ReportExportFormat)` (CSV or JSON summary, aggregated values only). Only physicians (`AccessControlService.canOrderProcedures`, the same rule as UC-PHY-01, so no change in C1), and only over the orders and plans they prescribed. Every consultation, refusal and export is audited.
@@ -50,7 +50,7 @@
 
 ## Acceptance Criteria
 - [x] Metrics calculated correctly across specified date ranges and modalities (`OrderMetricsCalculatorTest`, `OperationalMetricsRestControllerTest`).
-- [ ] Empty state handled gracefully when no records match filter criteria (server: `OperationalMetricsServiceImplTest`, `OperationalMetricsRestControllerTest`; client view pending).
+- [x] Empty state handled gracefully when no records match filter criteria (`OperationalMetricsServiceImplTest`, `OperationalMetricsRestControllerTest`, `OperationalMetricsViewControllerTest`).
 
 ## Decisions (DECISIONS.md)
 - Complies with **ADR-003** and **ADR-009** (Product Quality).
