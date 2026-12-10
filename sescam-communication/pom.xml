@@ -1,24 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
-                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
-
     <parent>
         <groupId>com.sescam.radiodiagnostics</groupId>
         <artifactId>sescam-parent</artifactId>
         <version>0.4.0-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
-
     <artifactId>sescam-communication</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
-
     <name>SESCAM Communication Module (C8)</name>
-    <description>C8 domain module: automated patient notifications and reminders (UC-PAT-03)</description>
-
+    <description>C8 domain module: notifications, patient incidents, and satisfaction surveys (UC-PAT-06)</description>
     <dependencies>
         <dependency>
             <groupId>${project.groupId}</groupId>
