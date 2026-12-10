@@ -28,16 +28,12 @@ public class PatientSurveyWiringConfig {
     @Bean public SurveyRules surveyRules() { return new SurveyRules(); }
     @Bean public SurveyService surveyService(SurveyRepository repository, ExecutedProcedureSurveyGateway gateway,
             AccessControlService access, AuditService audit, SurveyRules rules, CatalogueService catalogue) {
-        // Both keys are managed through UC-ADM-01. Missing/unavailable parameters retain safe defaults.
         int answerWindowDays = readPositiveInt(catalogue, "survey.answer.window.days", 30);
         List<SurveyQuestionDTO> questions = readQuestions(catalogue);
         return new SurveyServiceImpl(repository, gateway, access, audit, questions, answerWindowDays, rules, Clock.systemUTC());
     }
 
-    /**
-     * Configure questions as semicolon-separated records:
-     * {@code id|prompt|required|minRating|maxRating}. A malformed value never disables survey validation.
-     */
+    /** Configure as semicolon-separated records: {@code id|prompt|required|minRating|maxRating}. */
     private static List<SurveyQuestionDTO> readQuestions(CatalogueService catalogue) {
         String configured = readParameter(catalogue, "survey.questions");
         if (configured == null || configured.isBlank()) return DEFAULT_QUESTIONS;
@@ -48,11 +44,17 @@ public class PatientSurveyWiringConfig {
                         if (fields.length != 5 || fields[0].isBlank() || fields[1].isBlank()) {
                             throw new IllegalArgumentException("Invalid survey.questions entry");
                         }
+                        String required = fields[2].trim();
+                        if (!required.equalsIgnoreCase("true") && !required.equalsIgnoreCase("false")) {
+                            throw new IllegalArgumentException("Invalid required flag");
+                        }
                         int min = Integer.parseInt(fields[3].trim());
                         int max = Integer.parseInt(fields[4].trim());
-                        if (min > max) throw new IllegalArgumentException("Invalid rating range");
+                        if (min < 1 || max > 5 || min > max) {
+                            throw new IllegalArgumentException("Rating limits must be within 1..5");
+                        }
                         return new SurveyQuestionDTO(fields[0].trim(), fields[1].trim(),
-                                Boolean.parseBoolean(fields[2].trim()), min, max);
+                                Boolean.parseBoolean(required), min, max);
                     }).toList();
             if (parsed.isEmpty() || parsed.stream().map(SurveyQuestionDTO::questionId).distinct().count() != parsed.size()) {
                 return DEFAULT_QUESTIONS;

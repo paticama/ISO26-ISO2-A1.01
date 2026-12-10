@@ -35,8 +35,15 @@ public final class SurveyServiceImpl implements SurveyService {
         this.procedureGateway = Objects.requireNonNull(procedureGateway);
         this.access = Objects.requireNonNull(access);
         this.audit = Objects.requireNonNull(audit);
-        this.questions = List.copyOf(questions);
+        this.questions = List.copyOf(Objects.requireNonNull(questions));
         if (answerWindowDays < 1) throw new IllegalArgumentException("answerWindowDays must be positive");
+        if (this.questions.isEmpty() || this.questions.stream().anyMatch(Objects::isNull)
+                || this.questions.stream().anyMatch(q -> q.questionId() == null || q.questionId().isBlank()
+                || q.prompt() == null || q.prompt().isBlank() || q.minRating() < 1
+                || q.maxRating() > 5 || q.minRating() > q.maxRating())
+                || this.questions.stream().map(SurveyQuestionDTO::questionId).distinct().count() != this.questions.size()) {
+            throw new IllegalArgumentException("Questionnaire must contain unique questions with valid prompts and 1..5 rating bounds");
+        }
         this.answerWindowDays = answerWindowDays;
         this.rules = Objects.requireNonNull(rules);
         this.clock = Objects.requireNonNull(clock);
@@ -45,10 +52,9 @@ public final class SurveyServiceImpl implements SurveyService {
     @Override public List<SurveyProcedureDTO> listPendingSurveys(String actorId, String actorRole) {
         authorizePatient(actorId, actorRole);
         String patient = actorId.trim();
-        // Audit must succeed before querying clinical history, not merely before returning it.
         record("PATIENT_SURVEYS_LISTED", patient, "pending survey list requested");
         return procedureGateway.listExecutedProcedures(patient, actorRole).stream()
-                .filter(p -> withinWindow(p.executedAt()))
+                .filter(p -> p != null && !blank(p.procedureId()) && withinWindow(p.executedAt()))
                 .filter(p -> repository.findByProcedureId(p.procedureId()).isEmpty())
                 .sorted(Comparator.comparing(SurveyProcedureDTO::executedAt).reversed()).toList();
     }
@@ -75,7 +81,6 @@ public final class SurveyServiceImpl implements SurveyService {
         Instant now = clock.instant();
         Survey response = new Survey("SUR-" + UUID.randomUUID(), patient, procedure.procedureId(),
                 request.ratings(), request.comment() == null || request.comment().isBlank() ? null : request.comment().trim(), now);
-        // Record the change before persistence: an audit outage must not silently commit untraceable clinical data.
         record("PATIENT_SURVEY_SUBMITTED", patient, "procedure=" + procedure.procedureId());
         try {
             return repository.save(response).toDTO();
@@ -94,7 +99,6 @@ public final class SurveyServiceImpl implements SurveyService {
             auditBestEffort("PATIENT_SURVEY_AGGREGATION_ACCESS_DENIED", actorId, "role=" + actorRole);
             throw new SurveyAccessDeniedException("Role is not allowed to view aggregated survey results.");
         }
-        // Restrict access to aggregated data and log the authorized read before touching response records.
         record("PATIENT_SURVEY_AGGREGATES_VIEWED", actorId.trim(), "aggregated results requested");
         List<Survey> all = repository.findAll();
         Map<String, SurveyAggregateDTO.QuestionAggregateDTO> aggregates = new LinkedHashMap<>();
@@ -118,7 +122,7 @@ public final class SurveyServiceImpl implements SurveyService {
             throw new SurveyNotAvailableException("Survey is not available for this procedure.");
         }
         SurveyProcedureDTO procedure = procedureGateway.listExecutedProcedures(patient, role).stream()
-                .filter(p -> p.procedureId().equals(procedureId.trim())).findFirst().orElseThrow(() -> {
+                .filter(p -> p != null && procedureId.trim().equals(p.procedureId())).findFirst().orElseThrow(() -> {
                     auditBestEffort("PATIENT_SURVEY_NOT_AVAILABLE", patient, "procedure=" + procedureId);
                     return new SurveyNotAvailableException("Survey is not available for this procedure.");
                 });

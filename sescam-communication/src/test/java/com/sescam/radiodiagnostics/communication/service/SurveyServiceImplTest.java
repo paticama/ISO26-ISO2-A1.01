@@ -99,6 +99,14 @@ class SurveyServiceImplTest {
         assertThrows(IllegalStateException.class, () -> service.listPendingSurveys("PAT-1", "PATIENT"));
         verify(procedures, never()).listExecutedProcedures("PAT-1", "PATIENT");
     }
+    @Test void rejectsMalformedQuestionnaireAtConstruction() {
+        assertThrows(IllegalArgumentException.class, () -> new SurveyServiceImpl(repository, procedures, access, audit,
+                List.of(new SurveyQuestionDTO("q", "", true, 1, 5)), 30, new SurveyRules(), Clock.fixed(NOW, ZoneOffset.UTC)));
+        assertThrows(IllegalArgumentException.class, () -> new SurveyServiceImpl(repository, procedures, access, audit,
+                List.of(questions.get(0), questions.get(0)), 30, new SurveyRules(), Clock.fixed(NOW, ZoneOffset.UTC)));
+        assertThrows(IllegalArgumentException.class, () -> new SurveyServiceImpl(repository, procedures, access, audit,
+                questions, 0, new SurveyRules(), Clock.fixed(NOW, ZoneOffset.UTC)));
+    }
     @Test void unauthorizedAnalyticsRoleRejected() {
         when(access.canGenerateOperationalReports("X", "PATIENT")).thenReturn(false);
         when(access.canViewUsageStatistics("X", "PATIENT")).thenReturn(false);
