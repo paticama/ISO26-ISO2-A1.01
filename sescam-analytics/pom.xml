@@ -17,7 +17,7 @@
     <packaging>jar</packaging>
 
     <name>SESCAM Analytics Module (C10)</name>
-    <description>C10 domain module: operational reporting and analytics (UC-AAD-06, UC-PHY-06)</description>
+    <description>C10 domain module: operational reporting and analytics (UC-AAD-06, UC-ADM-05, UC-PHY-06)</description>
 
     <dependencies>
         <dependency>

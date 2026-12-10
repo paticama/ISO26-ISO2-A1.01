@@ -1,0 +1,36 @@
+@startuml uc-adm-05-comm-alt-a2
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nCommunication Diagram - Alternative Flow A2: No Data for the Period
+
+actor ":SystemAdministrator" as adm
+boundary ":UsageStatisticsUI" as ui
+control ":UsageStatisticsController" as ctrl
+control ":UsageStatisticsService" as srv
+control ":UsageEventSource (C1 audit trail)" as src
+control ":UsageReportCalculator" as calc
+entity ":UsageReport" as rep
+control ":AuditService (C1)" as audit
+
+adm -- ui : 1: generate() >\n< 10: showNoActivity(period, filters)
+
+ui -- ctrl : 2: GET usage-statistics >\n< 9: HTTP 200 (status EMPTY)
+
+ctrl -- srv : 3: generateUsageReport(request) >
+
+srv -- src : 4: readEvents(from, to) -> [no matching events] >
+
+srv -- calc : 5: calculate(events, request) >
+
+calc -- rep : 6: create(EMPTY, metrics = [], breakdown = []) >
+
+srv -- audit : 7: recordEvent(USAGE_STATISTICS_GENERATED, status EMPTY) >
+
+note bottom of rep
+  No zeros are shown as if they were figures:
+  the client says that no activity was recorded
+  for the selected period and filters.
+end note
+@enduml

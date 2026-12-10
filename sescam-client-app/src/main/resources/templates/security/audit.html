@@ -33,6 +33,7 @@
 <header>
     <h1>Audit and compliance</h1>
     <span class="hint">Audit records are read only. Every search is itself recorded.</span>
+    <a th:href="@{/statistics/usage}" id="usage-statistics-link">Usage statistics</a>
 </header>
 <main>
     <form id="audit-form" method="get" th:action="@{/security/audit/search}" th:object="${form}">

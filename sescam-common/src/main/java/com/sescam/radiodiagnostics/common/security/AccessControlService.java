@@ -111,4 +111,18 @@ public interface AccessControlService {
     default boolean canGenerateOperationalReports(String actorId, String role) {
         return canManageBookings(actorId, role);
     }
+
+    /**
+     * UC-ADM-05: only System Administrators may generate and export global usage statistics. The role names are the
+     * administrator roles of the audit access policy (UC-ADM-03), compared whole after trimming and ignoring case,
+     * never by substring (#184). Compliance reviewers can search the audit trail but not these statistics.
+     * Needs the C1 owner's approval.
+     */
+    default boolean canViewUsageStatistics(String actorId, String role) {
+        if (actorId == null || actorId.isBlank() || role == null) {
+            return false;
+        }
+        String r = role.trim().toUpperCase(java.util.Locale.ROOT);
+        return r.equals("SYSTEM_ADMINISTRATOR") || r.equals("ADMINISTRATOR") || r.equals("ADMIN");
+    }
 }
