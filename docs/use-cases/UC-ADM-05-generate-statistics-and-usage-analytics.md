@@ -1,11 +1,11 @@
-# UC-ADM-05 – Generate Statistics & Usage Analytics (C10 v1.1.0)
+# UC-ADM-05 – Generate Statistics & Usage Analytics (C10 v1.2.0)
 
 ## Use Case
 - **UC:** `UC-ADM-05`
 - **RF:** `FR-ADM-22`, `FR-ADM-23`, `FR-ADM-24`, `FR-ADM-25`, `FR-ADM-26`
 - **Phase:** Late Construction
 - **Iteration:** 4
-- **Module:** `sescam-analytics` (C10, v1.1.0)
+- **Module:** `sescam-analytics` (C10, v1.2.0; planned as 1.1.0, see Dependency)
 - **Priority:** Low
 - **Minutes:** [Meeting #4 Minutes](https://github.com/paticama/ISO26-ISO2-A1.01/wiki/Minutes-of-meetings#meeting-4-extraordinary-meeting--requisites-and-use-cases-restructuring)
 - **GitHub Issue:** [#65](https://github.com/paticama/ISO26-ISO2-A1.01/issues/65)
@@ -33,7 +33,7 @@
 - [x] Requirements
 - [x] Analysis: [activity diagram](../diagrams/UC-ADM-05/uc-adm-05-activity.puml) (client/server swimlanes, main flow + A1–A4), [analysis class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-analysis.puml) and communication diagrams of the [normal flow](../diagrams/UC-ADM-05/uc-adm-05-comm-normal.puml), [A1](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a1.puml), [A2](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a2.puml), [A3](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a3.puml) and [A4](../diagrams/UC-ADM-05/uc-adm-05-comm-alt-a4.puml). Each diagram has its rendered `.png` next to the `.puml`. `UsageReport` belongs to C10 and is calculated on each request (not stored); the audit trail of C1 is only read.
 - [x] Design: contracts in `sescam-common` (`common.analytics`, see below), [design class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-design.puml) and [design sequence diagram](../diagrams/UC-ADM-05/uc-adm-05-sequence-design.puml) of the server; [client design class diagram](../diagrams/UC-ADM-05/uc-adm-05-class-design-client.puml) and [client design sequence diagram](../diagrams/UC-ADM-05/uc-adm-05-sequence-design-client.puml).
-- [x] Implementation: **server** – `sescam-analytics` 1.1.0: `UsageStatisticsServiceImpl`, `UsageStatisticsRules`, `UsageModuleClassifier`, `UsageReportCalculator`, `UsageReportExporter`; `sescam-server-app`: `AuditTrailUsageEventSource`, `UsageStatisticsRestController`, `UsageStatisticsExceptionHandler`, `UsageStatisticsWiringConfig`. **Client** – `UsageStatisticsViewController` (`/statistics/usage`, linked from the audit page), `UsageStatisticsForm`, `UsageStatisticsApiClient`, `StatisticsClientException`, `statistics/usage.html`.
+- [x] Implementation: **server** – `sescam-analytics` 1.2.0 (see the version note): `UsageStatisticsServiceImpl`, `UsageStatisticsRules`, `UsageModuleClassifier`, `UsageReportCalculator`, `UsageReportExporter`; `sescam-server-app`: `AuditTrailUsageEventSource`, `UsageStatisticsRestController`, `UsageStatisticsExceptionHandler`, `UsageStatisticsWiringConfig`. **Client** – `UsageStatisticsViewController` (`/statistics/usage`, linked from the audit page), `UsageStatisticsForm`, `UsageStatisticsApiClient`, `StatisticsClientException`, `statistics/usage.html`.
 - [x] Testing: **server** `UsageStatisticsRulesTest` (6), `UsageModuleClassifierTest` (35, real audit action names), `UsageReportCalculatorTest` (11), `UsageReportExporterTest` (6), `UsageStatisticsServiceImplTest` (24: main flow per grouping and report type, module filter, A1 incl. compliance reviewer and blank actor, A2 `EMPTY`, `INCOMPLETE` and all days unread, A3 per field with the hint, A4, mandatory audit failing, CSV/JSON export, export failure), `AuditTrailUsageEventSourceTest` (9: whole period, day by day, day still too broad, mapped errors, Madrid day boundaries and DST), `UsageStatisticsRestControllerTest` (11, MockMvc), `UsageStatisticsIntegrationTest` (4, real C1 audit wiring); **common** `UsageStatisticsContractsTest` (6). `sescam-analytics` 95 tests, line coverage 96.3%; `sescam-server-app` 151 tests, 90.1%; `sescam-common` 83.5%. **Client** `UsageStatisticsFormTest` (12), `UsageStatisticsApiClientTest` (13), `UsageStatisticsViewControllerTest` (17: A1 on every endpoint without server call, A2 without tables, `INCOMPLETE` warning, A3 client and server errors, A4 without partial figures, CSV/JSON download, export failure); `sescam-client-app` 380 tests, line coverage 94.3%.
 
 ## Contracts and Interfaces
@@ -67,7 +67,7 @@
   - *Available reports:* system activity, access denials and failed operations, grouped by day, module or action, with an optional module filter (FR-ADM-22..26).
   - *Limits:* at most 31 days per report (the audit search limit of UC-ADM-03); a day with more than 500 events is reported as not read (`INCOMPLETE`) instead of failing the report. Each audit search is itself audited by C1 (`AUDIT_RECORDS_QUERIED`), so the day-by-day fallback adds up to 31 such entries, which appear as SECURITY activity. If more volume is needed, C1 could offer an aggregate count method (C1 owner's decision).
   - *Exporter:* ADM-05 has its own CSV/JSON exporter because `ReportExporterGateway` of UC-AAD-06 takes an `OperationalReportDTO`; the two could share a generic exporter later (C10 owner and UC-AAD-06 author).
-- **Dependency:** `sescam-analytics` 1.0.0 is created by UC-AAD-06 (#229); this branch starts from it and takes the module to 1.1.0.
+- **Dependency:** `sescam-analytics` 1.0.0 is created by UC-AAD-06 (#229); ADM-05 was planned as 1.1.0. **Version note:** UC-PHY-06 (#241, #242) reached `develop` first with 1.2.0, so ADM-05 is delivered in `sescam-analytics` **1.2.0** together with PHY-06 instead of a separate 1.1.0 release (merge order; no 1.3.0 before the feature freeze). Both slices of ADM-05 reached `develop` through #234 (#235 was merged into the server branch).
 
 ## Effort Estimation
 - **Estimated effort without AI:** 10 hours
