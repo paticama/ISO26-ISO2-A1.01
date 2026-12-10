@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -50,6 +49,18 @@ public final class SurveyServiceImpl implements SurveyService {
                 .filter(p -> withinWindow(p.executedAt()))
                 .filter(p -> repository.findByProcedureId(p.procedureId()).isEmpty())
                 .sorted(Comparator.comparing(SurveyProcedureDTO::executedAt).reversed()).toList();
+        // Clinical results are not returned unless their access has been recorded successfully.
+        record("PATIENT_SURVEYS_LISTED", patient, "count=" + pending.size());
+        return pending;
+    }
+
+    @Override public List<SurveyProcedureDTO> listPendingSurveys(String actorId, String actorRole) {
+        authorizePatient(actorId, actorRole);
+        String patient = actorId.trim();
+        List<SurveyProcedureDTO> pending = procedureGateway.listExecutedProcedures(patient, actorRole).stream()
+                .filter(p -> withinWindow(p.executedAt()))
+                .filter(p -> repository.findByProcedureId(p.procedureId()).isEmpty())
+                .sorted(Comparator.comparing(SurveyProcedureDTO::executedAt).reversed()).toList();
         record("PATIENT_SURVEYS_LISTED", patient, "count=" + pending.size());
         return pending;
     }
@@ -72,16 +83,19 @@ public final class SurveyServiceImpl implements SurveyService {
             throw new InvalidSurveyAnswersException("Required or valid answers are missing.", invalid);
         }
         Instant now = clock.instant();
-        Survey saved;
+        Survey response = new Survey("SUR-" + UUID.randomUUID(), patient, procedure.procedureId(),
+                request.ratings(), request.comment() == null || request.comment().isBlank() ? null : request.comment().trim(), now);
+        // Record access/change before persistence: an audit outage must not silently commit untraceable clinical data.
+        record("PATIENT_SURVEY_SUBMITTED", patient, "procedure=" + procedure.procedureId());
         try {
-            saved = repository.save(new Survey("SUR-" + UUID.randomUUID(), patient, procedure.procedureId(),
-                    request.ratings(), request.comment() == null || request.comment().isBlank() ? null : request.comment().trim(), now));
+            return repository.save(response).toDTO();
         } catch (IllegalStateException duplicate) {
             auditBestEffort("PATIENT_SURVEY_DUPLICATE_REJECTED", patient, "procedure=" + procedure.procedureId());
             throw new SurveyAlreadySubmittedException("This procedure's survey has already been submitted.");
+        } catch (RuntimeException failure) {
+            auditBestEffort("PATIENT_SURVEY_SUBMISSION_FAILED", patient, "procedure=" + procedure.procedureId());
+            throw failure;
         }
-        record("PATIENT_SURVEY_SUBMITTED", patient, "procedure=" + procedure.procedureId());
-        return saved.toDTO();
     }
 
     @Override public SurveyAggregateDTO getAggregatedResults(String actorId, String actorRole) {
@@ -113,8 +127,10 @@ public final class SurveyServiceImpl implements SurveyService {
             throw new SurveyNotAvailableException("Survey is not available for this procedure.");
         }
         SurveyProcedureDTO procedure = procedureGateway.listExecutedProcedures(patient, role).stream()
-                .filter(p -> p.procedureId().equals(procedureId.trim())).findFirst().orElseThrow(() ->
-                        new SurveyNotAvailableException("Survey is not available for this procedure."));
+                .filter(p -> p.procedureId().equals(procedureId.trim())).findFirst().orElseThrow(() -> {
+                    auditBestEffort("PATIENT_SURVEY_NOT_AVAILABLE", patient, "procedure=" + procedureId);
+                    return new SurveyNotAvailableException("Survey is not available for this procedure.");
+                });
         if (repository.findByProcedureId(procedure.procedureId()).isPresent()) {
             auditBestEffort("PATIENT_SURVEY_DUPLICATE_REJECTED", patient, "procedure=" + procedure.procedureId());
             throw new SurveyAlreadySubmittedException("This procedure's survey has already been submitted.");
@@ -127,8 +143,9 @@ public final class SurveyServiceImpl implements SurveyService {
     }
 
     private boolean withinWindow(Instant executedAt) {
-        return executedAt != null && !executedAt.isAfter(clock.instant())
-                && !executedAt.isBefore(clock.instant().minus(Duration.ofDays(answerWindowDays)));
+        Instant now = clock.instant();
+        return executedAt != null && !executedAt.isAfter(now)
+                && !executedAt.isBefore(now.minus(Duration.ofDays(answerWindowDays)));
     }
     private void authorizePatient(String actorId, String role) {
         if (blank(actorId) || !access.canManageOwnAppointments(actorId, role)) {

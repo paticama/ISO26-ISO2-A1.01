@@ -3,7 +3,6 @@ package com.sescam.radiodiagnostics.communication.service;
 import com.sescam.radiodiagnostics.common.communication.*;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
-import com.sescam.radiodiagnostics.communication.domain.Survey;
 import com.sescam.radiodiagnostics.communication.internal.SurveyRules;
 import com.sescam.radiodiagnostics.communication.repository.InMemorySurveyRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,6 +43,10 @@ class SurveyServiceImplTest {
                 .map(SurveyProcedureDTO::procedureId).toList());
         verify(audit).recordEvent(argThat(e -> e.action().equals("PATIENT_SURVEYS_LISTED")));
     }
+    @Test void noPendingSurveysReturnsEmptyList() {
+        when(procedures.listExecutedProcedures("PAT-1", "PATIENT")).thenReturn(List.of());
+        assertTrue(service.listPendingSurveys("PAT-1", "PATIENT").isEmpty());
+    }
     @Test void questionnaireRequiresPatientOwnAvailableProcedure() {
         assertEquals(questions, service.getQuestionnaire("EXE-1", "PAT-1", "PATIENT").questions());
         assertThrows(SurveyNotAvailableException.class, () -> service.getQuestionnaire("OTHER", "PAT-1", "PATIENT"));
@@ -73,12 +76,20 @@ class SurveyServiceImplTest {
         assertEquals(4.0, result.questions().get("care").averageRating());
         assertEquals(1, result.commentsCount());
         assertFalse(result.toString().contains("PAT-1"));
+        assertFalse(result.toString().contains("EXE-1"));
     }
     @Test void roleCheckAndMandatoryAuditFailuresPreventClinicalDataRead() {
         when(access.canManageOwnAppointments("PAT-1", "PHYSICIAN")).thenReturn(false);
         assertThrows(SurveyAccessDeniedException.class, () -> service.listPendingSurveys("PAT-1", "PHYSICIAN"));
         doThrow(new IllegalStateException("audit unavailable")).when(audit).recordEvent(argThat(e -> e.action().equals("PATIENT_SURVEYS_LISTED")));
         assertThrows(IllegalStateException.class, () -> service.listPendingSurveys("PAT-1", "PATIENT"));
+    }
+    @Test void failedSubmissionAuditDoesNotPersistSurvey() {
+        doThrow(new IllegalStateException("audit unavailable")).when(audit)
+                .recordEvent(argThat(e -> e.action().equals("PATIENT_SURVEY_SUBMITTED")));
+        assertThrows(IllegalStateException.class, () -> service.submitSurvey(
+                new SubmitSurveyDTO("EXE-1", Map.of("care", 4), null, "PAT-1", "PATIENT")));
+        assertTrue(repository.findAll().isEmpty());
     }
     @Test void unauthorizedAnalyticsRoleRejected() {
         when(access.canGenerateOperationalReports("X", "PATIENT")).thenReturn(false);

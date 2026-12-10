@@ -1,5 +1,6 @@
 package com.sescam.radiodiagnostics.server.communication;
 
+import com.sescam.radiodiagnostics.common.catalogue.CatalogueService;
 import com.sescam.radiodiagnostics.common.communication.*;
 import com.sescam.radiodiagnostics.common.diagnostics.PatientHistoryService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
@@ -15,18 +16,67 @@ import java.util.List;
 
 @Configuration
 public class PatientSurveyWiringConfig {
+    private static final List<SurveyQuestionDTO> DEFAULT_QUESTIONS = List.of(
+            new SurveyQuestionDTO("overall", "How would you rate your overall experience?", true, 1, 5),
+            new SurveyQuestionDTO("staff", "How would you rate the care received?", true, 1, 5),
+            new SurveyQuestionDTO("waiting", "How would you rate the waiting time?", true, 1, 5));
+
     @Bean public SurveyRepository surveyRepository() { return new InMemorySurveyRepository(); }
     @Bean public ExecutedProcedureSurveyGateway executedProcedureSurveyGateway(PatientHistoryService history) {
         return new ExecutedProcedureSurveyGatewayAdapter(history);
     }
     @Bean public SurveyRules surveyRules() { return new SurveyRules(); }
     @Bean public SurveyService surveyService(SurveyRepository repository, ExecutedProcedureSurveyGateway gateway,
-            AccessControlService access, AuditService audit, SurveyRules rules) {
-        // UC-ADM-01 may override these defaults once the survey configuration parameters are provisioned.
-        List<SurveyQuestionDTO> questions = List.of(
-                new SurveyQuestionDTO("overall", "How would you rate your overall experience?", true, 1, 5),
-                new SurveyQuestionDTO("staff", "How would you rate the care received?", true, 1, 5),
-                new SurveyQuestionDTO("waiting", "How would you rate the waiting time?", true, 1, 5));
-        return new SurveyServiceImpl(repository, gateway, access, audit, questions, 30, rules, Clock.systemUTC());
+            AccessControlService access, AuditService audit, SurveyRules rules, CatalogueService catalogue) {
+        // Both keys are managed through UC-ADM-01. Missing/unavailable parameters retain safe defaults.
+        int answerWindowDays = readPositiveInt(catalogue, "survey.answer.window.days", 30);
+        List<SurveyQuestionDTO> questions = readQuestions(catalogue);
+        return new SurveyServiceImpl(repository, gateway, access, audit, questions, answerWindowDays, rules, Clock.systemUTC());
+    }
+
+    /**
+     * Configure questions as semicolon-separated records:
+     * {@code id|prompt|required|minRating|maxRating}. A malformed value never disables survey validation.
+     */
+    private static List<SurveyQuestionDTO> readQuestions(CatalogueService catalogue) {
+        String configured = readParameter(catalogue, "survey.questions");
+        if (configured == null || configured.isBlank()) return DEFAULT_QUESTIONS;
+        try {
+            List<SurveyQuestionDTO> parsed = java.util.Arrays.stream(configured.split(";"))
+                    .map(String::trim).filter(value -> !value.isEmpty()).map(value -> {
+                        String[] fields = value.split("\\|", -1);
+                        if (fields.length != 5 || fields[0].isBlank() || fields[1].isBlank()) {
+                            throw new IllegalArgumentException("Invalid survey.questions entry");
+                        }
+                        int min = Integer.parseInt(fields[3].trim());
+                        int max = Integer.parseInt(fields[4].trim());
+                        if (min > max) throw new IllegalArgumentException("Invalid rating range");
+                        return new SurveyQuestionDTO(fields[0].trim(), fields[1].trim(),
+                                Boolean.parseBoolean(fields[2].trim()), min, max);
+                    }).toList();
+            if (parsed.isEmpty() || parsed.stream().map(SurveyQuestionDTO::questionId).distinct().count() != parsed.size()) {
+                return DEFAULT_QUESTIONS;
+            }
+            return parsed;
+        } catch (RuntimeException invalidConfiguration) {
+            return DEFAULT_QUESTIONS;
+        }
+    }
+
+    private static int readPositiveInt(CatalogueService catalogue, String key, int fallback) {
+        try {
+            int value = Integer.parseInt(readParameter(catalogue, key));
+            return value > 0 ? value : fallback;
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    private static String readParameter(CatalogueService catalogue, String key) {
+        try {
+            return catalogue.getParameter(key, "communication-system", "ADMIN").currentValue();
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
     }
 }
