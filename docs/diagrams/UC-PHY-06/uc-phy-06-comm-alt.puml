@@ -1,0 +1,27 @@
+@startuml uc-phy-06-comm-alt
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nCommunication Diagram - 3a No data matching criteria (and refusals)
+
+actor ":Physician" as phy
+boundary ":OperationalMetricsView" as ui
+control ":OperationalMetricsRestController" as ctrl
+control ":OperationalMetricsServiceImpl" as srv
+control ":OrderMetricsCalculator" as calc
+control ":AuditService (C1)" as audit
+
+phy -- ui : 2: defineFilters() >\n< 3a.4: showEmptyState("No order records match the filters")
+ui -- ctrl : 2.1: GET /api/v1/analytics/order-metrics >\n< 3a.3: 200 {dataStatus: EMPTY, statusMessage: NO_DATA...}
+ctrl -- srv : 2.2: consultOrderMetrics(filter) >
+srv -- calc : 3a.1: calculate() > empty = true
+srv -- audit : 3a.2: recordEvent(ORDER_METRICS_CONSULTED, status=EMPTY) >
+
+note bottom
+  Other outcomes, all audited:
+  - not a physician: 403 UNAUTHORIZED_REPORT_ACCESS (ORDER_METRICS_ACCESS_DENIED)
+  - invalid filters: 400 INVALID_REPORT_FILTER + invalidFields (ORDER_METRICS_REJECTED)
+  - a source cannot be read: 503 SERVICE_UNAVAILABLE, no partial metrics (ORDER_METRICS_SOURCE_UNAVAILABLE)
+end note
+@enduml

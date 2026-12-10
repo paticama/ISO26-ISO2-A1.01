@@ -13,11 +13,11 @@
     </parent>
 
     <artifactId>sescam-analytics</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
 
     <name>SESCAM Analytics Module (C10)</name>
-    <description>C10 domain module: operational reporting and analytics (UC-AAD-06, UC-ADM-05)</description>
+    <description>C10 domain module: operational reporting and analytics (UC-AAD-06, UC-ADM-05, UC-PHY-06)</description>
 
     <dependencies>
         <dependency>

@@ -1,0 +1,41 @@
+@startuml uc-phy-06-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nDesign Sequence Diagram (client)
+
+actor Physician
+participant ":OperationalMetricsViewController" as ctrl
+participant ":OperationalMetricsForm" as form
+participant ":OperationalMetricsApiClient" as api
+participant ":OperationalMetricsRestController\n(server)" as srv
+participant "order-metrics.html" as view
+
+Physician -> ctrl : GET /analytics/order-metrics?fromDate&toDate&modality&examTypeCode&priority
+ctrl -> form : applyDefaults(today)
+ctrl -> form : validate()
+alt invalid filters
+  ctrl -> view : render(errors next to the fields)
+else valid
+  ctrl -> form : toFilter(actorId, actorRole)
+  ctrl -> api : consult(filter)
+  api -> srv : GET /api/v1/analytics/order-metrics (X-Actor-Id, X-Actor-Role)
+  alt 200 COMPLETE
+    srv --> api : OperationalMetricsDTO
+    ctrl -> view : render(cards, waiting times, charts, adherence)
+  else 200 EMPTY (3a)
+    srv --> api : OperationalMetricsDTO(dataStatus = EMPTY)
+    ctrl -> view : render(empty state)
+  else 400 / 403 / 503
+    srv --> api : {code, message, invalidFields}
+    api --> ctrl : OperationalMetricsClientException(kind)
+    ctrl -> view : render(failure message, field errors)
+  end
+end
+Physician -> ctrl : GET /analytics/order-metrics/export?...&format=CSV
+ctrl -> api : export(filter, format)
+api -> srv : GET /api/v1/analytics/order-metrics/export
+srv --> api : ExportedReportDTO
+ctrl --> Physician : file download (Content-Disposition: attachment)
+@enduml

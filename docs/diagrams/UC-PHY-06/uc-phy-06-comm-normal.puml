@@ -1,0 +1,26 @@
+@startuml uc-phy-06-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PHY-06: Consult Operational Metrics on Orders (C10 v1.2.0)\nCommunication Diagram - Main Success Scenario
+
+actor ":Physician" as phy
+boundary ":OperationalMetricsView" as ui
+control ":OperationalMetricsRestController" as ctrl
+control ":OperationalMetricsServiceImpl" as srv
+control ":AccessControlService (C1)" as acl
+control ":OrderMetricsDataGateway" as gw
+control ":OperationalDataGateway (C3)" as cap
+control ":OrderMetricsCalculator" as calc
+control ":AuditService (C1)" as audit
+
+phy -- ui : 1: openOperationalAnalytics() >\n2: defineFilters(dates, modality, procedure, priority) >\n< 4: renderCardsAndCharts()
+ui -- ctrl : 2.1: GET /api/v1/analytics/order-metrics >
+ctrl -- srv : 2.2: consultOrderMetrics(filter) >
+srv -- acl : 2.3: canOrderProcedures() >
+srv -- gw : 3: readOrdersOf(physician) >\n3.1: readFollowUpsOf(physician) >
+srv -- cap : 3.2: readScheduleCapacity(dates, modality) >
+srv -- calc : 3.3: calculate(criteria, orders, follow-ups, capacity, today) >
+srv -- audit : 3.4: recordEvent(ORDER_METRICS_CONSULTED) >
+@enduml
