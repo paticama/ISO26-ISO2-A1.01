@@ -45,30 +45,19 @@ public final class SurveyServiceImpl implements SurveyService {
     @Override public List<SurveyProcedureDTO> listPendingSurveys(String actorId, String actorRole) {
         authorizePatient(actorId, actorRole);
         String patient = actorId.trim();
-        List<SurveyProcedureDTO> pending = procedureGateway.listExecutedProcedures(patient, actorRole).stream()
+        // Audit must succeed before querying clinical history, not merely before returning it.
+        record("PATIENT_SURVEYS_LISTED", patient, "pending survey list requested");
+        return procedureGateway.listExecutedProcedures(patient, actorRole).stream()
                 .filter(p -> withinWindow(p.executedAt()))
                 .filter(p -> repository.findByProcedureId(p.procedureId()).isEmpty())
                 .sorted(Comparator.comparing(SurveyProcedureDTO::executedAt).reversed()).toList();
-        // Clinical results are not returned unless their access has been recorded successfully.
-        record("PATIENT_SURVEYS_LISTED", patient, "count=" + pending.size());
-        return pending;
-    }
-
-    @Override public List<SurveyProcedureDTO> listPendingSurveys(String actorId, String actorRole) {
-        authorizePatient(actorId, actorRole);
-        String patient = actorId.trim();
-        List<SurveyProcedureDTO> pending = procedureGateway.listExecutedProcedures(patient, actorRole).stream()
-                .filter(p -> withinWindow(p.executedAt()))
-                .filter(p -> repository.findByProcedureId(p.procedureId()).isEmpty())
-                .sorted(Comparator.comparing(SurveyProcedureDTO::executedAt).reversed()).toList();
-        record("PATIENT_SURVEYS_LISTED", patient, "count=" + pending.size());
-        return pending;
     }
 
     @Override public SurveyQuestionnaireDTO getQuestionnaire(String procedureId, String actorId, String actorRole) {
         authorizePatient(actorId, actorRole);
-        SurveyProcedureDTO procedure = requireOwnAvailable(procedureId, actorId.trim(), actorRole);
-        record("PATIENT_SURVEY_QUESTIONNAIRE_VIEWED", actorId.trim(), "procedure=" + procedure.procedureId());
+        String patient = actorId.trim();
+        record("PATIENT_SURVEY_QUESTIONNAIRE_VIEWED", patient, "procedure=" + procedureId);
+        requireOwnAvailable(procedureId, patient, actorRole);
         return new SurveyQuestionnaireDTO(questions, answerWindowDays);
     }
 
@@ -76,6 +65,7 @@ public final class SurveyServiceImpl implements SurveyService {
         Objects.requireNonNull(request, "request");
         authorizePatient(request.actorId(), request.actorRole());
         String patient = request.actorId().trim();
+        record("PATIENT_SURVEY_SUBMISSION_ATTEMPT", patient, "procedure=" + request.procedureId());
         SurveyProcedureDTO procedure = requireOwnAvailable(request.procedureId(), patient, request.actorRole());
         List<String> invalid = rules.invalidFields(request, questions);
         if (!invalid.isEmpty()) {
@@ -85,7 +75,7 @@ public final class SurveyServiceImpl implements SurveyService {
         Instant now = clock.instant();
         Survey response = new Survey("SUR-" + UUID.randomUUID(), patient, procedure.procedureId(),
                 request.ratings(), request.comment() == null || request.comment().isBlank() ? null : request.comment().trim(), now);
-        // Record access/change before persistence: an audit outage must not silently commit untraceable clinical data.
+        // Record the change before persistence: an audit outage must not silently commit untraceable clinical data.
         record("PATIENT_SURVEY_SUBMITTED", patient, "procedure=" + procedure.procedureId());
         try {
             return repository.save(response).toDTO();
@@ -104,6 +94,8 @@ public final class SurveyServiceImpl implements SurveyService {
             auditBestEffort("PATIENT_SURVEY_AGGREGATION_ACCESS_DENIED", actorId, "role=" + actorRole);
             throw new SurveyAccessDeniedException("Role is not allowed to view aggregated survey results.");
         }
+        // Restrict access to aggregated data and log the authorized read before touching response records.
+        record("PATIENT_SURVEY_AGGREGATES_VIEWED", actorId.trim(), "aggregated results requested");
         List<Survey> all = repository.findAll();
         Map<String, SurveyAggregateDTO.QuestionAggregateDTO> aggregates = new LinkedHashMap<>();
         for (SurveyQuestionDTO question : questions) {
@@ -116,7 +108,6 @@ public final class SurveyServiceImpl implements SurveyService {
             aggregates.put(question.questionId(), new SurveyAggregateDTO.QuestionAggregateDTO(count,
                     count == 0 ? 0.0 : (double) sum / count));
         }
-        record("PATIENT_SURVEY_AGGREGATES_VIEWED", actorId.trim(), "responseCount=" + all.size());
         return new SurveyAggregateDTO(all.size(), aggregates,
                 all.stream().filter(s -> s.getComment() != null && !s.getComment().isBlank()).count());
     }
@@ -147,17 +138,21 @@ public final class SurveyServiceImpl implements SurveyService {
         return executedAt != null && !executedAt.isAfter(now)
                 && !executedAt.isBefore(now.minus(Duration.ofDays(answerWindowDays)));
     }
+
     private void authorizePatient(String actorId, String role) {
         if (blank(actorId) || !access.canManageOwnAppointments(actorId, role)) {
             auditBestEffort("PATIENT_SURVEY_ACCESS_DENIED", actorId, "role=" + role);
             throw new SurveyAccessDeniedException("Only a patient may access their own surveys.");
         }
     }
+
     private void record(String action, String actor, String detail) {
         audit.recordEvent(new AuditEventDTO(action, actor, "patient-satisfaction-surveys", null, null, detail, clock.instant()));
     }
+
     private void auditBestEffort(String action, String actor, String detail) {
         try { record(action, blank(actor) ? "UNKNOWN" : actor.trim(), detail); } catch (RuntimeException ignored) { }
     }
+
     private static boolean blank(String s) { return s == null || s.isBlank(); }
 }
