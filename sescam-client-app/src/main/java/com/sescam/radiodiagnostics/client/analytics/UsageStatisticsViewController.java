@@ -1,5 +1,7 @@
 package com.sescam.radiodiagnostics.client.analytics;
 
+import com.sescam.radiodiagnostics.common.security.Permission;
+import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.common.analytics.ExportedReportDTO;
 import com.sescam.radiodiagnostics.common.analytics.ReportDataQualityStatus;
 import com.sescam.radiodiagnostics.common.analytics.ReportExportFormat;
@@ -29,7 +31,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /** Views and export for UC-ADM-05 (generate statistics and usage analytics). */
@@ -200,16 +201,13 @@ public class UsageStatisticsViewController {
     }
 
     /**
-     * Same rule as {@code AccessControlService.canViewUsageStatistics} (C1): the whole role name, trimmed, any case.
-     * The client only uses it to avoid a useless call; the server check is the one that counts. The role list is
-     * duplicated on purpose (the client has no {@code AccessControlService}); if C1 changes its administrator roles,
-     * {@code UsageStatisticsViewControllerTest.clientRoleRuleMatchesTheC1Rule} fails until both are aligned.
+     * Standard roles that grant {@code VIEW_USAGE_STATISTICS} ({@link StandardRoles}, ADR-020). The client only uses
+     * it to avoid a useless call; the server check in C1, with the roles it stores, is the one that counts.
      */
     static boolean isAdministrator(String actorId, String actorRole) {
         if (actorId == null || actorId.isBlank() || actorRole == null) {
             return false;
         }
-        String role = actorRole.trim().toUpperCase(Locale.ROOT);
-        return role.equals("SYSTEM_ADMINISTRATOR") || role.equals("ADMINISTRATOR") || role.equals("ADMIN");
+        return StandardRoles.grants(actorRole, Permission.VIEW_USAGE_STATISTICS);
     }
 }

@@ -1,128 +1,120 @@
 package com.sescam.radiodiagnostics.common.security;
 
-/** Outbound port to C1 for verifying role-based permissions. */
+/**
+ * Outbound port to C1 (sescam-security) for role-based permissions (ADR-020, #181, #182, #184).
+ *
+ * <p>C1 implements {@link #isPermitted}: the actor must be an active user stored in C1 that holds the role it acts
+ * with, and that role must grant the permission. The role a client sends (the {@code X-Actor-Role} header) is only
+ * the role the actor <em>claims</em>; it is never enough on its own. The {@code canX} methods are shortcuts that name
+ * the permission of each use case.
+ */
+@FunctionalInterface
 public interface AccessControlService {
 
-    boolean canManageConfiguration(String actorId, String role);
+    /**
+     * True if {@code actorId} is an active user in C1 that holds {@code role} (already normalized, see
+     * {@link StandardRoles#normalize}) and that role grants {@code permission}.
+     */
+    boolean isPermitted(String actorId, String role, Permission permission);
+
+    /**
+     * Decision taken from {@link StandardRoles} alone, trusting the claimed role. Only for unit tests of modules
+     * that do not depend on C1; the server always wires the C1 implementation.
+     */
+    static AccessControlService standardRolesOnly() {
+        return (actorId, role, permission) -> StandardRoles.grants(role, permission);
+    }
+
+    /** Normalizes the arguments and asks {@link #isPermitted}; blank actors or roles are never permitted. */
+    default boolean can(String actorId, String role, Permission permission) {
+        if (actorId == null || actorId.isBlank() || role == null || role.isBlank() || permission == null) {
+            return false;
+        }
+        return isPermitted(actorId.trim(), StandardRoles.normalize(role), permission);
+    }
+
+    default boolean canManageConfiguration(String actorId, String role) {
+        return can(actorId, role, Permission.MANAGE_CONFIGURATION);
+    }
 
     default boolean canManageIntegrations(String actorId, String role) {
-        return canManageConfiguration(actorId, role);
+        return can(actorId, role, Permission.MANAGE_INTEGRATIONS);
+    }
+
+    default boolean canViewAuditRecords(String actorId, String role) {
+        return can(actorId, role, Permission.VIEW_AUDIT_RECORDS);
+    }
+
+    default boolean canViewUsageStatistics(String actorId, String role) {
+        return can(actorId, role, Permission.VIEW_USAGE_STATISTICS);
     }
 
     default boolean canManagePatients(String actorId, String role) {
-        if (role == null || role.isBlank()) return false;
-        String r = role.trim().toUpperCase();
-        return r.contains("ADMISSION") || r.contains("ADMINISTRATIVE") || r.contains("RECEPTIONIST") || r.contains("ADMIN");
+        return can(actorId, role, Permission.MANAGE_PATIENTS);
     }
 
-    default boolean canOrderProcedures(String actorId, String role) {
-        return role != null && role.trim().toUpperCase().contains("PHYSICIAN");
+    default boolean canOperateSchedules(String actorId, String role) {
+        return can(actorId, role, Permission.OPERATE_SCHEDULES);
     }
 
-    default boolean canLogProcedureExecution(String actorId, String role) {
-        if (role == null) return false;
-        String r = role.trim().toUpperCase();
-        return r.contains("PHYSICIAN") || r.contains("RADIOLOGIST") || r.contains("TECHNICIAN");
+    /** Operators can always view the schedules they operate. */
+    default boolean canViewSchedules(String actorId, String role) {
+        return can(actorId, role, Permission.VIEW_SCHEDULES) || canOperateSchedules(actorId, role);
+    }
+
+    default boolean canManageWaitlist(String actorId, String role) {
+        return can(actorId, role, Permission.MANAGE_WAITLIST);
+    }
+
+    default boolean canViewDailyWorklist(String actorId, String role) {
+        return can(actorId, role, Permission.VIEW_DAILY_WORKLIST);
+    }
+
+    default boolean canUpdateDailyWorklist(String actorId, String role) {
+        return can(actorId, role, Permission.UPDATE_DAILY_WORKLIST);
     }
 
     default boolean canManageBookings(String actorId, String role) {
-        if (actorId == null || actorId.isBlank() || role == null || role.isBlank()) return false;
-        String r = role.trim().toUpperCase();
-        return r.contains("ADMISSION") || r.contains("ADMINISTRATIVE") || r.contains("RECEPTIONIST");
+        return can(actorId, role, Permission.MANAGE_BOOKINGS);
     }
 
-    default boolean canManageOwnAppointments(String actorId, String role) {
-        return actorId != null && !actorId.isBlank()
-                && role != null && role.trim().equalsIgnoreCase("PATIENT");
+    default boolean canGenerateOperationalReports(String actorId, String role) {
+        return can(actorId, role, Permission.GENERATE_OPERATIONAL_REPORTS);
     }
 
-    /** Admissions staff and authorized medical staff may consult the daily worklist. */
-    default boolean canViewDailyWorklist(String actorId, String role) {
-        if (actorId == null || actorId.isBlank() || role == null || role.isBlank()) return false;
-        String r = role.trim().toUpperCase();
-        return r.contains("ADMISSION") || r.contains("ADMINISTRATIVE") || r.contains("RECEPTIONIST")
-                || r.contains("PHYSICIAN") || r.contains("RADIOLOGIST")
-                || r.contains("MEDICAL") || r.contains("TECHNICIAN");
-    }
-
-    /** Operational status changes are restricted to admissions staff. */
-    default boolean canUpdateDailyWorklist(String actorId, String role) {
-        return canManageBookings(actorId, role);
+    default boolean canOrderProcedures(String actorId, String role) {
+        return can(actorId, role, Permission.ORDER_PROCEDURES);
     }
 
     default boolean canAuthorDiagnosticReports(String actorId, String role) {
-        if (role == null) return false;
-        String r = role.trim().toUpperCase();
-        return r.contains("PHYSICIAN") || r.contains("RADIOLOGIST");
+        return can(actorId, role, Permission.AUTHOR_DIAGNOSTIC_REPORTS);
+    }
+
+    default boolean canLogProcedureExecution(String actorId, String role) {
+        return can(actorId, role, Permission.LOG_PROCEDURE_EXECUTION);
+    }
+
+    default boolean canManageOwnAppointments(String actorId, String role) {
+        return can(actorId, role, Permission.MANAGE_OWN_APPOINTMENTS);
     }
 
     default boolean canConsultDiagnosticHistory(String actorId, String role) {
-        return canManageOwnAppointments(actorId, role);
+        return can(actorId, role, Permission.CONSULT_DIAGNOSTIC_HISTORY);
     }
 
-    /**
-     * UC-AAD-03: only admissions roles may view and operate the waitlist (confirm, correct priority, remove,
-     * transfer). Physicians and System Administrators are refused (A5): the administrator configures the priority
-     * policy, but does not operate the queue.
-     */
-    default boolean canManageWaitlist(String actorId, String role) {
-        return canManageBookings(actorId, role);
-    }
-
-    /**
-     * Checks whether the authenticated patient may consult their own portal notifications (UC-PAT-03).
-     */
     default boolean canConsultNotifications(String actorId, String role) {
-        return canManageOwnAppointments(actorId, role);
+        return can(actorId, role, Permission.CONSULT_NOTIFICATIONS);
     }
 
-    /**
-     * Checks whether the authenticated patient may report incidents and follow their own (UC-PAT-05): only patients,
-     * role name trimmed and compared ignoring case, the same rule as UC-PAT-01 ({@code canManageOwnAppointments}).
-     * Whether a linked appointment or procedure is the patient's own is checked by C8 (A3).
-     */
-    default boolean canReportOwnIncidents(String actorId, String role) {
-        return canManageOwnAppointments(actorId, role);
-    }
-
-    /**
-     * Checks whether the authenticated patient may consult their own planned follow-ups and clinical guidelines (UC-PAT-04).
-     */
-    default boolean canConsultFollowUps(String actorId, String role) {
-        return canManageOwnAppointments(actorId, role);
-    }
-
-    /**
-     * Checks whether the authenticated staff/system actor may trigger reminder runs or inspect channel issues (UC-PAT-03).
-     */
     default boolean canManageNotifications(String actorId, String role) {
-        if (actorId == null || actorId.isBlank() || role == null || role.isBlank()) {
-            return false;
-        }
-        String r = role.trim().toUpperCase();
-        return r.contains("ADMIN") || r.contains("ADMISSION") || r.contains("ADMINISTRATIVE")
-                || r.contains("RECEPTIONIST") || r.equals("SYSTEM");
+        return can(actorId, role, Permission.MANAGE_NOTIFICATIONS);
     }
 
-    /**
-     * UC-AAD-06: only Admissions Staff roles may generate and export operational reports.
-     * System Administrator report configuration remains separate from operational report generation.
-     */
-    default boolean canGenerateOperationalReports(String actorId, String role) {
-        return canManageBookings(actorId, role);
+    default boolean canConsultFollowUps(String actorId, String role) {
+        return can(actorId, role, Permission.CONSULT_FOLLOW_UPS);
     }
 
-    /**
-     * UC-ADM-05: only System Administrators may generate and export global usage statistics. The role names are the
-     * administrator roles of the audit access policy (UC-ADM-03), compared whole after trimming and ignoring case,
-     * never by substring (#184). Compliance reviewers can search the audit trail but not these statistics.
-     * Needs the C1 owner's approval.
-     */
-    default boolean canViewUsageStatistics(String actorId, String role) {
-        if (actorId == null || actorId.isBlank() || role == null) {
-            return false;
-        }
-        String r = role.trim().toUpperCase(java.util.Locale.ROOT);
-        return r.equals("SYSTEM_ADMINISTRATOR") || r.equals("ADMINISTRATOR") || r.equals("ADMIN");
+    default boolean canReportOwnIncidents(String actorId, String role) {
+        return can(actorId, role, Permission.REPORT_OWN_INCIDENTS);
     }
 }

@@ -61,7 +61,7 @@ class PatientIncidentServiceImplTest {
     }
 
     private static AccessControlService access() {
-        return (a, r) -> false;
+        return AccessControlService.standardRolesOnly();
     }
 
     private PatientIncidentServiceImpl build(PatientIncidentRepository repo) {

@@ -41,7 +41,7 @@ class WorklistServiceImplTest {
         bookingRepository = new InMemoryBookingRepository();
         worklistRepository = new InMemoryWorklistRepository();
         audit = mock(AuditService.class);
-        AccessControlService access = (actorId, role) -> true;
+        AccessControlService access = AccessControlService.standardRolesOnly();
         service = new WorklistServiceImpl(bookingRepository, worklistRepository, access, audit, clock);
     }
 

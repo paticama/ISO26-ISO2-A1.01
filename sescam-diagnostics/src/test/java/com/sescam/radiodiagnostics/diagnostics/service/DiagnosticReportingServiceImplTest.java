@@ -56,7 +56,7 @@ class DiagnosticReportingServiceImplTest {
     private static final Instant EXEC_START = Instant.parse("2026-11-26T09:00:00Z");
     private static final Instant EXEC_END = Instant.parse("2026-11-26T09:25:00Z");
 
-    private final AccessControlService accessControl = (actorId, role) -> false;
+    private final AccessControlService accessControl = AccessControlService.standardRolesOnly();
     private ExecutionRepository executionRepository;
     private ReportRepository reportRepository;
     private PacsGateway pacsGateway;

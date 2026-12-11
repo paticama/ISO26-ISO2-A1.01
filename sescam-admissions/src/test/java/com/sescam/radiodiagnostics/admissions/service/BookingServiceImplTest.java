@@ -82,7 +82,7 @@ class BookingServiceImplTest {
         bookingRepository = new InMemoryBookingRepository();
         worklistRepository = new InMemoryWorklistRepository();
         orderGateway = new InMemoryPendingOrderGateway();
-        accessControlService = (actorId, role) -> false; // use default canManageBookings
+        accessControlService = AccessControlService.standardRolesOnly(); // use default canManageBookings
         service = buildService(new DefaultPatientEligibilityGateway(),
                 new DefaultBookingPolicyGateway(),
                 new NoOpBookingNotificationGateway());

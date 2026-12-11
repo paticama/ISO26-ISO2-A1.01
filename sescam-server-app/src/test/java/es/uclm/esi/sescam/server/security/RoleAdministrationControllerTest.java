@@ -20,7 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import es.uclm.esi.sescam.security.api.AccessControlService;
+import es.uclm.esi.sescam.security.api.RoleAdministrationService;
 import es.uclm.esi.sescam.security.api.AccessDeniedException;
 import es.uclm.esi.sescam.security.api.ChangeOutcome;
 import es.uclm.esi.sescam.security.api.RoleAssignmentDTO;
@@ -32,12 +32,12 @@ class RoleAdministrationControllerTest {
 
     private static final String BODY = "{\"administratorId\":\"admin\",\"targetUserId\":\"ana\",\"roleName\":\"Physician\"}";
 
-    private AccessControlService service;
+    private RoleAdministrationService service;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
-        service = mock(AccessControlService.class);
+        service = mock(RoleAdministrationService.class);
         mvc = MockMvcBuilders.standaloneSetup(new RoleAdministrationController(service)).build();
     }
 

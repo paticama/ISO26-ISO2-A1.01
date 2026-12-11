@@ -159,7 +159,7 @@ class ClinicalWorkflowIntegrationTest {
 
         // 6. C7: Radiologist drafts and finalizes the report -> C4 order becomes REPORTED
         mockMvc.perform(put("/api/v1/reports/draft")
-                        .header("X-Actor-Id", "rad-1").header("X-Actor-Role", "PHYSICIAN")
+                        .header("X-Actor-Id", "rad-1").header("X-Actor-Role", "RADIOLOGIST")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"executionId":"%s","findings":"Normal appendix",

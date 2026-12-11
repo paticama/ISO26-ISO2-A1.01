@@ -14,7 +14,7 @@ package es.uclm.esi.sescam.security.api;
  *   <li>Every successful change is recorded through {@link AuditService}.</li>
  * </ul>
  */
-public interface AccessControlService {
+public interface RoleAdministrationService {
 
     /**
      * Steps 1-2: returns the current role assignments and account status of a user.

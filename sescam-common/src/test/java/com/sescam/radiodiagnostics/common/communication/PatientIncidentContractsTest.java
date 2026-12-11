@@ -24,7 +24,7 @@ class PatientIncidentContractsTest {
     @Test
     @DisplayName("canReportOwnIncidents: only patients, exact role name, actor required")
     void canReportOwnIncidentsDefault() {
-        AccessControlService ac = (actorId, role) -> false;
+        AccessControlService ac = AccessControlService.standardRolesOnly();
 
         assertThat(ac.canReportOwnIncidents("PAT-1", "PATIENT")).isTrue();
         assertThat(ac.canReportOwnIncidents("PAT-1", " patient ")).isTrue();

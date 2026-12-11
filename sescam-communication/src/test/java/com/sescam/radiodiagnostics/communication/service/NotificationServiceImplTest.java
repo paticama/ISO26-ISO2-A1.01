@@ -72,7 +72,7 @@ class NotificationServiceImplTest {
         patientGateway = mock(PatientContactGateway.class);
         policyGateway = mock(NotificationPolicyGateway.class);
         messagingGateway = mock(MessagingGateway.class);
-        accessControl = (actorId, role) -> false;
+        accessControl = AccessControlService.standardRolesOnly();
         auditService = mock(AuditService.class);
 
         when(patientGateway.getContactProfile("PAT-1")).thenReturn(new PatientContactProfile(

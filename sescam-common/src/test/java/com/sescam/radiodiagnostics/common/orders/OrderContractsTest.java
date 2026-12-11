@@ -15,7 +15,7 @@ class OrderContractsTest {
     @Test
     @DisplayName("AccessControlService default canOrderProcedures allows only physicians")
     void canOrderProceduresDefault() {
-        AccessControlService ac = (actorId, role) -> false;
+        AccessControlService ac = AccessControlService.standardRolesOnly();
 
         assertThat(ac.canOrderProcedures("u1", "PHYSICIAN")).isTrue();
         assertThat(ac.canOrderProcedures("u2", " physician ")).isTrue();

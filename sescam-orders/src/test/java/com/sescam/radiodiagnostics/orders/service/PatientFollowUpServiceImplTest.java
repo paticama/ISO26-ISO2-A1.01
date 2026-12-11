@@ -63,7 +63,7 @@ class PatientFollowUpServiceImplTest {
         planRepository = new InMemorySurveillancePlanRepository();
         guidelineService = mock(ClinicalGuidelineService.class);
         bookingLookup = mock(FollowUpBookingLookupGateway.class);
-        accessControl = (actorId, role) -> false;
+        accessControl = AccessControlService.standardRolesOnly();
         auditService = mock(AuditService.class);
         when(bookingLookup.findBookingForFollowUp(anyString(), anyString(), anyString())).thenReturn(Optional.empty());
         configureStubGuidelines();

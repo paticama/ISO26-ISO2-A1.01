@@ -69,7 +69,7 @@ class PatientFollowUpContractsTest {
 
     @Test
     void accessControlCanConsultFollowUpsAllowsOnlyPatients() {
-        AccessControlService acl = (actorId, role) -> false;
+        AccessControlService acl = AccessControlService.standardRolesOnly();
         assertTrue(acl.canConsultFollowUps("PAT-1", "PATIENT"));
         assertFalse(acl.canConsultFollowUps("PHY-1", "PHYSICIAN"));
         assertFalse(acl.canConsultFollowUps("ADM-1", "ADMIN"));

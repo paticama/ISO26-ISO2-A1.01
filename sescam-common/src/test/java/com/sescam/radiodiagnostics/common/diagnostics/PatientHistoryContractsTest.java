@@ -47,7 +47,7 @@ class PatientHistoryContractsTest {
         var filter = new DiagnosticHistoryFilterDTO(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 30), ModalityType.CT);
         assertEquals(ModalityType.CT, filter.modality());
 
-        AccessControlService rbac = (actorId, role) -> false;
+        AccessControlService rbac = AccessControlService.standardRolesOnly();
         assertTrue(rbac.canConsultDiagnosticHistory("PAT-1", "PATIENT"));
         assertFalse(rbac.canConsultDiagnosticHistory("dr-1", "PHYSICIAN"));
         assertFalse(rbac.canConsultDiagnosticHistory("", "PATIENT"));
