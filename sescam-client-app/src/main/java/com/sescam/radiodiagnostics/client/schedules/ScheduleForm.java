@@ -71,13 +71,13 @@ public class ScheduleForm {
         LocalDate day = parseDate(errors);
         LocalTime from = parseTime(startTime, "startTime", "Start time", errors);
         LocalTime to = parseTime(endTime, "endTime", "End time", errors);
-        if (day != null && from != null && to != null && !to.isAfter(from)) {
+        boolean orderedWindow = from != null && to != null && endsAfterStart(from, to);
+        if (day != null && from != null && to != null && !orderedWindow) {
             errors.put("endTime", "End time must be after the start time.");
         }
         if (slotDurationMinutes == null || slotDurationMinutes < MIN_SLOT_MINUTES) {
             errors.put("slotDurationMinutes", "Slot duration must be at least " + MIN_SLOT_MINUTES + " minutes.");
-        } else if (from != null && to != null && to.isAfter(from)
-                && Duration.between(from, to).toMinutes() % slotDurationMinutes != 0) {
+        } else if (orderedWindow && windowMinutes(from, to) % slotDurationMinutes != 0) {
             errors.put("slotDurationMinutes", "The time window must be a multiple of the slot duration.");
         }
         if (capacityPerSlot == null || capacityPerSlot < 1) {
@@ -108,6 +108,17 @@ public class ScheduleForm {
     public ScheduleStatusChangeRequestDTO toStatusChangeRequest(String actorId, String actorRole) {
         return new ScheduleStatusChangeRequestDTO(scheduleId, expectedVersion, confirmAffectedAppointments,
                 blankToNull(reason), actorId, actorRole);
+    }
+
+    /** An end time of 00:00 means the end of the day, as in {@link #end()}. */
+    private static boolean endsAfterStart(LocalTime from, LocalTime to) {
+        return to.equals(LocalTime.MIDNIGHT) ? !from.equals(LocalTime.MIDNIGHT) : to.isAfter(from);
+    }
+
+    private static long windowMinutes(LocalTime from, LocalTime to) {
+        return to.equals(LocalTime.MIDNIGHT)
+                ? Duration.ofDays(1).toMinutes() - from.toSecondOfDay() / 60
+                : Duration.between(from, to).toMinutes();
     }
 
     LocalDateTime start() {
