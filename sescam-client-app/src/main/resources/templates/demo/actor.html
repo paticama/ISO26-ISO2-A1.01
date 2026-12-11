@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Demo user – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        main { padding: 16px; max-width: 800px; margin: 0 auto; }
+        form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin: 12px 0; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+        input, select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+        button { padding: 8px 14px; border-radius: 6px; border: 1px solid #0969da; background: #0969da; color: #fff; font: inherit; cursor: pointer; }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.ok { border-color: var(--ok); color: var(--ok); }
+        .hint { color: var(--muted); font-size: .85rem; }
+    </style>
+</head>
+<body>
+<header><h1>Demo user</h1></header>
+<main>
+    <p class="hint">Until login exists, the client acts as a demo user. The server only allows what that user's
+        stored roles allow.</p>
+
+    <div th:if="${changed}" class="message ok" id="changed">Demo user changed.</div>
+    <div th:if="${error}" class="message error" id="error" th:text="${error}"></div>
+
+    <p id="current" th:if="${!#strings.isEmpty(currentId)}">
+        Acting as <strong th:text="${currentId}"></strong> (<span th:text="${currentRole}"></span>).
+    </p>
+    <p id="no-actor" th:if="${#strings.isEmpty(currentId)}" class="message">No demo user chosen.</p>
+
+    <form method="post" th:action="@{/demo-actor}" id="choose-actor">
+        <label>Demo user
+            <select name="actorId">
+                <option th:each="a : ${actors}" th:value="${a.id()}" th:selected="${a.id() == currentId}"
+                        th:text="|${a.id()} (${a.role()})|"></option>
+            </select>
+        </label>
+        <button type="submit">Act as this user</button>
+    </form>
+
+    <form method="post" th:action="@{/demo-actor}" id="other-actor">
+        <label>Other user id
+            <input type="text" name="actorId" maxlength="100" placeholder="e.g. a registered patient id">
+        </label>
+        <label>Role
+            <input type="text" name="role" maxlength="50" value="PATIENT">
+        </label>
+        <button type="submit">Act as this user</button>
+    </form>
+</main>
+</body>
+</html>
