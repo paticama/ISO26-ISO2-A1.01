@@ -1,0 +1,101 @@
+@startuml uc-pat-06-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-06: Design Sequence Diagram – server\n(main flow and alternatives)
+
+actor Patient as Pat
+actor "Admissions Staff / System Administrator" as Staff
+participant "Patient portal" as UI
+participant "PatientSurveyRestController\n(server-app)" as RC
+participant "SurveyServiceImpl\n(sescam-communication)" as S
+participant "AccessControlService (C1)" as AC
+participant "PatientHistoryService (C7)\nvia ExecutedProcedureSurveyGatewayAdapter" as C7
+participant "SurveyRules" as RU
+participant "SurveyRepository" as R
+participant "AuditService (C1)" as AU
+
+== Steps 2-4: list and questionnaire ==
+Pat -> UI : open surveys / select procedure
+UI -> RC : GET /api/v1/patient-surveys\nGET /{procedureId}/questionnaire
+RC -> S : listPendingSurveys / getQuestionnaire
+S -> AC : verify patient role
+alt not a patient
+  S -> AU : audit access denied [best effort]
+  S --> RC : SurveyAccessDeniedException
+  RC --> UI : 403 ACCESS_DENIED
+else patient
+  S -> AU : audit survey access
+  S -> C7 : listMyHistory(patient, role)
+  C7 --> S : executed procedures (executionId, executedAt)
+  alt unknown or not owned
+    S -> AU : audit unavailable procedure [best effort]
+    S --> RC : SurveyNotAvailableException
+    RC --> UI : 404 SURVEY_NOT_AVAILABLE
+  else owned, answered already
+    S -> R : findByProcedureId(executionId)
+    S --> RC : SurveyAlreadySubmittedException
+    RC --> UI : 409 SURVEY_ALREADY_SUBMITTED
+  else owned, not answered, expired
+    S --> RC : SurveyNotAvailableException
+    RC --> UI : 404 SURVEY_NOT_AVAILABLE
+  else owned and available
+    S -> R : findByProcedureId / filter pending
+    S --> RC : questionnaire / pending surveys
+    RC --> UI : 200
+  end
+end
+
+== Steps 5-7: submit ==
+Pat -> UI : answer required questions
+UI -> RC : POST /api/v1/patient-surveys\n(procedureId, ratings, comment)
+RC -> S : submitSurvey(actor from trusted headers)
+S -> AC : verify patient role
+S -> AU : audit submission attempt
+S -> C7 : listMyHistory(patient, role)
+alt role denied
+  S -> AU : audit access denied [best effort]
+  S --> RC : SurveyAccessDeniedException
+  RC --> UI : 403 ACCESS_DENIED
+else procedure unavailable / expired / not owned
+  S -> AU : audit refusal [best effort]
+  S --> RC : SurveyNotAvailableException
+  RC --> UI : 404 SURVEY_NOT_AVAILABLE
+else survey already submitted
+  S --> RC : SurveyAlreadySubmittedException
+  RC --> UI : 409 SURVEY_ALREADY_SUBMITTED
+else procedure available
+  S -> RU : invalidFields(request, configured questions)
+  alt required answer missing / rating invalid
+    S -> AU : audit rejection [best effort]
+    S --> RC : InvalidSurveyAnswersException(fields)
+    RC --> UI : 400 INVALID_SURVEY_ANSWERS
+  else valid
+    S -> AU : audit submitted (mandatory before save)
+    S -> R : atomic save (putIfAbsent by procedureId)
+    alt concurrent duplicate
+      S -> AU : audit duplicate refusal [best effort]
+      S --> RC : SurveyAlreadySubmittedException
+      RC --> UI : 409 SURVEY_ALREADY_SUBMITTED
+    else saved
+      S --> RC : SurveyResponseDTO
+      RC --> UI : 201 Created
+    end
+  end
+end
+
+== Aggregated reports ==
+Staff -> RC : GET /api/v1/patient-surveys/aggregates
+RC -> S : getAggregatedResults(actorId, role)
+S -> AC : canGenerateOperationalReports OR canViewUsageStatistics
+alt not authorized
+  S -> AU : audit denial [best effort]
+  S --> RC : SurveyAccessDeniedException
+  RC --> Staff : 403 ACCESS_DENIED
+else authorized
+  S -> AU : audit aggregate access
+  S -> R : findAll()
+  S --> RC : SurveyAggregateDTO (counts and averages only)
+  RC --> Staff : 200 (no patient/procedure identifiers)
+end
+@enduml

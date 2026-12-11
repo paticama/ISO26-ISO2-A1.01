@@ -1,0 +1,109 @@
+@startuml uc-pat-06-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PAT-06: Design Class Diagram – server\n(C8 sescam-communication v1.2.0)
+
+package "sescam-common :: common.communication" {
+  interface SurveyService {
+    + listPendingSurveys(actorId, actorRole) : List<SurveyProcedureDTO>
+    + getQuestionnaire(procedureId, actorId, actorRole) : SurveyQuestionnaireDTO
+    + submitSurvey(SubmitSurveyDTO) : SurveyResponseDTO
+    + getAggregatedResults(actorId, actorRole) : SurveyAggregateDTO
+  }
+  interface ExecutedProcedureSurveyGateway <<port, C7>> {
+    + listExecutedProcedures(patientId, actorRole) : List<SurveyProcedureDTO>
+    + isOwnExecutedProcedure(patientId, procedureId, actorRole) : boolean
+  }
+  class SubmitSurveyDTO <<record>> {
+    procedureId
+    ratings, comment
+    actorId, actorRole
+  }
+  class SurveyQuestionnaireDTO <<record>> {
+    questions
+    answerWindowDays
+  }
+  class SurveyAggregateDTO <<record>> {
+    responseCount
+    questions : Map<questionId, QuestionAggregateDTO>
+    commentsCount
+    no patient / procedure / response identifiers
+  }
+  class InvalidSurveyAnswersException <<400 INVALID_SURVEY_ANSWERS>> {
+    invalidFields
+  }
+  class SurveyAccessDeniedException <<403 ACCESS_DENIED>>
+  class SurveyNotAvailableException <<404 SURVEY_NOT_AVAILABLE>>
+  class SurveyAlreadySubmittedException <<409 SURVEY_ALREADY_SUBMITTED>>
+}
+
+package "sescam-common :: C1 ports" {
+  interface AccessControlService
+  interface AuditService
+}
+
+package "sescam-communication (C8)" {
+  class SurveyServiceImpl {
+    repository, procedureGateway
+    access, audit, questions
+    answerWindowDays, rules, clock
+  }
+  class SurveyRules {
+    + invalidFields(request, questions) : List<String>
+  }
+  class Survey <<entity>> {
+    surveyId, patientId, procedureId
+    ratings, comment, submittedAt
+    + toDTO() : SurveyResponseDTO
+  }
+  interface SurveyRepository {
+    + save(Survey) : Survey
+    + findByProcedureId(id) : Optional<Survey>
+    + findAll() : List<Survey>
+  }
+  class InMemorySurveyRepository <<atomic putIfAbsent>>
+}
+
+package "sescam-server-app" {
+  class PatientSurveyRestController {
+    GET /api/v1/patient-surveys
+    GET /api/v1/patient-surveys/{procedureId}/questionnaire
+    POST /api/v1/patient-surveys
+    GET /api/v1/patient-surveys/aggregates
+  }
+  class PatientSurveyExceptionHandler {
+    400 INVALID_SURVEY_ANSWERS
+    403 ACCESS_DENIED
+    404 SURVEY_NOT_AVAILABLE
+    409 SURVEY_ALREADY_SUBMITTED
+  }
+  class ExecutedProcedureSurveyGatewayAdapter <<C7 adapter>>
+  class PatientSurveyWiringConfig {
+    catalogue config
+    default questionnaire
+    Madrid clock
+  }
+}
+
+SurveyServiceImpl ..|> SurveyService
+SurveyServiceImpl --> SurveyRepository
+SurveyServiceImpl --> ExecutedProcedureSurveyGateway
+SurveyServiceImpl --> AccessControlService
+SurveyServiceImpl --> AuditService
+SurveyServiceImpl --> SurveyRules
+SurveyServiceImpl ..> Survey : creates
+InMemorySurveyRepository ..|> SurveyRepository
+ExecutedProcedureSurveyGatewayAdapter ..|> ExecutedProcedureSurveyGateway
+PatientSurveyRestController --> SurveyService
+PatientSurveyRestController ..> PatientSurveyExceptionHandler
+PatientSurveyWiringConfig ..> SurveyServiceImpl : wires
+
+note bottom of SurveyServiceImpl
+  Patient ownership is established from one C7 history read;
+  that same result supplies execution time for answer-window checks.
+  Questionnaire and answer window are loaded at startup.
+end note
+@enduml
