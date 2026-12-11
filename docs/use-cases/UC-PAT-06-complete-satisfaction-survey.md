@@ -38,7 +38,7 @@
 - [x] Requirements: Specify survey availability, questionnaire, validation, and single submission.
 - [x] Analysis: [analysis class diagram](../diagrams/UC-PAT-06/uc-pat-06-class-analysis.puml) defines C8 response ownership and the C7/C1/analytics boundaries.
 - [x] Design: [server design class diagram](../diagrams/UC-PAT-06/uc-pat-06-class-design.puml) and [server sequence diagram](../diagrams/UC-PAT-06/uc-pat-06-sequence-design.puml) document DTOs, service ports, REST paths, and alternatives.
-- [x] Implementation: **server slice (issue #159)** – `sescam-communication` 1.2.0: `Survey`, atomic `SurveyRepository`, `SurveyRules`, `SurveyServiceImpl`; `sescam-server-app`: C7 `PatientHistoryService` adapter, REST controller, exception mapping, and UC-ADM-01 configuration wiring. The patient portal/client is outside issue #159.
+- [x] Implementation: **server slice (issue #159)** – `sescam-communication` 1.2.0: `Survey`, atomic `SurveyRepository`, `SurveyRules`, `SurveyServiceImpl`; `sescam-server-app`: C7 `PatientHistoryService` adapter, REST controller, exception mapping, and UC-ADM-01 configuration wiring. **Client slice (issue #160)** – patient portal survey list and questionnaire, validation against configured required answers and rating bounds, REST integration using `sescam-common` DTOs, and confirmation/error handling.
 - [x] Testing: `SurveyRulesTest`, `SurveyRepositoryTest`, `SurveyServiceImplTest` (availability, authorization, required answers, duplicate prevention, audit behavior, and aggregate identifiers); `PatientSurveyRestControllerTest` (HTTP routes and error mappings).
 
 ## Contracts and Interfaces
