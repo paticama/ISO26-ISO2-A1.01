@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -265,5 +266,151 @@ class ClinicalWorkflowIntegrationTest {
                                 """.formatted(orderId, secondSlot.slotId(), secondSlot.version())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status", is("BOOKED")));
+    }
+
+    @Test
+    @DisplayName("Full surveillance lifecycle: PHY-02 -> AAD-03 waitlist -> AAD-05 booking -> PAT-04 link -> PAT-01 confirm -> PHY-05 execution")
+    void fullSurveillanceFollowUpToExecutionWorkflow() throws Exception {
+        PatientDTO patient = registerPatient("3");
+
+        // 1. C4 (UC-PHY-02): Physician creates a 2-occurrence CT surveillance plan
+        String planResponse = mockMvc.perform(post("/api/v1/orders/surveillance-plans")
+                        .header("X-Actor-Id", "dr-1").header("X-Actor-Role", "PHYSICIAN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "patientId": "%s",
+                                  "examTypeCode": "CT-ABD-C",
+                                  "surveillanceProtocol": "Oncological restaging",
+                                  "clinicalIndication": "Post-resection surveillance",
+                                  "clinicalJustification": "6-month CT restaging protocol",
+                                  "priority": "ROUTINE",
+                                  "recurrenceInterval": "SIX_MONTHS",
+                                  "occurrences": 2
+                                }
+                                """.formatted(patient.id())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String planId = JsonPath.read(planResponse, "$.planId");
+        String firstRequestId = planId + "-F1";
+        String secondRequestId = planId + "-F2";
+
+        // 2. C5 (UC-AAD-03): Waitlist intake picks up only occurrence #1 without false duplicate rejections
+        LocalDate day = LocalDate.now().plusDays(5);
+        List<SlotDTO> slots = scheduleService.openSchedule(new OpenScheduleRequestDTO(
+                "CT-ROOM-SVP", "LOC-MAIN", "CT", day.atTime(9, 0), day.atTime(10, 0),
+                30, 1, "adm-1", "ADMISSIONS_STAFF")).schedule().slots();
+        SlotDTO firstSlot = slots.get(0);
+        SlotDTO secondSlot = slots.get(1);
+
+        mockMvc.perform(post("/api/v1/waitlist/intake")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.added", is(1)));
+
+        mockMvc.perform(get("/api/v1/waitlist")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries[0].orderId", is(firstRequestId)))
+                .andExpect(jsonPath("$.intakeIssues.length()", is(0)));
+
+        String entryId = "WAIT-" + firstRequestId;
+        mockMvc.perform(post("/api/v1/waitlist/" + entryId + "/confirm")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":1}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/waitlist/" + entryId + "/transfer-to-booking")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"expectedVersion\":2}"))
+                .andExpect(status().isOk());
+
+        // 3. C5 (UC-AAD-05): Admissions books occurrence #1
+        String firstBookingJson = mockMvc.perform(post("/api/v1/bookings")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"orderId":"%s","slotId":"%s","expectedSlotVersion":%d}
+                                """.formatted(firstRequestId, firstSlot.slotId(), firstSlot.version())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String firstBookingId = JsonPath.read(firstBookingJson, "$.bookingId");
+
+        // 4. C4 (UC-PAT-04): Patient sees the linked appointment
+        mockMvc.perform(get("/api/v1/my-follow-ups/" + planId)
+                        .header("X-Actor-Id", patient.id()).header("X-Actor-Role", "PATIENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("BOOKED")))
+                .andExpect(jsonPath("$.linkedAppointment.bookingId", is(firstBookingId)));
+
+        // 5. C5 (UC-PAT-01): Patient confirms the linked follow-up appointment
+        mockMvc.perform(post("/api/v1/my-appointments/" + firstBookingId + "/confirm")
+                        .header("X-Actor-Id", patient.id()).header("X-Actor-Role", "PATIENT")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"expectedBookingVersion\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.summary.status", is("CONFIRMED")));
+
+        mockMvc.perform(get("/api/v1/my-follow-ups/" + planId)
+                        .header("X-Actor-Id", patient.id()).header("X-Actor-Role", "PATIENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linkedAppointment.bookingStatus", is("CONFIRMED")));
+
+        // 6. C7 (UC-PHY-05): Diagnostics sees contrast & consent metadata enriched from SurveillancePlan and executes #1
+        mockMvc.perform(get("/api/v1/executions/pending")
+                        .header("X-Actor-Id", "tech-1").header("X-Actor-Role", "RADIOLOGY_TECHNICIAN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.orderId == '" + firstRequestId + "')].requiresContrast", hasItem(true)))
+                .andExpect(jsonPath("$[?(@.orderId == '" + firstRequestId + "')].requiresInformedConsent", hasItem(true)));
+
+        mockMvc.perform(post("/api/v1/executions")
+                        .header("X-Actor-Id", "tech-1").header("X-Actor-Role", "RADIOLOGY_TECHNICIAN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"orderId":"%s","startedAt":"2026-12-11T09:05:00Z",
+                                 "endedAt":"2026-12-11T09:30:00Z","roomEquipmentId":"CT-ROOM-SVP",
+                                 "contrastBatch":"IOP-55","contrastVolumeMl":80,
+                                 "doseDlp":410,"doseCtdiVol":11.0,"informedConsentVerified":true}
+                                """.formatted(firstRequestId)))
+                .andExpect(status().isCreated());
+
+        // Occurrence #2 is now pending; plan is NOT prematurely marked COMPLETED while #2 is still unbooked
+        mockMvc.perform(get("/api/v1/bookings/pending-orders")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].orderId", hasItem(secondRequestId)));
+
+        mockMvc.perform(get("/api/v1/my-follow-ups/" + planId)
+                        .header("X-Actor-Id", patient.id()).header("X-Actor-Role", "PATIENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("PLANNED")))
+                .andExpect(jsonPath("$.linkedAppointment", nullValue()));
+
+        // 7. Book and then cancel occurrence #2 -> link appears, then disappears upon cancellation
+        String secondBookingJson = mockMvc.perform(post("/api/v1/bookings")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"orderId":"%s","slotId":"%s","expectedSlotVersion":%d}
+                                """.formatted(secondRequestId, secondSlot.slotId(), secondSlot.version())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String secondBookingId = JsonPath.read(secondBookingJson, "$.bookingId");
+
+        mockMvc.perform(get("/api/v1/my-follow-ups/" + planId)
+                        .header("X-Actor-Id", patient.id()).header("X-Actor-Role", "PATIENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status", is("BOOKED")))
+                .andExpect(jsonPath("$.linkedAppointment.bookingId", is(secondBookingId)));
+
+        mockMvc.perform(post("/api/v1/bookings/" + secondBookingId + "/cancel")
+                        .header("X-Actor-Id", "adm-1").header("X-Actor-Role", "ADMISSIONS_STAFF")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"expectedBookingVersion\":1,\"reason\":\"Reschedule requested\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/my-follow-ups/" + planId)
+                        .header("X-Actor-Id", patient.id()).header("X-Actor-Role", "PATIENT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.linkedAppointment", nullValue()));
     }
 }
