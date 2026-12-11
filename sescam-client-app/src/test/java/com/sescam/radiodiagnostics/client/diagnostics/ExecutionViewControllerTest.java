@@ -127,8 +127,8 @@ class ExecutionViewControllerTest {
         when(apiClient.recordExecution(any(), any(), any()))
                 .thenReturn(record(ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of(incident(false))));
 
-        mockMvc.perform(submitCt().param("incidentType", "ADVERSE_CONTRAST_REACTION").param("incidentSeverity", "MODERATE")
-                        .param("incidentDescription", "Urticaria").param("incidentTreatment", "Antihistamine"))
+        mockMvc.perform(submitCt().param("incidents[0].type", "ADVERSE_CONTRAST_REACTION").param("incidents[0].severity", "MODERATE")
+                        .param("incidents[0].description", "Urticaria").param("incidents[0].treatment", "Antihistamine"))
                 .andExpect(redirectedUrl("/executions/new"));
         mockMvc.perform(get("/executions/new")
                         .flashAttr("record", record(ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of(incident(false)))))
@@ -142,8 +142,8 @@ class ExecutionViewControllerTest {
                 .thenReturn(record(ExecutionStatus.INCOMPLETE_INCIDENT, "Severe reaction", List.of(incident(true))));
 
         mockMvc.perform(submitCt().param("aborted", "true").param("abortReason", "Severe reaction")
-                        .param("incidentType", "ANAPHYLACTOID_EVENT").param("incidentSeverity", "SEVERE")
-                        .param("incidentDescription", "Anaphylactoid reaction"))
+                        .param("incidents[0].type", "ANAPHYLACTOID_EVENT").param("incidents[0].severity", "SEVERE")
+                        .param("incidents[0].description", "Anaphylactoid reaction"))
                 .andExpect(redirectedUrl("/executions/new"));
         mockMvc.perform(get("/executions/new")
                         .flashAttr("record", record(ExecutionStatus.INCOMPLETE_INCIDENT, "Severe reaction", List.of(incident(true)))))
@@ -199,10 +199,42 @@ class ExecutionViewControllerTest {
     }
 
     @Test
+    void severalIncidentsAreSentAndEmptyRowsAreDropped() throws Exception {
+        when(apiClient.recordExecution(any(), any(), any()))
+                .thenReturn(record(ExecutionStatus.EXECUTED_PENDING_REPORT, null, List.of(incident(false))));
+
+        mockMvc.perform(submitCt()
+                        .param("incidents[0].type", "ADVERSE_CONTRAST_REACTION").param("incidents[0].severity", "MILD")
+                        .param("incidents[0].description", "Urticaria")
+                        .param("incidents[1].type", "").param("incidents[1].description", "")
+                        .param("incidents[2].type", "EQUIPMENT_MALFUNCTION").param("incidents[2].severity", "MODERATE")
+                        .param("incidents[2].description", "Injector stopped"))
+                .andExpect(status().is3xxRedirection());
+
+        org.mockito.ArgumentCaptor<ExecutionApiClient.ExecutionPayload> payload =
+                org.mockito.ArgumentCaptor.forClass(ExecutionApiClient.ExecutionPayload.class);
+        verify(apiClient).recordExecution(payload.capture(), any(), any());
+        assertThat(payload.getValue().incidents()).extracting(i -> i.description())
+                .containsExactly("Urticaria", "Injector stopped");
+    }
+
+    @Test
+    void addAnotherIncidentShowsOneMoreRowAndSendsNothing() throws Exception {
+        mockMvc.perform(submitCt().param("addIncident", "true")
+                        .param("incidents[0].type", "ADVERSE_CONTRAST_REACTION")
+                        .param("incidents[0].description", "Urticaria"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"incidents[1].type\"")))
+                .andExpect(content().string(containsString("Urticaria")))
+                .andExpect(content().string(not(containsString("Select the severity."))));
+        verify(apiClient, never()).recordExecution(any(), any(), any());
+    }
+
+    @Test
     void serverFieldNamesAreMappedToTheFormFields() {
         assertThat(ExecutionViewController.serverFieldErrors(List.of(
                 "incidents[0].type", "incidents[0].description", "radiotracerActivityMBq", "contrastVolumeMl")))
-                .containsOnlyKeys("incidentType", "incidentDescription", "radiotracerActivityMBq", "contrastVolumeMl")
+                .containsOnlyKeys("incidents[0].type", "incidents[0].description", "radiotracerActivityMBq", "contrastVolumeMl")
                 .containsEntry("radiotracerActivityMBq", "Mandatory for nuclear medicine examinations.")
                 .containsEntry("contrastVolumeMl", "This examination uses contrast: enter the volume administered.");
     }

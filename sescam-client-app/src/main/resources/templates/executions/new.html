@@ -127,28 +127,35 @@
         </fieldset>
 
         <fieldset>
-            <legend>Incident (only if one occurred)</legend>
-            <label>Type
-                <select name="incidentType">
-                    <option value="">None</option>
-                    <option th:each="t : ${incidentTypes}" th:value="${t}" th:selected="${t == form.incidentType}" th:text="${t}"></option>
-                </select>
-                <span class="field-error" th:if="${errors != null and errors['incidentType'] != null}" th:text="${errors['incidentType']}"></span>
-            </label>
-            <label>Severity
-                <select name="incidentSeverity">
-                    <option value="">None</option>
-                    <option th:each="s : ${severities}" th:value="${s}" th:selected="${s == form.incidentSeverity}" th:text="${s}"></option>
-                </select>
-                <span class="field-error" th:if="${errors != null and errors['incidentSeverity'] != null}" th:text="${errors['incidentSeverity']}"></span>
-            </label>
-            <label class="wide">Description
-                <textarea name="incidentDescription" maxlength="2000" th:text="${form.incidentDescription}"></textarea>
-                <span class="field-error" th:if="${errors != null and errors['incidentDescription'] != null}" th:text="${errors['incidentDescription']}"></span>
-            </label>
-            <label class="wide">Treatment given / action taken
-                <textarea name="incidentTreatment" maxlength="2000" th:text="${form.incidentTreatment}"></textarea>
-            </label>
+            <legend>Incidents (only if any occurred)</legend>
+            <th:block th:each="row, st : ${form.incidents}" th:with="p=|incidents[${st.index}]|">
+                <p class="hint wide" th:text="|Incident ${st.count}|"></p>
+                <label>Type
+                    <select th:name="|${p}.type|">
+                        <option value="">None</option>
+                        <option th:each="t : ${incidentTypes}" th:value="${t}" th:selected="${t == row.type}" th:text="${t}"></option>
+                    </select>
+                    <span class="field-error" th:if="${errors != null and errors.get(p + '.type') != null}" th:text="${errors.get(p + '.type')}"></span>
+                </label>
+                <label>Severity
+                    <select th:name="|${p}.severity|">
+                        <option value="">None</option>
+                        <option th:each="s : ${severities}" th:value="${s}" th:selected="${s == row.severity}" th:text="${s}"></option>
+                    </select>
+                    <span class="field-error" th:if="${errors != null and errors.get(p + '.severity') != null}" th:text="${errors.get(p + '.severity')}"></span>
+                </label>
+                <label class="wide">Description
+                    <textarea th:name="|${p}.description|" maxlength="2000" th:text="${row.description}"></textarea>
+                    <span class="field-error" th:if="${errors != null and errors.get(p + '.description') != null}" th:text="${errors.get(p + '.description')}"></span>
+                </label>
+                <label class="wide">Treatment given / action taken
+                    <textarea th:name="|${p}.treatment|" maxlength="2000" th:text="${row.treatment}"></textarea>
+                </label>
+            </th:block>
+            <div class="wide">
+                <button type="submit" name="addIncident" value="true" id="add-incident">Add another incident</button>
+                <span class="hint">Empty incident rows are ignored.</span>
+            </div>
             <label class="inline wide">
                 <input type="checkbox" name="aborted" value="true" th:checked="${form.aborted}">
                 The incident prevented completing the examination (abort)

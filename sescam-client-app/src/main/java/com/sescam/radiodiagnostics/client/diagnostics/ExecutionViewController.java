@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.ZoneId;
@@ -19,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * View of UC-PHY-05 in the client app: log the execution of a booked procedure, with an incident (2a) and the
+ * View of UC-PHY-05 in the client app: log the execution of a booked procedure, with one or more incidents (2a) and the
  * option to mark it as aborted (2b). The actor comes from the {@code X-Actor-Id}/{@code X-Actor-Role} headers until
  * the client has login, as in the other views.
  */
@@ -51,7 +52,15 @@ public class ExecutionViewController {
     @PostMapping
     public String submit(@ModelAttribute("form") ExecutionForm form, Model model, RedirectAttributes redirect,
                          @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
-                         @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
+                         @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole,
+                         @RequestParam(value = "addIncident", defaultValue = "false") boolean addIncident) {
+        if (addIncident) {
+            // 2a, #188: one more incident row; nothing is validated or sent yet.
+            form.addIncidentRow();
+            prepare(model, form, actorId, actorRole);
+            return VIEW;
+        }
+        form.removeEmptyIncidents();
         Map<String, String> errors = form.validate();
         if (!errors.isEmpty()) {
             prepare(model, form, actorId, actorRole);
@@ -73,6 +82,9 @@ public class ExecutionViewController {
     }
 
     private void prepare(Model model, ExecutionForm form, String actorId, String actorRole) {
+        if (form.getIncidents().isEmpty()) {
+            form.addIncidentRow();
+        }
         model.addAttribute("form", form);
         model.addAttribute("zone", zone);
         model.addAttribute("incidentTypes", IncidentType.values());
@@ -85,16 +97,12 @@ public class ExecutionViewController {
         }
     }
 
-    /** Maps the server's field names to the form's; incident fields go to the single incident of the form. */
+    /** Maps the server's field names to the form's. Empty rows were dropped before sending, so the server's
+     * {@code incidents[i].x} is row {@code i} of the form. */
     static Map<String, String> serverFieldErrors(List<String> fields) {
         Map<String, String> errors = new LinkedHashMap<>();
         for (String field : fields) {
-            String formField = switch (field) {
-                case "incidents" -> "incidentDescription";
-                default -> field.startsWith("incidents[")
-                        ? "incident" + capitalize(field.substring(field.indexOf("].") + 2))
-                        : field;
-            };
+            String formField = "incidents".equals(field) ? "incidents[0].description" : field;
             errors.put(formField, switch (formField) {
                 case "informedConsentVerified" -> "This examination requires verified informed consent.";
                 case "doseDlp", "doseCtdiVol" -> "Mandatory for CT examinations.";
@@ -104,9 +112,5 @@ public class ExecutionViewController {
             });
         }
         return errors;
-    }
-
-    private static String capitalize(String value) {
-        return value.isEmpty() ? value : Character.toUpperCase(value.charAt(0)) + value.substring(1);
     }
 }

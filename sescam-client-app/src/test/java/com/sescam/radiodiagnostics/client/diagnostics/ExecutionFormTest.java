@@ -4,6 +4,7 @@ import com.sescam.radiodiagnostics.common.diagnostics.IncidentSeverity;
 import com.sescam.radiodiagnostics.common.diagnostics.IncidentType;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -72,13 +73,16 @@ class ExecutionFormTest {
     @Test
     void alternative2aIncidentNeedsTypeSeverityAndDescriptionAndIsSent() {
         ExecutionForm form = valid();
-        form.setIncidentTreatment("Antihistamine");
+        ExecutionForm.IncidentRow row = new ExecutionForm.IncidentRow();
+        row.setTreatment("Antihistamine");
+        form.setIncidents(List.of(row));
         assertThat(form.hasIncident()).isTrue();
-        assertThat(form.validate()).containsOnlyKeys("incidentType", "incidentSeverity", "incidentDescription");
+        assertThat(form.validate()).containsOnlyKeys("incidents[0].type", "incidents[0].severity",
+                "incidents[0].description");
 
-        form.setIncidentType(IncidentType.ADVERSE_CONTRAST_REACTION);
-        form.setIncidentSeverity(IncidentSeverity.MODERATE);
-        form.setIncidentDescription(" Urticaria ");
+        form.getIncidents().get(0).setType(IncidentType.ADVERSE_CONTRAST_REACTION);
+        form.getIncidents().get(0).setSeverity(IncidentSeverity.MODERATE);
+        form.getIncidents().get(0).setDescription(" Urticaria ");
         assertThat(form.validate()).isEmpty();
         assertThat(form.toPayload(ZoneId.of("UTC")).incidents()).singleElement().satisfies(i -> {
             assertThat(i.description()).isEqualTo("Urticaria");
@@ -86,19 +90,47 @@ class ExecutionFormTest {
             assertThat(i.occurredAt()).isNull();
         });
 
-        form.setIncidentDescription("x".repeat(ExecutionForm.MAX_TEXT_LENGTH + 1));
-        assertThat(form.validate()).containsOnlyKeys("incidentDescription");
+        form.getIncidents().get(0).setDescription("x".repeat(ExecutionForm.MAX_TEXT_LENGTH + 1));
+        assertThat(form.validate()).containsOnlyKeys("incidents[0].description");
+    }
+
+    @Test
+    void severalIncidentsAreValidatedPerRowAndEmptyRowsAreIgnored() {
+        ExecutionForm form = valid();
+        form.setIncidents(List.of(
+                new ExecutionForm.IncidentRow(IncidentType.ADVERSE_CONTRAST_REACTION, IncidentSeverity.MILD,
+                        "Urticaria", null),
+                new ExecutionForm.IncidentRow(),
+                new ExecutionForm.IncidentRow(IncidentType.EQUIPMENT_MALFUNCTION, null, "Injector stopped", " ")));
+        assertThat(form.validate()).containsOnlyKeys("incidents[2].severity");
+
+        form.removeEmptyIncidents();
+        assertThat(form.getIncidents()).hasSize(2);
+        assertThat(form.validate()).containsOnlyKeys("incidents[1].severity");
+
+        form.getIncidents().get(1).setSeverity(IncidentSeverity.MODERATE);
+        assertThat(form.toPayload(ZoneId.of("UTC")).incidents())
+                .extracting(i -> i.description(), i -> i.treatmentGiven())
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Urticaria", null),
+                        org.assertj.core.groups.Tuple.tuple("Injector stopped", null));
+
+        form.addIncidentRow();
+        assertThat(form.getIncidents()).hasSize(3);
+        assertThat(form.getIncidents().get(2).isEmpty()).isTrue();
+        form.setIncidents(null);
+        assertThat(form.getIncidents()).isEmpty();
+        assertThat(form.hasIncident()).isFalse();
     }
 
     @Test
     void alternative2bAbortNeedsReasonAndIncident() {
         ExecutionForm form = valid();
         form.setAborted(true);
-        assertThat(form.validate()).containsOnlyKeys("incidentType", "incidentSeverity", "incidentDescription", "abortReason");
+        assertThat(form.validate()).containsOnlyKeys("incidents[0].type", "incidents[0].severity",
+                "incidents[0].description", "abortReason");
 
-        form.setIncidentType(IncidentType.ANAPHYLACTOID_EVENT);
-        form.setIncidentSeverity(IncidentSeverity.SEVERE);
-        form.setIncidentDescription("Anaphylactoid reaction");
+        form.setIncidents(List.of(new ExecutionForm.IncidentRow(IncidentType.ANAPHYLACTOID_EVENT,
+                IncidentSeverity.SEVERE, "Anaphylactoid reaction", null)));
         form.setAbortReason(" Severe reaction ");
         assertThat(form.validate()).isEmpty();
         ExecutionApiClient.ExecutionPayload payload = form.toPayload(ZoneId.of("UTC"));
@@ -122,10 +154,7 @@ class ExecutionFormTest {
         assertThat(form.getDoseCtdiVol()).isEqualTo(14.2);
         assertThat(form.getRadiotracerActivityMBq()).isEqualTo(500.0);
         assertThat(form.isInformedConsentVerified()).isTrue();
-        assertThat(form.getIncidentType()).isNull();
-        assertThat(form.getIncidentSeverity()).isNull();
-        assertThat(form.getIncidentDescription()).isNull();
-        assertThat(form.getIncidentTreatment()).isNull();
+        assertThat(form.getIncidents()).isEmpty();
         assertThat(form.isAborted()).isFalse();
         assertThat(form.getAbortReason()).isEqualTo("r");
     }
