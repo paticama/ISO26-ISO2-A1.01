@@ -57,6 +57,8 @@ class SurveyServiceImplTest {
     @Test void questionnaireRequiresPatientOwnAvailableProcedure() {
         assertEquals(questions, service.getQuestionnaire("EXE-1", "PAT-1", "PATIENT").questions());
         assertThrows(SurveyNotAvailableException.class, () -> service.getQuestionnaire("OTHER", "PAT-1", "PATIENT"));
+        verify(procedures, never()).isOwnExecutedProcedure(anyString(), anyString(), anyString());
+        verify(procedures, times(2)).listExecutedProcedures("PAT-1", "PATIENT");
     }
     @Test void requiredAndOutOfRangeRatingsRejected() {
         assertThrows(InvalidSurveyAnswersException.class, () -> service.submitSurvey(
@@ -84,6 +86,7 @@ class SurveyServiceImplTest {
                 new SubmitSurveyDTO("OTHER", Map.of("care", 4), null, "PAT-1", "PATIENT")));
     }
     @Test void aggregatesHaveNoPatientOrProcedureIdentifiers() {
+        when(access.canGenerateOperationalReports("ADM-1", "ADMISSIONS_STAFF")).thenReturn(true);
         service.submitSurvey(new SubmitSurveyDTO("EXE-1", Map.of("care", 4), "Comment", "PAT-1", "PATIENT"));
         SurveyAggregateDTO result = service.getAggregatedResults("ADM-1", "ADMISSIONS_STAFF");
         assertEquals(1, result.responseCount());

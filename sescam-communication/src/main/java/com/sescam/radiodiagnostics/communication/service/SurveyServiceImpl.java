@@ -117,7 +117,7 @@ public final class SurveyServiceImpl implements SurveyService {
     }
 
     private SurveyProcedureDTO requireOwnAvailable(String procedureId, String patient, String role) {
-        if (blank(procedureId) || !procedureGateway.isOwnExecutedProcedure(patient, procedureId.trim(), role)) {
+        if (blank(procedureId)) {
             auditBestEffort("PATIENT_SURVEY_NOT_AVAILABLE", patient, "procedure=" + procedureId);
             throw new SurveyNotAvailableException("Survey is not available for this procedure.");
         }

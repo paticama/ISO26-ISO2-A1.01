@@ -1,0 +1,93 @@
+@startuml uc-pat-06-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PAT-06: Complete Satisfaction Survey\nAnalysis Class Diagram (C8 sescam-communication v1.2.0)
+
+actor Patient as Pat
+actor "Admissions Staff / System Administrator" as Staff
+
+package "Boundary" {
+  class PatientSurveyPortal <<boundary>> {
+    pending surveys
+    configured questionnaire
+    answers and optional comment
+  }
+  class SurveyReports <<boundary>> {
+    response count
+    per-question averages
+    comment count
+  }
+  class PatientSurveyRestController <<boundary>> {
+    REST endpoints
+  }
+}
+
+package "Control (C8)" {
+  class SurveyService <<control>> {
+    patient-only survey access
+    verify own executed procedure
+    enforce answer window
+    validate and prevent duplicates
+    audit accesses and refusals
+    expose aggregates only
+  }
+  class SurveyRules <<control>> {
+    required answers
+    configured rating bounds
+  }
+}
+
+package "Entity / Repository (C8 owns)" {
+  class Survey <<entity>> {
+    surveyId
+    patientId
+    procedureId
+    ratings
+    comment
+    submittedAt
+  }
+  interface SurveyRepository {
+    save once per procedure
+    find by procedure
+    find all for aggregation
+  }
+}
+
+package "External modules (read only)" {
+  interface PatientHistoryService <<C7>> {
+    patient's executed procedures
+  }
+  interface AccessControlService <<C1>> {
+    patient and report permissions
+  }
+  interface AuditService <<C1>> {
+    access and change events
+  }
+  interface CatalogueService <<UC-ADM-01>> {
+    survey.questions
+    survey.answer.window.days
+  }
+}
+
+Pat --> PatientSurveyPortal
+PatientSurveyPortal --> PatientSurveyRestController
+PatientSurveyRestController --> SurveyService
+SurveyReports --> PatientSurveyRestController
+SurveyService --> SurveyRules
+SurveyService --> SurveyRepository
+SurveyRepository --> Survey
+SurveyService ..> PatientHistoryService : procedure ownership / execution time
+SurveyService ..> AccessControlService
+SurveyService ..> AuditService
+SurveyService ..> CatalogueService : configuration loaded at startup
+Survey ..> SurveyReports : aggregate only; no identifiers
+
+note bottom of Survey
+  Patient and procedure identifiers remain in C8's
+  stored response; neither identifier is returned
+  by the aggregate contract.
+end note
+@enduml

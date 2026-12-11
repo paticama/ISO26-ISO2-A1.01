@@ -10,7 +10,7 @@
 - **UML Relationships:**
   - Related Use Cases: UC-PHY-05 marks the procedure as executed, which makes the survey available; UC-AAD-06 and UC-ADM-05 consume the aggregated results.
 - **Minutes:** [Meeting #4 Minutes](https://github.com/paticama/ISO26-ISO2-A1.01/wiki/Minutes-of-meetings#meeting-4-extraordinary-meeting--requisites-and-use-cases-restructuring)
-- **GitHub Issue:** [#104](https://github.com/paticama/ISO26-ISO2-A1.01/issues/104)
+- **GitHub Issue:** [#159](https://github.com/paticama/ISO26-ISO2-A1.01/issues/159), sub-issue of [#104](https://github.com/paticama/ISO26-ISO2-A1.01/issues/104)
 - **Actor:** Patient
 - **Secondary Actors:** None
 - **Description:** Enables a patient to answer a satisfaction survey about a procedure they attended, so that the service can evaluate and improve the quality of care.
@@ -36,27 +36,30 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify survey availability, questionnaire, validation, and single submission.
-- [ ] Analysis: Define the boundary between survey storage and the analytics modules.
-- [ ] Design: Define questionnaire and answer DTOs and the aggregation contract.
-- [ ] Implementation: Implement the patient survey service and portal views.
-- [ ] Testing: Tests for availability window, required answers, duplicate prevention, and aggregated-only access.
+- [x] Analysis: [analysis class diagram](../diagrams/UC-PAT-06/uc-pat-06-class-analysis.puml) defines C8 response ownership and the C7/C1/analytics boundaries.
+- [x] Design: [server design class diagram](../diagrams/UC-PAT-06/uc-pat-06-class-design.puml) and [server sequence diagram](../diagrams/UC-PAT-06/uc-pat-06-sequence-design.puml) document DTOs, service ports, REST paths, and alternatives.
+- [x] Implementation: **server slice (issue #159)** – `sescam-communication` 1.2.0: `Survey`, atomic `SurveyRepository`, `SurveyRules`, `SurveyServiceImpl`; `sescam-server-app`: C7 `PatientHistoryService` adapter, REST controller, exception mapping, and UC-ADM-01 configuration wiring. The patient portal/client is outside issue #159.
+- [x] Testing: `SurveyRulesTest`, `SurveyRepositoryTest`, `SurveyServiceImplTest` (availability, authorization, required answers, duplicate prevention, audit behavior, and aggregate identifiers); `PatientSurveyRestControllerTest` (HTTP routes and error mappings).
 
 ## Contracts and Interfaces
 - `Client:` Patient portal (web and mobile) for survey list and questionnaire.
 - `Server:` Survey service in `sescam-communication`, REST endpoint in `sescam-server-app`.
-- `Procedure interface:` Reads executed procedures (UC-PHY-05).
-- `Analytics interface:` Exposes aggregated results to UC-AAD-06 and UC-ADM-05.
-- `Errors:` `SURVEY_NOT_AVAILABLE`, `SURVEY_ALREADY_SUBMITTED`, and `INVALID_SURVEY_ANSWERS` are returned explicitly; no error is treated as success.
+- `Procedure interface:` `ExecutedProcedureSurveyGateway` is adapted to C7 `PatientHistoryService.listMyHistory`; a procedure is identified by its `executionId`.
+- `Analytics interface:` `SurveyAggregateDTO` exposes response/comment counts and per-question counts/averages, never patient, procedure, or response identifiers; access is restricted to operational-report or usage-statistics roles.
+- `REST:` `GET /api/v1/patient-surveys` (pending list), `GET /api/v1/patient-surveys/{procedureId}/questionnaire`, `POST /api/v1/patient-surveys` (201 on success), and `GET /api/v1/patient-surveys/aggregates`.
+- `Errors:` HTTP 400 `INVALID_SURVEY_ANSWERS` (invalid fields), 403 `ACCESS_DENIED`, 404 `SURVEY_NOT_AVAILABLE`, and 409 `SURVEY_ALREADY_SUBMITTED`; each error is explicit and is never treated as success.
+- `Configuration:` `survey.questions` uses `id|prompt|required|minRating|maxRating` records separated by `;`; `survey.answer.window.days` is a positive day count. Both parameters are read at application startup, so changes require a server restart. Invalid questionnaire configuration is logged and falls back to the default questionnaire.
 
 ## Acceptance Criteria
-- [ ] Surveys are available only for the patient's own executed procedures and within the answer window.
-- [ ] Required answers are enforced before submission.
-- [ ] Each survey can be submitted only once.
-- [ ] Statistics use cases receive only aggregated results, without identifying the patient.
+- [x] Surveys are available only for the patient's own executed procedures and within the answer window.
+- [x] Required answers and configured rating bounds are enforced before submission.
+- [x] Each survey can be submitted only once, including concurrent submissions.
+- [x] Statistics use cases receive only aggregate DTOs, without patient, procedure, or response identifiers.
 
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
 - Operational assumption: the questionnaire and the answer window are configurable parameters (UC-ADM-01).
+- Privacy limitation: averages are currently returned for any response count, including a single response. Although identifiers are omitted, small cohorts may still permit inference; consumers should treat low-count aggregates cautiously until a minimum cohort policy is agreed.
 
 ## Effort Estimation
 - **Estimated effort without AI:** 6 hours

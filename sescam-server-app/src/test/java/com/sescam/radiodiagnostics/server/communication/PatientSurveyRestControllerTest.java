@@ -18,6 +18,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PatientSurveyRestControllerTest {
     @Autowired MockMvc mvc;
     @MockBean SurveyService service;
+    @Test void bindsProcedureIdAndReturnsQuestionnaire() throws Exception {
+        when(service.getQuestionnaire("EXE-1", "PAT-1", "PATIENT"))
+                .thenReturn(new SurveyQuestionnaireDTO(List.of(), 30));
+        mvc.perform(get("/api/v1/patient-surveys/EXE-1/questionnaire")
+                        .header("X-Actor-Id", "PAT-1").header("X-Actor-Role", "PATIENT"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.answerWindowDays").value(30));
+    }
     @Test void listsPendingSurveysForActorHeader() throws Exception {
         when(service.listPendingSurveys("PAT-1", "PATIENT")).thenReturn(List.of());
         mvc.perform(get("/api/v1/patient-surveys").header("X-Actor-Id", "PAT-1").header("X-Actor-Role", "PATIENT"))

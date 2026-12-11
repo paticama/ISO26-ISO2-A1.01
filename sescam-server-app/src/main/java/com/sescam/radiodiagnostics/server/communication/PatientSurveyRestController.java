@@ -20,7 +20,7 @@ public class PatientSurveyRestController {
         return service.listPendingSurveys(actorId, actorRole);
     }
     @GetMapping("/{procedureId}/questionnaire")
-    public SurveyQuestionnaireDTO questionnaire(@PathVariable String procedureId,
+    public SurveyQuestionnaireDTO questionnaire(@PathVariable("procedureId") String procedureId,
             @RequestHeader(value="X-Actor-Id", defaultValue="") String actorId,
             @RequestHeader(value="X-Actor-Role", defaultValue="") String actorRole) {
         return service.getQuestionnaire(procedureId, actorId, actorRole);

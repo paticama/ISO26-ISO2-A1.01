@@ -9,13 +9,18 @@ import com.sescam.radiodiagnostics.communication.internal.SurveyRules;
 import com.sescam.radiodiagnostics.communication.repository.InMemorySurveyRepository;
 import com.sescam.radiodiagnostics.communication.repository.SurveyRepository;
 import com.sescam.radiodiagnostics.communication.service.SurveyServiceImpl;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.List;
 
 @Configuration
 public class PatientSurveyWiringConfig {
+    private static final Logger LOGGER = LoggerFactory.getLogger(PatientSurveyWiringConfig.class);
+    private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
     private static final List<SurveyQuestionDTO> DEFAULT_QUESTIONS = List.of(
             new SurveyQuestionDTO("overall", "How would you rate your overall experience?", true, 1, 5),
             new SurveyQuestionDTO("staff", "How would you rate the care received?", true, 1, 5),
@@ -30,7 +35,7 @@ public class PatientSurveyWiringConfig {
             AccessControlService access, AuditService audit, SurveyRules rules, CatalogueService catalogue) {
         int answerWindowDays = readPositiveInt(catalogue, "survey.answer.window.days", 30);
         List<SurveyQuestionDTO> questions = readQuestions(catalogue);
-        return new SurveyServiceImpl(repository, gateway, access, audit, questions, answerWindowDays, rules, Clock.systemUTC());
+        return new SurveyServiceImpl(repository, gateway, access, audit, questions, answerWindowDays, rules, Clock.system(MADRID));
     }
 
     /** Configure as semicolon-separated records: {@code id|prompt|required|minRating|maxRating}. */
@@ -57,10 +62,12 @@ public class PatientSurveyWiringConfig {
                                 Boolean.parseBoolean(required), min, max);
                     }).toList();
             if (parsed.isEmpty() || parsed.stream().map(SurveyQuestionDTO::questionId).distinct().count() != parsed.size()) {
+                LOGGER.warn("Invalid survey.questions configuration; using the default questionnaire");
                 return DEFAULT_QUESTIONS;
             }
             return parsed;
         } catch (RuntimeException invalidConfiguration) {
+            LOGGER.warn("Invalid survey.questions configuration; using the default questionnaire", invalidConfiguration);
             return DEFAULT_QUESTIONS;
         }
     }
