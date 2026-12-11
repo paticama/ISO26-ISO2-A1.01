@@ -44,7 +44,7 @@
 - Exceptions: `InvalidExecutionDataException` (400, with invalid fields), `UnauthorizedExecutionAccessException` (403), `ProcedureNotFoundException` (404), `ExecutionAlreadyRecordedException` (409)
 - Outbound ports: `ScheduledProcedureGateway` (booked procedures, to be implemented by C5), `ProcedureEventPublisher` (C4 order status, C5 rescheduling), `AccessControlService.canLogProcedureExecution` (physician, radiologist, technician), `AuditService`
 - REST API (server-app): `GET /api/v1/executions/pending`, `POST /api/v1/executions` (201; 400, 403, 404, 409). Client view: `/executions/new`.
-- Decision: `ClinicalIncident` (C7, during an examination) is a different entity from `PatientIncident` (C8, PAT-05). Open decision #1 of `PLAN18-11.md` §9, to confirm at the team meeting.
+- Decision: `ClinicalIncident` (C7, during an examination) is a different entity from `PatientIncident` (C8, PAT-05). Approved on 09/12 as ADR-019 in `DECISIONS18-11.md` (open decision #1 of `PLAN18-11.md` §9).
 
 ## Acceptance Criteria
 - [x] Execution details logged with timestamp and room utilization.

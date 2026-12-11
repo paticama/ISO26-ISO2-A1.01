@@ -1,7 +1,7 @@
 # DECISIONS – update of 18/11
 
 > **Status: APPROVED** at the team meeting of 18/11/2026.
-> **Parent document:** [`DECISIONS.md`](DECISIONS.md) (ADR-001 to ADR-012). This file adds ADR-013 to ADR-018 (approved on 18/11), later ADRs approved at team meetings (from ADR-020 on), and says which parts of the earlier ADRs they change. Where the two disagree, **this file prevails**. Everything else in `DECISIONS.md` stays valid.
+> **Parent document:** [`DECISIONS.md`](DECISIONS.md) (ADR-001 to ADR-012). This file adds ADR-013 to ADR-018 (approved on 18/11), later ADRs approved at team meetings (from ADR-019 on), and says which parts of the earlier ADRs they change. Where the two disagree, **this file prevails**. Everything else in `DECISIONS.md` stays valid.
 > The plan that applies these decisions is [`PLAN18-11.md`](PLAN18-11.md).
 
 ## Changes to earlier ADRs
@@ -113,9 +113,23 @@ Each week follows a fixed cadence (planning and analysis at the weekend, design 
 
 **Consequences:** Dates of the iterations and the use case → iteration mapping do not change (ADR-001, ADR-002).
 
+## ADR-019: Patient incidents and clinical incidents are two entities
+
+> **Status: APPROVED** at the team meeting of 09/12/2026. Closes open decision 1 below (#240).
+
+**Decision:** Two entities, each with its own categories, and no shared category list in the catalogue.
+
+- `ClinicalIncident` (C7, UC-PHY-05) is logged by staff during an examination, with a clinical type (`IncidentType`) and a severity.
+- `PatientIncident` (C8, UC-PAT-05) is a complaint or concern from the patient, with its own categories (`PatientIncidentCategory`) and a review status.
+- A patient incident may link the procedure (`LinkedItemType.PROCEDURE`, the same `executionId` that `ClinicalIncident` uses), so staff can relate both.
+
+**Rationale:** Different authors, data and flows. It matches the module table of ADR-014 (C7 owns `ClinicalIncident`, C8 owns `PatientIncident`) and keeps C7 and C8 independent.
+
+**Consequences:** The UC-PAT-05 and UC-PHY-05 specs say so. Status changes of patient incidents by staff (`IN_REVIEW`, `CLOSED`) need a staff review use case that is not in the plan.
+
 ## ADR-020: Usage statistics are computed from the C1 audit trail
 
-> **Status: APPROVED** at the team meeting of 09/12/2026 (UC-ADM-05, #65, PRs #234 and #235). ADR-019 is reserved for open decision 1 below (#240).
+> **Status: APPROVED** at the team meeting of 09/12/2026 (UC-ADM-05, #65, PRs #234 and #235).
 
 **Decision:** UC-ADM-05 (`sescam-analytics` 1.1.0) computes usage statistics from the audit trail of C1:
 
@@ -134,8 +148,7 @@ Each week follows a fixed cadence (planning and analysis at the weekend, design 
 - UC-PHY-06 (`sescam-analytics` 1.2.0) builds on this version and keeps its own exporter for order metrics.
 
 ## Still open (analysis workshop)
-
-1. Incidents: one entity shared by PAT-05 and PHY-05, or two entities whose categories live in catalogue.
+1. ~~Incidents: one entity shared by PAT-05 and PHY-05, or two entities whose categories live in catalogue.~~ **Decided: ADR-019** (two entities, own categories).
 2. Worklist: stored, or computed from confirmed bookings on each request.
 3. Room and modality operating hours (FR-ADM-04, part of ADM-01): they now belong to `schedules`, so ADM-01 also touches that module. Confirm.
 
