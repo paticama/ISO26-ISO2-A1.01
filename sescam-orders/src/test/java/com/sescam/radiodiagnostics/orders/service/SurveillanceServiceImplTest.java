@@ -59,7 +59,7 @@ class SurveillanceServiceImplTest {
     private static final SafetyConstraintDTO ALLERGY =
             new SafetyConstraintDTO("c-1", ConstraintType.CONTRAST_ALLERGY, false, "Iodine allergy");
 
-    private final AccessControlService accessControl = (actorId, role) -> false;
+    private final AccessControlService accessControl = AccessControlService.standardRolesOnly();
     private SurveillancePlanRepository repository;
     private PatientSafetyGateway safetyGateway;
     private AuditService auditService;

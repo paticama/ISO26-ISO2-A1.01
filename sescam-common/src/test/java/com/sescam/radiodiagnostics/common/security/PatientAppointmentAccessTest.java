@@ -1,5 +1,6 @@
 package com.sescam.radiodiagnostics.common.security;
 
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PatientAppointmentAccessTest {
 
     /** Only the abstract method is stubbed, so the default methods under test run as written. */
-    private final AccessControlService accessControl = (actorId, role) -> false;
+    private final AccessControlService accessControl = AccessControlService.standardRolesOnly();
 
     @Test
     void patientRoleMayManageOwnAppointments() {

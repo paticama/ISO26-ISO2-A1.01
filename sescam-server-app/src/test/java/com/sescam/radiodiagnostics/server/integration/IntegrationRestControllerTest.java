@@ -60,10 +60,10 @@ class IntegrationRestControllerTest {
     @Test
     @DisplayName("GET /{id} returns one integration; unknown id gives 404")
     void getOneAndNotFound() throws Exception {
-        mockMvc.perform(get("/api/v1/integrations/ehr").header("X-Actor-Id", "admin-1").header("X-Actor-Role", "ADMIN"))
+        mockMvc.perform(get("/api/v1/integrations/ehr").header("X-Actor-Id", "admin-1").header("X-Actor-Role", "ADMINISTRATOR"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type", is("EHR")));
-        mockMvc.perform(get("/api/v1/integrations/nope").header("X-Actor-Id", "admin-1").header("X-Actor-Role", "ADMIN"))
+        mockMvc.perform(get("/api/v1/integrations/nope").header("X-Actor-Id", "admin-1").header("X-Actor-Role", "ADMINISTRATOR"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error", is("NOT_FOUND")));
     }

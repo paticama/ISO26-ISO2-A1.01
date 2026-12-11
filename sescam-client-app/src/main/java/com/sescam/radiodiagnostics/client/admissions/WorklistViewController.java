@@ -1,5 +1,7 @@
 package com.sescam.radiodiagnostics.client.admissions;
 
+import com.sescam.radiodiagnostics.common.security.Permission;
+import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.common.admissions.WorklistItemDTO;
 import com.sescam.radiodiagnostics.common.admissions.WorklistStatus;
 import org.springframework.stereotype.Controller;
@@ -100,20 +102,18 @@ public class WorklistViewController {
         return WORKLIST_VIEW;
     }
 
-    /** Matches AccessControlService.canViewDailyWorklist, including its recognized role families. */
+    /** Standard roles that grant VIEW_DAILY_WORKLIST (ADR-020); the server check in C1 is the one that counts. */
     static boolean canViewWorklist(String actorId, String actorRole) {
-        if (isBlank(actorId) || isBlank(actorRole)) return false;
-        String role = actorRole.trim().toUpperCase();
-        return role.contains("ADMISSION") || role.contains("ADMINISTRATIVE") || role.contains("RECEPTIONIST")
-                || role.contains("PHYSICIAN") || role.contains("RADIOLOGIST")
-                || role.contains("MEDICAL") || role.contains("TECHNICIAN");
+        if (isBlank(actorId)) return false;
+        return StandardRoles.grants(actorRole,
+                Permission.VIEW_DAILY_WORKLIST);
     }
 
-    /** Matches canUpdateDailyWorklist -> canManageBookings on the server. */
+    /** Standard roles that grant UPDATE_DAILY_WORKLIST (ADR-020). */
     static boolean canUpdateWorklist(String actorId, String actorRole) {
-        if (isBlank(actorId) || isBlank(actorRole)) return false;
-        String role = actorRole.trim().toUpperCase();
-        return role.contains("ADMISSION") || role.contains("ADMINISTRATIVE") || role.contains("RECEPTIONIST");
+        if (isBlank(actorId)) return false;
+        return StandardRoles.grants(actorRole,
+                Permission.UPDATE_DAILY_WORKLIST);
     }
 
     private static boolean isBlank(String value) { return value == null || value.isBlank(); }

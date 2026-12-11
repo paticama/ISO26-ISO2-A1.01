@@ -63,7 +63,7 @@ class PatientHistoryServiceImplTest {
     void setUp() {
         executionRepository = new InMemoryExecutionRepository();
         reportRepository = new InMemoryReportRepository();
-        accessControlService = (actorId, role) -> false; // use default canConsultDiagnosticHistory
+        accessControlService = AccessControlService.standardRolesOnly(); // use default canConsultDiagnosticHistory
         service = new PatientHistoryServiceImpl(executionRepository, reportRepository,
                 new NoOpEhrDiagnosticHistoryGateway(), accessControlService, auditService, FIXED_CLOCK);
     }

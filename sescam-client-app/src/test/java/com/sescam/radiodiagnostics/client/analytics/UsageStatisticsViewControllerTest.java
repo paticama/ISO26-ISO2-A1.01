@@ -96,7 +96,7 @@ class UsageStatisticsViewControllerTest {
 
     @Test
     void administratorRoleNamesAreAcceptedTrimmedAndIgnoringCase() throws Exception {
-        for (String role : new String[] {" system_administrator ", "Administrator", "ADMIN"}) {
+        for (String role : new String[] {" system_administrator ", "Administrator"}) {
             mockMvc.perform(get("/statistics/usage").header("X-Actor-Id", "a").header("X-Actor-Role", role))
                     .andExpect(content().string(containsString("id=\"usage-form\"")));
         }
@@ -310,8 +310,8 @@ class UsageStatisticsViewControllerTest {
     }
 
     @Test
-    void clientRoleRuleMatchesTheC1Rule() {
-        AccessControlService c1 = Mockito.mock(AccessControlService.class, Mockito.CALLS_REAL_METHODS);
+    void clientRoleRuleMatchesTheStandardRoles() {
+        AccessControlService c1 = AccessControlService.standardRolesOnly();
         String[] roles = {"SYSTEM_ADMINISTRATOR", " administrator ", "Admin", "ADMINISTRATIVE_STAFF", "COMPLIANCE_REVIEWER",
                 "PHYSICIAN", "PATIENT", "SYSTEM_ADMINISTRATOR_ASSISTANT", "", " "};
         for (String role : roles) {

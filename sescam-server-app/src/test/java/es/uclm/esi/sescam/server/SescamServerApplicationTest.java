@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import es.uclm.esi.sescam.security.api.AccessControlService;
+import es.uclm.esi.sescam.security.api.RoleAdministrationService;
 import es.uclm.esi.sescam.security.api.AuditService;
 import es.uclm.esi.sescam.server.security.RoleAdministrationController;
 
@@ -14,7 +14,7 @@ import es.uclm.esi.sescam.server.security.RoleAdministrationController;
 class SescamServerApplicationTest {
 
     @Autowired
-    private AccessControlService accessControlService;
+    private RoleAdministrationService roleAdministrationService;
 
     @Autowired
     private AuditService auditService;
@@ -24,7 +24,7 @@ class SescamServerApplicationTest {
 
     @Test
     void contextWiresTheSecurityModuleBehindItsInterfaces() {
-        assertThat(accessControlService).isNotNull();
+        assertThat(roleAdministrationService).isNotNull();
         assertThat(auditService).isNotNull();
         assertThat(controller).isNotNull();
     }

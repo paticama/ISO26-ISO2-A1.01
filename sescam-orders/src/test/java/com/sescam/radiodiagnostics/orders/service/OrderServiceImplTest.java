@@ -16,6 +16,7 @@ import com.sescam.radiodiagnostics.common.orders.SafetyAlertException;
 import com.sescam.radiodiagnostics.common.orders.SafetyConstraintDTO;
 import com.sescam.radiodiagnostics.common.orders.UnauthorizedOrderAccessException;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
+import com.sescam.radiodiagnostics.common.security.Permission;
 import com.sescam.radiodiagnostics.common.security.AuditEventDTO;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
@@ -47,7 +48,7 @@ class OrderServiceImplTest {
     private static final SafetyConstraintDTO IMPLANT =
             new SafetyConstraintDTO("c-1", ConstraintType.FERROMAGNETIC_IMPLANT, true, "Pacemaker");
 
-    private final AccessControlService accessControl = (actorId, role) -> false;
+    private final AccessControlService accessControl = AccessControlService.standardRolesOnly();
     private OrderRepository repository;
     private PatientSafetyGateway safetyGateway;
     private AuditService auditService;
@@ -159,7 +160,7 @@ class OrderServiceImplTest {
     void deniesUnidentifiedActor() {
         AccessControlService anyoneAllowed = new AccessControlService() {
             @Override
-            public boolean canManageConfiguration(String actorId, String role) {
+            public boolean isPermitted(String actorId, String role, Permission permission) {
                 return false;
             }
 

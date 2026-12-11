@@ -1,5 +1,6 @@
 package com.sescam.radiodiagnostics.schedules.internal;
 
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.catalogue.PolicyService;
 import com.sescam.radiodiagnostics.common.schedules.CapacityExceededException;
 import com.sescam.radiodiagnostics.common.schedules.InvalidScheduleException;
@@ -81,17 +82,17 @@ class ScheduleRulesAndPolicyTest {
     @ParameterizedTest(name = "{1} may operate: {2}, may view: {3}")
     @CsvSource({
             "staff-1, ADMISSIONS_STAFF, true, true",
-            "staff-1, administrative_staff, true, true",
-            "staff-1, RECEPTIONIST, true, true",
+            "staff-1, admissions_staff, true, true",
+            "staff-1, RECEPTIONIST, false, false",
             "admin-1, SYSTEM_ADMINISTRATOR, false, true",
             "doc-1, PHYSICIAN, false, true",
             "pat-1, PATIENT, false, false",
             "'', ADMISSIONS_STAFF, false, false",
             "staff-1, '', false, false"
     })
-    @DisplayName("A6: Admissions Staff operates, administrator and clinicians only consult")
+    @DisplayName("A6: Admissions Staff operates, administrator and clinicians only consult (standard roles, ADR-020)")
     void accessPolicy(String actor, String role, boolean operate, boolean view) {
-        ScheduleAccessPolicy policy = new ScheduleAccessPolicy();
+        AccessControlService policy = AccessControlService.standardRolesOnly();
         assertThat(policy.canOperateSchedules(actor, role)).isEqualTo(operate);
         assertThat(policy.canViewSchedules(actor, role)).isEqualTo(view);
     }
@@ -99,7 +100,7 @@ class ScheduleRulesAndPolicyTest {
     @Test
     @DisplayName("Null actor and role are denied")
     void nullActor() {
-        ScheduleAccessPolicy policy = new ScheduleAccessPolicy();
+        AccessControlService policy = AccessControlService.standardRolesOnly();
         assertThat(policy.canOperateSchedules(null, null)).isFalse();
         assertThat(policy.canViewSchedules(null, "PHYSICIAN")).isFalse();
     }

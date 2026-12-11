@@ -65,7 +65,7 @@ class WaitlistServiceImplTest {
         scheduleService = mock(ScheduleService.class);
         audit = mock(AuditService.class);
         // Real role rules of AccessControlService; only canManageConfiguration is a lambda.
-        AccessControlService access = (actorId, role) -> false;
+        AccessControlService access = AccessControlService.standardRolesOnly();
         Set<String> ineligiblePatients = Set.of("PAT-BLOCKED");
         service = new WaitlistServiceImpl(repository, orders, patientId -> !ineligiblePatients.contains(patientId),
                 scheduleService, new DefaultWaitlistPolicyGateway(), access, audit, clock);
@@ -374,7 +374,7 @@ class WaitlistServiceImplTest {
     void systemAdministratorConfiguresPolicyButCannotOperateTheQueue() {
         PendingOrderGateway gateway = mock(PendingOrderGateway.class);
         WaitlistServiceImpl guarded = new WaitlistServiceImpl(repository, gateway, patientId -> true,
-                scheduleService, new DefaultWaitlistPolicyGateway(), (actorId, role) -> true, audit, clock);
+                scheduleService, new DefaultWaitlistPolicyGateway(), AccessControlService.standardRolesOnly(), audit, clock);
 
         WaitlistException admin = assertThrows(WaitlistException.class,
                 () -> guarded.getWaitlist(null, "admin-1", "SYSTEM_ADMINISTRATOR"));

@@ -18,7 +18,7 @@ class DiagnosticsContractsTest {
     @Test
     @DisplayName("canLogProcedureExecution allows physicians, radiologists and technicians only")
     void canLogDefault() {
-        AccessControlService ac = (actorId, role) -> false;
+        AccessControlService ac = AccessControlService.standardRolesOnly();
 
         assertThat(ac.canLogProcedureExecution("u", "PHYSICIAN")).isTrue();
         assertThat(ac.canLogProcedureExecution("u", " radiologist ")).isTrue();

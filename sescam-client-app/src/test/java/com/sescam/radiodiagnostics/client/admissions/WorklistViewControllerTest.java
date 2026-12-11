@@ -61,8 +61,9 @@ class WorklistViewControllerTest {
     void acceptsPhysicianAndTechnicianRoleFamiliesUsedByServer() {
         assertTrue(WorklistViewController.canViewWorklist("staff", "PHYSICIAN"));
         assertTrue(WorklistViewController.canViewWorklist("staff", "RADIOLOGIST"));
-        assertTrue(WorklistViewController.canViewWorklist("staff", "TECHNICIAN"));
-        assertTrue(WorklistViewController.canViewWorklist("staff", "RECEPTIONIST"));
+        assertTrue(WorklistViewController.canViewWorklist("staff", "RADIOLOGY_TECHNICIAN"));
+        assertTrue(WorklistViewController.canViewWorklist("staff", "MEDICAL_STAFF"));
+        assertFalse(WorklistViewController.canViewWorklist("staff", "RECEPTIONIST")); // not a standard role (ADR-020)
         assertFalse(WorklistViewController.canUpdateWorklist("staff", "MEDICAL_STAFF"));
         assertTrue(WorklistViewController.canUpdateWorklist("staff", "ADMISSIONS_STAFF"));
     }

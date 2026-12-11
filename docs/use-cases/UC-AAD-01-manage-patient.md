@@ -53,7 +53,7 @@
   - `GET /api/v1/patients/{id}`: Consult patient details.
   - `PUT /api/v1/patients/{id}`: Update patient demographic and contact data.
   - `POST /api/v1/patients/{id}/discharge`: Discharge patient.
-  - Headers: `X-Actor-Id`, `X-Actor-Role`.
+  - Headers: `X-Actor-Id`, `X-Actor-Role` (the role is only claimed; C1 checks that the user holds it, ADR-021).
 - **Client view (`sescam-client-app`):** `/patients` (search and worklist), `/patients/new` (registration form), `/patients/{id}` (detail view and update form), `/patients/{id}/discharge` (discharge dialog). REST client `PatientApiClient`.
 
 ## Analysis and Design Diagrams

@@ -83,7 +83,7 @@ public class PatientSurveyWiringConfig {
 
     private static String readParameter(CatalogueService catalogue, String key) {
         try {
-            return catalogue.getParameter(key, "communication-system", "ADMIN").currentValue();
+            return catalogue.getParameter(key, "communication-system", "ADMINISTRATOR").currentValue();
         } catch (RuntimeException unavailable) {
             return null;
         }

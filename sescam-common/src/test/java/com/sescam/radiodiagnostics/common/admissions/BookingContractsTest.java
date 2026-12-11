@@ -76,9 +76,9 @@ class BookingContractsTest {
         assertEquals("cancel", cancel.reason());
         assertEquals("B1", event.bookingId());
 
-        AccessControlService rbac = (actorId, role) -> false;
+        AccessControlService rbac = AccessControlService.standardRolesOnly();
         assertTrue(rbac.canManageBookings("adm-1", "ADMISSIONS_STAFF"));
-        assertTrue(rbac.canManageBookings("adm-1", "RECEPTIONIST"));
+        assertFalse(rbac.canManageBookings("adm-1", "RECEPTIONIST")); // not a standard role (ADR-020)
         assertFalse(rbac.canManageBookings("adm-1", "SYSTEM_ADMINISTRATOR"));
         assertFalse(rbac.canManageBookings("", "ADMISSIONS_STAFF"));
         assertFalse(rbac.canManageBookings("adm-1", null));

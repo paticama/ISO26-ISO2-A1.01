@@ -13,7 +13,7 @@ import com.sescam.radiodiagnostics.common.security.AuditQueryService;
 import com.sescam.radiodiagnostics.common.security.AuditRecordDTO;
 import com.sescam.radiodiagnostics.common.security.AuditSearchCriteriaDTO;
 
-import es.uclm.esi.sescam.security.api.AccessControlService;
+import es.uclm.esi.sescam.security.api.RoleAdministrationService;
 import es.uclm.esi.sescam.security.api.ChangeOutcome;
 import es.uclm.esi.sescam.security.api.RoleChangeRequestDTO;
 import es.uclm.esi.sescam.security.internal.InMemoryRoleRepository;
@@ -32,7 +32,7 @@ import es.uclm.esi.sescam.security.internal.UserRepository;
 class RoleChangeAuditIntegrationTest {
 
     @Autowired
-    private AccessControlService accessControlService;
+    private RoleAdministrationService roleAdministrationService;
 
     @Autowired
     private AuditQueryService auditQueryService;
@@ -53,7 +53,7 @@ class RoleChangeAuditIntegrationTest {
         users.save(new User("ana", "ACTIVE", Set.of(patient)));
         Instant before = Instant.now();
 
-        assertThat(accessControlService.confirmRoleChange(new RoleChangeRequestDTO("admin", "ana", "Physician"))
+        assertThat(roleAdministrationService.confirmRoleChange(new RoleChangeRequestDTO("admin", "ana", "Physician"))
                 .outcome()).isEqualTo(ChangeOutcome.CONFIRMED);
 
         AuditSearchCriteriaDTO criteria = new AuditSearchCriteriaDTO(before.minusSeconds(1),

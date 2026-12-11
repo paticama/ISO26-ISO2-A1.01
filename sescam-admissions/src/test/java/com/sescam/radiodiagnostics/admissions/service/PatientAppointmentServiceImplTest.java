@@ -97,7 +97,7 @@ class PatientAppointmentServiceImplTest {
         orders = new InMemoryPendingOrderGateway();
         orders.seed(new PendingExamRequestDTO(ROUTINE_ORDER, "PHY-2026-2001", PATIENT, "CT-ABD-C",
                 "Abdominal CT with contrast", "CT", PriorityLevel.ROUTINE, Instant.parse("2026-11-20T09:00:00Z")));
-        AccessControlService accessControl = (actorId, role) -> false; // only the default methods are used
+        AccessControlService accessControl = AccessControlService.standardRolesOnly(); // only the default methods are used
         service = new PatientAppointmentServiceImpl(bookings, requests, worklist, scheduleService, orders,
                 new CatalogueWithAbdominalCt(), policy, notifications, accessControl, audited::add, published::add,
                 Clock.fixed(NOW, ZoneOffset.UTC));
@@ -296,7 +296,7 @@ class PatientAppointmentServiceImplTest {
         routineBookingInThreeDays();
         PatientAppointmentServiceImpl serviceWithBrokenAudit = new PatientAppointmentServiceImpl(bookings, requests,
                 worklist, scheduleService, orders, new CatalogueWithAbdominalCt(), policy, notifications,
-                (actorId, role) -> false,
+                AccessControlService.standardRolesOnly(),
                 event -> { throw new IllegalStateException("audit store down"); },
                 published::add, Clock.fixed(NOW, ZoneOffset.UTC));
 

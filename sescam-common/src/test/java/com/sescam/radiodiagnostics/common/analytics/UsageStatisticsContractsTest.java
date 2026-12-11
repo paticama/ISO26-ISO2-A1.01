@@ -12,12 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class UsageStatisticsContractsTest {
 
-    private final AccessControlService access = new AccessControlService() {
-        @Override
-        public boolean canManageConfiguration(String actorId, String role) {
-            return false;
-        }
-    };
+    private final AccessControlService access = AccessControlService.standardRolesOnly();
 
     @Test
     void reportDtoCopiesNullListsDefensively() {
@@ -66,7 +61,7 @@ class UsageStatisticsContractsTest {
     @Test
     void administratorRolesMayViewUsageStatistics() {
         assertThat(access.canViewUsageStatistics("a1", "SYSTEM_ADMINISTRATOR")).isTrue();
-        assertThat(access.canViewUsageStatistics("a1", " admin ")).isTrue();
+        assertThat(access.canViewUsageStatistics("a1", " admin ")).isFalse(); // exact role names only (#184)
         assertThat(access.canViewUsageStatistics("a1", "administrator")).isTrue();
     }
 

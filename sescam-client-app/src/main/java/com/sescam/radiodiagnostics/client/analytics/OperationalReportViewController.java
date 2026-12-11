@@ -1,5 +1,7 @@
 package com.sescam.radiodiagnostics.client.analytics;
 
+import com.sescam.radiodiagnostics.common.security.Permission;
+import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.common.analytics.ExportedReportDTO;
 import com.sescam.radiodiagnostics.common.analytics.OperationalReportDTO;
 import com.sescam.radiodiagnostics.common.analytics.OperationalReportType;
@@ -125,11 +127,11 @@ public class OperationalReportViewController {
     }
 
     static boolean canGenerateReports(String actorId, String actorRole) {
-        if (actorId == null || actorId.isBlank() || actorRole == null || actorRole.isBlank()) {
+        if (actorId == null || actorId.isBlank()) {
             return false;
         }
-        String role = actorRole.trim().toUpperCase();
-        return role.contains("ADMISSION") || role.contains("ADMINISTRATIVE") || role.contains("RECEPTIONIST");
+        return StandardRoles.grants(actorRole,
+                Permission.GENERATE_OPERATIONAL_REPORTS);
     }
 
     private static ReportExportFormat parseFormat(String raw) {

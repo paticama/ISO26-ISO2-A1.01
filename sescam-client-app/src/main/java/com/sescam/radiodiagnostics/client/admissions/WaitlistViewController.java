@@ -1,5 +1,7 @@
 package com.sescam.radiodiagnostics.client.admissions;
 
+import com.sescam.radiodiagnostics.common.security.Permission;
+import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.common.admissions.WaitlistEntryDTO;
 import com.sescam.radiodiagnostics.common.admissions.WaitlistSnapshotDTO;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
@@ -170,10 +172,10 @@ public class WaitlistViewController {
         return "redirect:/waitlist";
     }
 
-    /** Mirrors AccessControlService.canManageWaitlist -> canManageBookings (admissions roles only). */
+    /** Standard roles that grant MANAGE_WAITLIST (ADR-020); the server check in C1 is the one that counts. */
     static boolean canManageWaitlist(String actorId, String actorRole) {
-        if (actorId == null || actorId.isBlank() || actorRole == null || actorRole.isBlank()) return false;
-        String role = actorRole.trim().toUpperCase();
-        return role.contains("ADMISSION") || role.contains("ADMINISTRATIVE") || role.contains("RECEPTIONIST");
+        if (actorId == null || actorId.isBlank()) return false;
+        return StandardRoles.grants(actorRole,
+                Permission.MANAGE_WAITLIST);
     }
 }

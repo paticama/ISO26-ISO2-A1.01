@@ -54,7 +54,7 @@ class CommunicationContractsTest {
 
     @Test
     void accessControlDefaultsDistinguishPatientsAndStaff() {
-        AccessControlService acs = (actorId, role) -> false;
+        AccessControlService acs = AccessControlService.standardRolesOnly();
         assertTrue(acs.canConsultNotifications("PAT-1", "PATIENT"));
         assertFalse(acs.canConsultNotifications("ADM-1", "ADMISSIONS_STAFF"));
         assertTrue(acs.canManageNotifications("ADM-1", "ADMISSIONS_STAFF"));

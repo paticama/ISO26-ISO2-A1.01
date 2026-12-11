@@ -1,5 +1,7 @@
 package com.sescam.radiodiagnostics.client.catalogue;
 
+import com.sescam.radiodiagnostics.common.security.Permission;
+import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.common.catalogue.ConcurrentConfigurationChangeException;
 import com.sescam.radiodiagnostics.common.catalogue.ConfigurationNotFoundException;
 import com.sescam.radiodiagnostics.common.catalogue.ConfigurationParameterDTO;
@@ -117,12 +119,7 @@ public class ConfigurationAdminController {
     }
 
     private boolean isAdminRole(String role) {
-        if (role == null || role.isBlank()) {
-            return false;
-        }
-        String normalized = role.trim().toUpperCase();
-        return "ADMINISTRATOR".equals(normalized)
-                || "SYSTEM_ADMINISTRATOR".equals(normalized)
-                || "ADMIN".equals(normalized);
+        return StandardRoles.grants(role,
+                Permission.MANAGE_CONFIGURATION);
     }
 }

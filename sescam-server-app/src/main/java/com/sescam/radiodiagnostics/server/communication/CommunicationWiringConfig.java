@@ -130,7 +130,7 @@ public class CommunicationWiringConfig {
 
     private static int readIntParam(CatalogueService catalogueService, String key, int fallback) {
         try {
-            return Integer.parseInt(catalogueService.getParameter(key, "communication-system", "ADMIN").currentValue());
+            return Integer.parseInt(catalogueService.getParameter(key, "communication-system", "ADMINISTRATOR").currentValue());
         } catch (RuntimeException ex) {
             return fallback;
         }
@@ -138,7 +138,7 @@ public class CommunicationWiringConfig {
 
     private static boolean readBoolParam(CatalogueService catalogueService, String key, boolean fallback) {
         try {
-            return Boolean.parseBoolean(catalogueService.getParameter(key, "communication-system", "ADMIN").currentValue());
+            return Boolean.parseBoolean(catalogueService.getParameter(key, "communication-system", "ADMINISTRATOR").currentValue());
         } catch (RuntimeException ex) {
             return fallback;
         }
