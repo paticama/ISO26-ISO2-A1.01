@@ -20,6 +20,8 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -160,6 +162,39 @@ class HttpScheduleApiClientTest {
                     assertThat(ex.getConflictingSchedules()).hasSize(1);
                     assertThat(ex.needsConfirmation()).isFalse();
                 });
+    }
+
+    @Test
+    @DisplayName("Other REST errors become a client exception instead of a 500 page")
+    void otherRestErrors() {
+        server.expect(requestTo("http://server/api/v1/schedules/G")).andRespond(withSuccess("not json",
+                MediaType.APPLICATION_JSON));
+        server.expect(requestTo("http://server/api/v1/schedules/SCH-1")).andRespond(withSuccess("not json",
+                MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> client.get("G", "s", "r")).hasFieldOrPropertyWithValue("errorCode",
+                ScheduleClientException.GENERIC_ERROR).hasMessageContaining("Please retry");
+        assertThatThrownBy(() -> client.update(new UpdateScheduleRequestDTO("SCH-1", START, START.plusHours(1), 30, 1,
+                1, false, null, "s", "r")))
+                .isInstanceOfSatisfying(ScheduleClientException.class, ex -> {
+                    assertThat(ex.getErrorCode()).isEqualTo(ScheduleClientException.OUTCOME_UNKNOWN);
+                    assertThat(ex.getMessage()).isEqualTo(HttpScheduleApiClient.OUTCOME_UNKNOWN_MESSAGE);
+                });
+    }
+
+    @Test
+    @DisplayName("Writes: a connection failure never reached the server; any other transport failure is unknown")
+    void writeTransportFailures() {
+        server.expect(requestTo("http://server/api/v1/schedules/SCH-1/close"))
+                .andRespond(withException(new ConnectException("refused")));
+        server.expect(requestTo("http://server/api/v1/schedules/SCH-1/close"))
+                .andRespond(withException(new SocketTimeoutException("timeout")));
+        ScheduleStatusChangeRequestDTO request = new ScheduleStatusChangeRequestDTO("SCH-1", 1, false, "x", "s", "r");
+
+        assertThatThrownBy(() -> client.close(request)).hasFieldOrPropertyWithValue("errorCode",
+                ScheduleClientException.SERVER_UNREACHABLE);
+        assertThatThrownBy(() -> client.close(request)).hasFieldOrPropertyWithValue("errorCode",
+                ScheduleClientException.OUTCOME_UNKNOWN);
     }
 
     @Test

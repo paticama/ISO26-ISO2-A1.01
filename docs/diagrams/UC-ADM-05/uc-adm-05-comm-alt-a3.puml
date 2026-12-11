@@ -1,0 +1,34 @@
+@startuml uc-adm-05-comm-alt-a3
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-ADM-05: Generate Statistics and Usage Analytics (C10 v1.1.0)\nCommunication Diagram - Alternative Flow A3: Invalid or Broad Request
+
+actor ":SystemAdministrator" as adm
+boundary ":UsageStatisticsUI" as ui
+control ":UsageStatisticsForm" as form
+control ":UsageStatisticsController" as ctrl
+control ":UsageStatisticsService" as srv
+control ":UsageStatisticsRules" as rules
+control ":AuditService (C1)" as audit
+
+adm -- ui : 1: generate() [period of 3 months] >\n< 3: highlight(fromDate, toDate, hint)\n< 10: highlight(invalidFields, hint)
+
+ui -- form : 2: validate(today) -> [fromDate, toDate] >
+
+ui -- ctrl : 4: GET usage-statistics [request that skips the client] >\n< 9: HTTP 400 INVALID_STATISTICS_REQUEST (invalidFields)
+
+ctrl -- srv : 5: generateUsageReport(request) >
+
+srv -- rules : 6: invalidFields(request, today) -> [fromDate, toDate]\n7: narrowingHint(fields) >
+
+srv -- audit : 8: recordEvent(USAGE_STATISTICS_REJECTED) [best effort] >
+
+note bottom of rules
+  Mandatory type and dates, from <= to,
+  to not in the future, at most 31 days.
+  Hint: "Choose a period of at most 31 days that
+  does not end in the future, or filter by module."
+end note
+@enduml

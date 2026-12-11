@@ -5,16 +5,25 @@ import com.sescam.radiodiagnostics.admissions.repository.InMemoryBookingReposito
 import com.sescam.radiodiagnostics.common.catalogue.ModalityType;
 import com.sescam.radiodiagnostics.common.diagnostics.ScheduledProcedureDTO;
 import com.sescam.radiodiagnostics.common.orders.ConsentAndPreparationDTO;
+import com.sescam.radiodiagnostics.common.orders.FollowUpQueuedEvent;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
+import com.sescam.radiodiagnostics.common.orders.RecurrenceInterval;
 import com.sescam.radiodiagnostics.common.schedules.SlotDTO;
 import com.sescam.radiodiagnostics.orders.domain.DiagnosticOrder;
+import com.sescam.radiodiagnostics.orders.domain.FollowUpOccurrence;
+import com.sescam.radiodiagnostics.orders.domain.SurveillancePlan;
+import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
 import com.sescam.radiodiagnostics.orders.repository.InMemoryOrderRepository;
+import com.sescam.radiodiagnostics.orders.repository.InMemorySurveillancePlanRepository;
+import com.sescam.radiodiagnostics.server.admissions.FollowUpSchedulingQueue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -77,5 +86,48 @@ class BookingScheduledProcedureGatewayTest {
 
         assertThat(gateway.listBookedProcedures()).isEmpty();
         assertThat(gateway.findByOrderId("ORD-C")).isEmpty();
+    }
+
+    @Test
+    void enrichesBookedSurveillanceFollowUpFromPlanRepositoryAndFallbackQueue() {
+        InMemorySurveillancePlanRepository planRepo = new InMemorySurveillancePlanRepository();
+        FollowUpSchedulingQueue followUpQueue = new FollowUpSchedulingQueue(planRepo, new InMemoryExamTypeService());
+        BookingScheduledProcedureGateway enrichedGateway = new BookingScheduledProcedureGateway(
+                bookingRepository, orderRepository, planRepo, followUpQueue, MADRID);
+
+        SurveillancePlan.Details details = new SurveillancePlan.Details(
+                "PAT-1", "CT-ABD-C", "Abdominal CT with contrast", ModalityType.CT,
+                "Oncological restaging", "Follow-up", "Restaging",
+                PriorityLevel.PREFERENTIAL, RecurrenceInterval.SIX_MONTHS, true,
+                new ConsentAndPreparationDTO(true, "CONSENT-CONTRAST", "Fast", true, true),
+                null, null, null);
+        planRepo.save(new SurveillancePlan("SVP-CT", "SVP-2026-CT", details, "dr-1", NOW,
+                LocalDate.of(2026, 12, 3), List.of(new FollowUpOccurrence(1, LocalDate.of(2027, 6, 3)))));
+
+        followUpQueue.enqueue(new FollowUpQueuedEvent("SVP-CT", "SVP-2026-CT", 1, "PAT-1",
+                "CT-ABD-C", PriorityLevel.PREFERENTIAL, true, LocalDate.of(2027, 6, 3), NOW));
+        followUpQueue.enqueue(new FollowUpQueuedEvent("SVP-ORPHAN", "SVP-2026-O", 1, "PAT-2",
+                "XR-CHEST", PriorityLevel.ROUTINE, false, LocalDate.of(2027, 6, 3), NOW));
+
+        LocalDateTime start = LocalDateTime.of(2027, 6, 3, 9, 0);
+        bookingRepository.save(new Booking("BKG-F1", "SVP-CT-F1", "PAT-1", "CT",
+                new SlotDTO("SL-1", "SCH-1", "CT-1", "LOC-MAIN", "CT", start, start.plusMinutes(30), 1, 1, 1L, false),
+                "adm-1", NOW));
+        bookingRepository.save(new Booking("BKG-F2", "SVP-ORPHAN-F1", "PAT-2", "X_RAY",
+                new SlotDTO("SL-2", "SCH-2", "XR-1", "LOC-MAIN", "X_RAY", start, start.plusMinutes(15), 1, 1, 1L, false),
+                "adm-1", NOW));
+
+        ScheduledProcedureDTO fromPlan = enrichedGateway.findByOrderId("SVP-CT-F1").orElseThrow();
+        assertThat(fromPlan.examTypeCode()).isEqualTo("CT-ABD-C");
+        assertThat(fromPlan.examTypeName()).isEqualTo("Abdominal CT with contrast");
+        assertThat(fromPlan.modality()).isEqualTo(ModalityType.CT);
+        assertThat(fromPlan.requiresContrast()).isTrue();
+        assertThat(fromPlan.requiresInformedConsent()).isTrue();
+
+        ScheduledProcedureDTO fromQueueOnly = enrichedGateway.findByOrderId("SVP-ORPHAN-F1").orElseThrow();
+        assertThat(fromQueueOnly.examTypeCode()).isEqualTo("XR-CHEST");
+        assertThat(fromQueueOnly.modality()).isEqualTo(ModalityType.X_RAY);
+        assertThat(fromQueueOnly.requiresContrast()).isFalse();
+        assertThat(fromQueueOnly.requiresInformedConsent()).isFalse();
     }
 }

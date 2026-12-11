@@ -13,6 +13,10 @@ public class ScheduleClientException extends RuntimeException {
 
     /** Code used when the server cannot be reached. */
     public static final String SERVER_UNREACHABLE = "SERVER_UNREACHABLE";
+    /** Code of a write based on an old version of the schedule. */
+    public static final String CONCURRENT_MODIFICATION = "CONCURRENT_MODIFICATION";
+    /** Code used when a change may or may not have reached the server. */
+    public static final String OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN";
     /** Code used when the server answered with an error without a known code. */
     public static final String GENERIC_ERROR = "GENERIC_ERROR";
 

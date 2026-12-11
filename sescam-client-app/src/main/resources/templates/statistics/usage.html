@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Usage statistics – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --warning: #9a6700; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
+        form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
+        .field { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+        input, select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+        .field-error { color: var(--error); font-size: .8rem; }
+        button { padding: 8px 14px; border-radius: 6px; border: 1px solid #0969da; background: #0969da; color: #fff; font: inherit; cursor: pointer; }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+        .message.error { border-color: var(--error); color: var(--error); }
+        .message.warning { border-color: var(--warning); color: var(--warning); }
+        .message.empty { color: var(--muted); }
+        .table-wrap { overflow-x: auto; margin: 12px 0; }
+        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+        th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+        th { background: var(--bg); }
+        .hint { color: var(--muted); font-size: .8rem; }
+        .exports a { margin-right: 12px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Usage statistics</h1>
+    <span class="hint">Global figures from the audit trail. Counts only, no personal or clinical data.</span>
+</header>
+<main>
+    <div th:if="${failure != null}" class="message error" id="failure" role="alert" th:text="${failure}"></div>
+    <p th:if="${hint != null}" class="hint" id="hint" th:text="${hint}"></p>
+
+    <form th:if="${showForm}" id="usage-form" method="get" th:action="@{/statistics/usage/report}">
+        <div class="field">
+            <label for="reportType">Report</label>
+            <select name="reportType" id="reportType">
+                <option value="">Choose a report</option>
+                <option th:each="t : ${reportTypes}" th:value="${t}" th:text="${t}"
+                        th:selected="${form.reportType == t.name()}"></option>
+            </select>
+            <span class="field-error" th:if="${errors['reportType'] != null}" th:text="${errors['reportType']}"></span>
+        </div>
+        <div class="field">
+            <label for="fromDate">From</label>
+            <input type="date" name="fromDate" id="fromDate" th:value="${form.fromDate}">
+            <span class="field-error" th:if="${errors['fromDate'] != null}" th:text="${errors['fromDate']}"></span>
+        </div>
+        <div class="field">
+            <label for="toDate">To</label>
+            <input type="date" name="toDate" id="toDate" th:value="${form.toDate}">
+            <span class="field-error" th:if="${errors['toDate'] != null}" th:text="${errors['toDate']}"></span>
+        </div>
+        <div class="field">
+            <label for="grouping">Group by</label>
+            <select name="grouping" id="grouping">
+                <option value="">Default (day)</option>
+                <option th:each="g : ${groupings}" th:value="${g}" th:text="${g}"
+                        th:selected="${form.grouping == g.name()}"></option>
+            </select>
+            <span class="field-error" th:if="${errors['grouping'] != null}" th:text="${errors['grouping']}"></span>
+        </div>
+        <div class="field">
+            <label for="module">Module (optional)</label>
+            <select name="module" id="module">
+                <option value="">All modules</option>
+                <option th:each="m : ${modules}" th:value="${m}" th:text="${m}"
+                        th:selected="${form.module == m.name()}"></option>
+            </select>
+            <span class="field-error" th:if="${errors['module'] != null}" th:text="${errors['module']}"></span>
+        </div>
+        <div>
+            <button type="submit">Generate</button>
+        </div>
+    </form>
+    <span class="field-error" th:if="${errors != null and errors['format'] != null}" th:text="${errors['format']}"></span>
+
+    <section th:if="${report != null}" id="report">
+        <h2>Report</h2>
+        <ul id="report-summary">
+            <li>Report: <span id="report-type" th:text="${report.reportType()}"></span></li>
+            <li>Period: <span id="report-period" th:text="|${report.fromDate()} to ${report.toDate()}|"></span></li>
+            <li>Grouping: <span id="report-grouping" th:text="${report.grouping()}"></span></li>
+            <li>Module filter: <span id="report-module" th:text="${report.module() != null ? report.module() : 'All modules'}"></span></li>
+            <li>Data quality: <span id="report-quality" th:text="${report.dataQualityStatus()}"></span></li>
+        </ul>
+
+        <div th:if="${empty}" class="message empty" id="empty-message" th:text="${emptyMessage}"></div>
+
+        <div th:unless="${empty}">
+            <div th:if="${incomplete}" class="message warning" id="incomplete-warning" role="alert">
+                <strong th:text="${incompleteWarning}"></strong>
+                <span th:text="${report.statusMessage()}"></span>
+                <ul id="coverage-notes">
+                    <li th:each="note : ${report.coverageNotes()}" th:text="${note}"></li>
+                </ul>
+            </div>
+            <p th:unless="${incomplete}" id="status-message" th:text="${report.statusMessage()}"></p>
+
+            <div class="table-wrap">
+                <table id="metrics-table">
+                    <caption>Metrics</caption>
+                    <thead><tr><th>Metric</th><th>Value</th><th>Unit</th></tr></thead>
+                    <tbody>
+                    <tr th:each="m : ${report.metrics()}">
+                        <td th:text="${m.label()}"></td>
+                        <td th:text="${m.value() % 1 == 0 ? m.value().longValue() : m.value()}"></td>
+                        <td th:text="${m.unit()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-wrap">
+                <table id="breakdown-table">
+                    <caption>Breakdown</caption>
+                    <thead><tr><th>Group</th><th>Actions</th><th>Distinct users</th><th>Access denials</th><th>Failures</th></tr></thead>
+                    <tbody>
+                    <tr th:each="r : ${report.breakdown()}">
+                        <td th:text="${r.group()}"></td>
+                        <td th:text="${r.actions()}"></td>
+                        <td th:text="${r.distinctUsers()}"></td>
+                        <td th:text="${r.accessDenials()}"></td>
+                        <td th:text="${r.failures()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <p th:if="${canExport}" class="exports" id="exports">Export:
+            <a id="export-csv" th:href="@{/statistics/usage/export(reportType=${form.reportType},fromDate=${form.fromDate},toDate=${form.toDate},grouping=${form.grouping ?: ''},module=${form.module ?: ''},format='CSV')}">CSV</a>
+            <a id="export-json" th:href="@{/statistics/usage/export(reportType=${form.reportType},fromDate=${form.fromDate},toDate=${form.toDate},grouping=${form.grouping ?: ''},module=${form.module ?: ''},format='JSON')}">JSON</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

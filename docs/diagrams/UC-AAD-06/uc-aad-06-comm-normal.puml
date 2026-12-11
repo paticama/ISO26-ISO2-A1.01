@@ -1,0 +1,24 @@
+@startuml
+title UC-AAD-06 – Communication Diagram (Normal Flow)
+skinparam shadowing false
+top to bottom direction
+
+object ":AdmissionsStaff" as staff
+object ":OperationalReportRestController" as ctrl
+object ":OperationalReportServiceImpl" as svc
+object ":AccessControlService" as ac
+object ":ReportScopePolicyGateway" as scope
+object ":OperationalReportingDataAdapter" as data
+object ":OperationalMetricsCalculator" as calc
+object ":AuditService" as audit
+object ":CsvJsonReportExporter" as exp
+
+staff -down-> ctrl : 1: GET /api/v1/reports/operational\n9: GET /api/v1/reports/operational/export
+ctrl -down-> svc : 2: generateReport(req)\n10: exportReport(req, format)
+svc -right-> ac : 3: canGenerateOperationalReports(actorId, role)
+svc -down-> scope : 4: authorizedLocationFor(actorId, role)
+svc -down-> data : 5: readScheduleCapacity / BookingOutcomes /\nWaitlistEntries / WorklistEntries
+svc -down-> calc : 6: calculate(type, snapshots, now)
+svc -down-> audit : 7: recordEvent(OPERATIONAL_REPORT_GENERATED)\n12: recordEvent(OPERATIONAL_REPORT_EXPORTED)
+svc -down-> exp : 11: export(report, format)
+@enduml

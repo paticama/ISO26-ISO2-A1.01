@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Surveys – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, th { background: var(--bg); }
+        header, main { padding: 16px; }
+        main { max-width: 900px; margin: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
+        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error { color: var(--error); border-color: var(--error); }
+    </style>
+</head>
+<body>
+<header><h1>My Surveys</h1></header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>
+    <p th:if="${success != null}" class="message" role="status" th:text="${success}"></p>
+    <p th:if="${empty != null and empty and failure == null}" id="no-surveys">You have no surveys to answer.</p>
+    <table th:if="${surveys != null and !surveys.isEmpty()}" id="survey-list">
+        <thead><tr><th>Procedure</th><th>Procedure date</th><th>Survey</th></tr></thead>
+        <tbody>
+        <tr th:each="survey : ${surveys}">
+            <td th:text="${survey.procedureId()}"></td>
+            <td th:text="${survey.executedAt()}"></td>
+            <td><a th:href="@{/surveys/{procedureId}(procedureId=${survey.procedureId()})}">Answer survey</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

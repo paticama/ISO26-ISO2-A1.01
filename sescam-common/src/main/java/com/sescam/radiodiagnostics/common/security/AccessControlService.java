@@ -86,6 +86,13 @@ public interface AccessControlService {
     }
 
     /**
+     * Checks whether the authenticated patient may consult their own planned follow-ups and clinical guidelines (UC-PAT-04).
+     */
+    default boolean canConsultFollowUps(String actorId, String role) {
+        return canManageOwnAppointments(actorId, role);
+    }
+
+    /**
      * Checks whether the authenticated staff/system actor may trigger reminder runs or inspect channel issues (UC-PAT-03).
      */
     default boolean canManageNotifications(String actorId, String role) {
@@ -95,5 +102,27 @@ public interface AccessControlService {
         String r = role.trim().toUpperCase();
         return r.contains("ADMIN") || r.contains("ADMISSION") || r.contains("ADMINISTRATIVE")
                 || r.contains("RECEPTIONIST") || r.equals("SYSTEM");
+    }
+
+    /**
+     * UC-AAD-06: only Admissions Staff roles may generate and export operational reports.
+     * System Administrator report configuration remains separate from operational report generation.
+     */
+    default boolean canGenerateOperationalReports(String actorId, String role) {
+        return canManageBookings(actorId, role);
+    }
+
+    /**
+     * UC-ADM-05: only System Administrators may generate and export global usage statistics. The role names are the
+     * administrator roles of the audit access policy (UC-ADM-03), compared whole after trimming and ignoring case,
+     * never by substring (#184). Compliance reviewers can search the audit trail but not these statistics.
+     * Needs the C1 owner's approval.
+     */
+    default boolean canViewUsageStatistics(String actorId, String role) {
+        if (actorId == null || actorId.isBlank() || role == null) {
+            return false;
+        }
+        String r = role.trim().toUpperCase(java.util.Locale.ROOT);
+        return r.equals("SYSTEM_ADMINISTRATOR") || r.equals("ADMINISTRATOR") || r.equals("ADMIN");
     }
 }

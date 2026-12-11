@@ -1,7 +1,7 @@
 # DECISIONS – update of 18/11
 
 > **Status: APPROVED** at the team meeting of 18/11/2026.
-> **Parent document:** [`DECISIONS.md`](DECISIONS.md) (ADR-001 to ADR-012). This file adds ADR-013 to ADR-018 and says which parts of the earlier ADRs they change. Where the two disagree, **this file prevails**. Everything else in `DECISIONS.md` stays valid.
+> **Parent document:** [`DECISIONS.md`](DECISIONS.md) (ADR-001 to ADR-012). This file adds ADR-013 to ADR-018 (approved on 18/11), later ADRs approved at team meetings (from ADR-019 on), and says which parts of the earlier ADRs they change. Where the two disagree, **this file prevails**. Everything else in `DECISIONS.md` stays valid.
 > The plan that applies these decisions is [`PLAN18-11.md`](PLAN18-11.md).
 
 ## Changes to earlier ADRs
@@ -113,9 +113,42 @@ Each week follows a fixed cadence (planning and analysis at the weekend, design 
 
 **Consequences:** Dates of the iterations and the use case → iteration mapping do not change (ADR-001, ADR-002).
 
-## Still open (analysis workshop)
+## ADR-019: Patient incidents and clinical incidents are two entities
 
-1. Incidents: one entity shared by PAT-05 and PHY-05, or two entities whose categories live in catalogue.
+> **Status: APPROVED** at the team meeting of 09/12/2026. Closes open decision 1 below (#240).
+
+**Decision:** Two entities, each with its own categories, and no shared category list in the catalogue.
+
+- `ClinicalIncident` (C7, UC-PHY-05) is logged by staff during an examination, with a clinical type (`IncidentType`) and a severity.
+- `PatientIncident` (C8, UC-PAT-05) is a complaint or concern from the patient, with its own categories (`PatientIncidentCategory`) and a review status.
+- A patient incident may link the procedure (`LinkedItemType.PROCEDURE`, the same `executionId` that `ClinicalIncident` uses), so staff can relate both.
+
+**Rationale:** Different authors, data and flows. It matches the module table of ADR-014 (C7 owns `ClinicalIncident`, C8 owns `PatientIncident`) and keeps C7 and C8 independent.
+
+**Consequences:** The UC-PAT-05 and UC-PHY-05 specs say so. Status changes of patient incidents by staff (`IN_REVIEW`, `CLOSED`) need a staff review use case that is not in the plan.
+
+## ADR-020: Usage statistics are computed from the C1 audit trail
+
+> **Status: APPROVED** at the team meeting of 09/12/2026 (UC-ADM-05, #65, PRs #234 and #235).
+
+**Decision:** UC-ADM-05 (`sescam-analytics` 1.1.0) computes usage statistics from the audit trail of C1:
+
+1. **Data source.** Usage data is read from `AuditQueryService` through the C10 port `UsageEventSource`. No usage counters are added to the other modules: every module already records who did what and when (NFR-11).
+2. **Reports.** System activity, access denials and failed operations, grouped by day, module or action, with an optional module filter (FR-ADM-22 to FR-ADM-26). Export as CSV or JSON, with counts only.
+3. **Limits.** At most 31 days per report (the audit search limit of UC-ADM-03). When a period hits the limit of 500 results, it is read day by day; a day with more than 500 events is reported as not read and the report is marked `INCOMPLETE` instead of failing.
+4. **Exporter.** ADM-05 has its own exporter, because `ReportExporterGateway` of UC-AAD-06 takes an `OperationalReportDTO`. Both may share a generic exporter later (C10 owner).
+5. **Access.** Only administrator roles (`SYSTEM_ADMINISTRATOR`, `ADMINISTRATOR`, `ADMIN`), compared as the whole name, trimmed and ignoring case, through `AccessControlService.canViewUsageStatistics` (approved by the C1 owner). Compliance reviewers can search the audit trail but not these statistics.
+
+**Rationale:** It reuses a complete, already audited data source without touching other modules in the last iteration before the feature freeze (ADR-018).
+
+**Consequences:**
+
+- Each audit search is itself audited by C1 (`AUDIT_RECORDS_QUERIED`), so one report may add up to 31 such entries, which appear as SECURITY activity in later reports.
+- Days with more than 500 events are not counted. If more volume is needed, C1 can offer an aggregate count method (C1 owner's decision; `AuditQueryService` stays unchanged in Iteration 4). Only `AuditTrailUsageEventSource` would change.
+- UC-PHY-06 (`sescam-analytics` 1.2.0) builds on this version and keeps its own exporter for order metrics.
+
+## Still open (analysis workshop)
+1. ~~Incidents: one entity shared by PAT-05 and PHY-05, or two entities whose categories live in catalogue.~~ **Decided: ADR-019** (two entities, own categories).
 2. Worklist: stored, or computed from confirmed bookings on each request.
 3. Room and modality operating hours (FR-ADM-04, part of ADM-01): they now belong to `schedules`, so ADM-01 also touches that module. Confirm.
 

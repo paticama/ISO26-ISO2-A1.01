@@ -1,0 +1,128 @@
+@startuml uc-adm-05-class-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+title UC-ADM-05: Design Class Diagram - server (C10 sescam-analytics v1.1.0)
+
+package "sescam-common :: common.analytics" {
+  interface UsageStatisticsService {
+    + generateUsageReport(UsageReportRequestDTO) : UsageReportDTO
+    + exportUsageReport(UsageReportRequestDTO, ReportExportFormat) : ExportedReportDTO
+  }
+  interface UsageEventSource <<port, C1 audit trail>> {
+    + readEvents(fromDate, toDate, requesterId, requesterRole) : UsageEventBatchDTO
+  }
+  class UsageReportRequestDTO <<record>> {
+    reportType, fromDate, toDate
+    grouping, module
+    actorId, actorRole
+    + {static} MAX_PERIOD_DAYS = 31
+  }
+  class UsageReportDTO <<record>> {
+    reportId, reportType, fromDate, toDate
+    grouping, module
+    dataQualityStatus, statusMessage, coverageNotes
+    metrics : List<OperationalMetricDTO>
+    breakdown : List<UsageBreakdownRowDTO>
+    generatedAt, generatedBy
+  }
+  class UsageBreakdownRowDTO <<record>> {
+    group, actions, distinctUsers
+    accessDenials, failures
+  }
+  class UsageEventBatchDTO <<record>> {
+    events : List<UsageEventDTO>
+    unreadDays : List<LocalDate>
+  }
+  class UsageEventDTO <<record>> {
+    timestamp, actorId, action
+  }
+  enum UsageReportType {
+    SYSTEM_ACTIVITY
+    ACCESS_DENIALS
+    FAILED_OPERATIONS
+  }
+  enum UsageGrouping {
+    DAY
+    MODULE
+    ACTION
+  }
+  enum UsageModule {
+    SECURITY ... ANALYTICS
+    OTHER
+  }
+  class "OperationalMetricDTO\nReportDataQualityStatus\nReportExportFormat\nExportedReportDTO" as Reused <<reused from UC-AAD-06>>
+  class "UnauthorizedReportAccessException (403)\nInvalidReportFilterException (400)\nReportingSourceUnavailableException (503)\nReportExportException (500)" as Errors <<C10 error family, UC-AAD-06>>
+}
+
+package "sescam-common :: common.security" {
+  interface AccessControlService {
+    + canViewUsageStatistics(actorId, role) : boolean
+  }
+  interface AuditService {
+    + recordEvent(AuditEventDTO)
+  }
+  interface AuditQueryService <<UC-ADM-03>> {
+    + searchEvents(criteria, requesterId, requesterRole)
+  }
+}
+
+package "sescam-analytics (C10)" {
+  class UsageStatisticsServiceImpl {
+    - source : UsageEventSource
+    - accessControlService
+    - auditService
+    - rules, classifier, calculator, exporter
+    - clock : Clock (Europe/Madrid)
+  }
+  class UsageStatisticsRules {
+    + invalidFields(request, today) : List<String>
+    + narrowingHint(fields) : String
+  }
+  class UsageModuleClassifier {
+    + moduleOf(action) : UsageModule
+  }
+  class UsageReportCalculator {
+    + calculate(batch, request) : metrics + breakdown
+  }
+  class UsageReportExporter {
+    + export(UsageReportDTO, format) : ExportedReportDTO
+  }
+}
+
+package "sescam-server-app" {
+  class UsageStatisticsRestController {
+    GET /api/v1/usage-statistics
+    GET /api/v1/usage-statistics/export
+  }
+  class UsageStatisticsExceptionHandler {
+    {error, message, invalidFields}
+  }
+  class AuditTrailUsageEventSource <<adapter>>
+  class UsageStatisticsWiringConfig
+}
+
+UsageStatisticsServiceImpl ..|> UsageStatisticsService
+UsageStatisticsServiceImpl --> UsageEventSource
+UsageStatisticsServiceImpl --> AccessControlService
+UsageStatisticsServiceImpl --> AuditService
+UsageStatisticsServiceImpl --> UsageStatisticsRules
+UsageStatisticsServiceImpl --> UsageReportCalculator
+UsageStatisticsServiceImpl --> UsageReportExporter
+UsageReportCalculator --> UsageModuleClassifier
+UsageStatisticsServiceImpl ..> UsageReportDTO : creates
+UsageReportDTO --> UsageBreakdownRowDTO
+AuditTrailUsageEventSource ..|> UsageEventSource
+AuditTrailUsageEventSource --> AuditQueryService
+UsageStatisticsRestController --> UsageStatisticsService
+UsageStatisticsWiringConfig ..> UsageStatisticsServiceImpl : wires
+UsageStatisticsWiringConfig ..> AuditTrailUsageEventSource : wires
+
+note bottom of AuditTrailUsageEventSource
+  One search for the whole period; if C1 answers
+  "too broad" (more than 500 events), day by day.
+  A day still too broad goes to unreadDays
+  (report INCOMPLETE). Unauthorized -> 403,
+  query failed -> 503.
+end note
+@enduml

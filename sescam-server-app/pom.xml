@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.sescam.radiodiagnostics</groupId>
         <artifactId>sescam-parent</artifactId>
-        <version>0.3.0</version>
+        <version>0.4.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -33,7 +33,7 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>sescam-catalogue</artifactId>
             <!-- module version (ADR-016), not the build version managed in the parent -->
-            <version>1.0.0</version>
+            <version>1.0.1</version>
         </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
@@ -45,7 +45,7 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>sescam-orders</artifactId>
             <!-- module version (ADR-016), not the build version managed in the parent -->
-            <version>1.2.1</version>
+            <version>1.3.0</version>
         </dependency>
         <dependency>
             <groupId>${project.groupId}</groupId>
@@ -75,7 +75,13 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>sescam-communication</artifactId>
             <!-- module version (ADR-016), not the build version managed in the parent -->
-            <version>1.1.0</version>
+            <version>1.2.0</version>
+        </dependency>
+        <dependency>
+            <groupId>${project.groupId}</groupId>
+            <artifactId>sescam-analytics</artifactId>
+            <!-- module version (ADR-016), not the build version managed in the parent -->
+            <version>1.2.0</version>
         </dependency>
     </dependencies>
 

@@ -8,7 +8,7 @@
 - **Module:** `sescam-communication` (C8, v1.1.0; 1.0.0 came with UC-PAT-03)
 - **Priority:** Medium (ISO/IEC/IEEE 29148:2018 / Inherited from FR-PAT-14)
 - **UML Relationships:**
-  - Related Use Cases: UC-PHY-05 records clinical and operational incidents from the physician side using the same incident categories; UC-PAT-01 and UC-PAT-02 provide the appointments and procedures an incident can refer to.
+  - Related Use Cases: UC-PHY-05 records clinical incidents during the examination (C7, own types and severity); a patient incident may link that procedure, but they do not share categories (ADR-019); UC-PAT-01 and UC-PAT-02 provide the appointments and procedures an incident can refer to.
 - **Minutes:** [Meeting #4 Minutes](https://github.com/paticama/ISO26-ISO2-A1.01/wiki/Minutes-of-meetings#meeting-4-extraordinary-meeting--requisites-and-use-cases-restructuring)
 - **GitHub Issue:** [#103](https://github.com/paticama/ISO26-ISO2-A1.01/issues/103)
 - **Actor:** Patient
@@ -42,7 +42,7 @@
 ## Contracts and Interfaces
 - `Client:` Patient portal (web and mobile) for incident form and incident list.
 - `Server:` Incident service in `sescam-communication`, REST endpoint in `sescam-server-app`.
-- `Incident registry interface:` Stores incidents shared with UC-PHY-05 categories.
+- `Incident registry interface:` `PatientIncidentRepository` in C8, separate from the clinical incidents of UC-PHY-05 (C7), see ADR-019.
 - `Audit interface:` Records author, timestamp, and outcome.
 - `Errors:` `INVALID_INCIDENT_DATA` and `ACCESS_DENIED` are returned explicitly; no error is treated as success.
 
@@ -66,7 +66,7 @@
 ## Decisions (DECISIONS.md)
 - See [DECISIONS.md](../../DECISIONS.md).
 - Operational assumption (pending ratification): patient incidents are reviewed by Admissions Staff, who forward clinical concerns to the responsible physician.
-- **Proposal for open decision #1 of PLAN18-11 §9 (to ratify at the meeting and record as an ADR): two entities.** `ClinicalIncident` (C7, UC-PHY-05) is logged by staff during an examination, with clinical types and severity. `PatientIncident` (C8, this use case) is a complaint or concern from the patient, with its own categories and review status. A patient incident may link the procedure (`LinkedItemType.PROCEDURE`, `executionId`, the same id `ClinicalIncident` uses), so staff can relate both, but they do not share an entity or a category list. This matches the module table of PLAN18-11 §3 (C7 owns `ClinicalIncident`, C8 owns `PatientIncident`).
+- **Two entities (ADR-019, approved on 09/12, closes open decision #1 of PLAN18-11 §9).** `ClinicalIncident` (C7, UC-PHY-05) is logged by staff during an examination, with clinical types and severity. `PatientIncident` (C8, this use case) is a complaint or concern from the patient, with its own categories and review status. A patient incident may link the procedure (`LinkedItemType.PROCEDURE`, `executionId`, the same id `ClinicalIncident` uses), so staff can relate both, but they do not share an entity or a category list. This matches the module table of PLAN18-11 §3 (C7 owns `ClinicalIncident`, C8 owns `PatientIncident`).
 - **Dependency:** `sescam-communication` 1.0.0 was created by UC-PAT-03 (#212, #213); PAT-05 adds its own classes next to the notification ones and takes the module to 1.1.0.
 
 ## Effort Estimation

@@ -2,13 +2,17 @@ package com.sescam.radiodiagnostics.server.admissions;
 
 import com.sescam.radiodiagnostics.common.admissions.PendingExamRequestDTO;
 import com.sescam.radiodiagnostics.common.catalogue.ModalityType;
+import com.sescam.radiodiagnostics.common.orders.FollowUpQueuedEvent;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
 import com.sescam.radiodiagnostics.orders.domain.DiagnosticOrder;
+import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
 import com.sescam.radiodiagnostics.orders.repository.InMemoryOrderRepository;
+import com.sescam.radiodiagnostics.orders.repository.InMemorySurveillancePlanRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,5 +81,39 @@ class OrderRepositoryPendingOrderGatewayTest {
         PendingExamRequestDTO found = gateway.findByOrderId("ORD-NOMOD").orElseThrow();
         assertThat(found.priority()).isEqualTo(PriorityLevel.STAT_URGENT);
         assertThat(found.modality()).isNull();
+    }
+
+    @Test
+    void exposesQueuedFollowUpsSequentiallyAndPreservesMetadataAfterBooking() {
+        FollowUpSchedulingQueue queue = new FollowUpSchedulingQueue(
+                new InMemorySurveillancePlanRepository(), new InMemoryExamTypeService());
+        OrderRepositoryPendingOrderGateway withFollowUps = new OrderRepositoryPendingOrderGateway(orderRepository, queue);
+
+        queue.enqueue(new FollowUpQueuedEvent("SVP-10", "SVP-2026-10", 1, "PAT-1", "XR-CHEST",
+                PriorityLevel.ROUTINE, false, LocalDate.of(2027, 6, 1), AT));
+        queue.enqueue(new FollowUpQueuedEvent("SVP-10", "SVP-2026-10", 2, "PAT-1", "XR-CHEST",
+                PriorityLevel.ROUTINE, false, LocalDate.of(2027, 12, 1), AT));
+
+        assertThat(withFollowUps.listPendingOrders())
+                .extracting(PendingExamRequestDTO::orderId)
+                .containsExactly("SVP-10-F1");
+
+        withFollowUps.transferToBooking("SVP-10-F1", PriorityLevel.PREFERENTIAL);
+        PendingExamRequestDTO pendingFirst = withFollowUps.findByOrderId("SVP-10-F1").orElseThrow();
+        assertThat(pendingFirst.priority()).isEqualTo(PriorityLevel.PREFERENTIAL);
+        assertThat(pendingFirst.modality()).isEqualTo("X_RAY");
+
+        withFollowUps.markOrderBooked("SVP-10-F1");
+        assertThat(withFollowUps.findByOrderId("SVP-10-F1")).isEmpty();
+        assertThat(withFollowUps.findOrderDetailsById("SVP-10-F1")).isPresent();
+        assertThat(withFollowUps.listPendingOrders())
+                .extracting(PendingExamRequestDTO::orderId)
+                .containsExactly("SVP-10-F2");
+
+        withFollowUps.markOrderPending("SVP-10-F1");
+        assertThat(withFollowUps.findByOrderId("SVP-10-F1")).isPresent();
+        assertThat(withFollowUps.listPendingOrders())
+                .extracting(PendingExamRequestDTO::orderId)
+                .containsExactly("SVP-10-F1");
     }
 }

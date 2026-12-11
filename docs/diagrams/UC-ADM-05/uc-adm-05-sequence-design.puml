@@ -1,0 +1,72 @@
+@startuml uc-adm-05-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+title UC-ADM-05: Design Sequence Diagram - server (main flow, A1-A4, export)
+
+participant "client-app" as UI
+participant "UsageStatisticsRestController\n(server-app)" as RC
+participant "UsageStatisticsServiceImpl\n(sescam-analytics)" as S
+participant "AccessControlService\n(C1)" as AC
+participant "UsageStatisticsRules" as RU
+participant "AuditTrailUsageEventSource\n(server-app)" as SRC
+participant "AuditQueryService\n(C1, UC-ADM-03)" as AQ
+participant "UsageReportCalculator" as CA
+participant "AuditService\n(C1)" as AU
+
+UI -> RC : GET /api/v1/usage-statistics?reportType&fromDate&toDate&grouping&module\n[X-Actor-Id, X-Actor-Role]
+RC -> S : generateUsageReport(UsageReportRequestDTO)
+S -> AC : canViewUsageStatistics(actorId, role)
+alt A1. not a System Administrator
+  S -> AU : recordEvent(USAGE_STATISTICS_ACCESS_DENIED) [best effort]
+  S --> RC : throw UnauthorizedReportAccessException
+  RC --> UI : 403 {error: ACCESS_DENIED}
+else administrator
+  S -> RU : invalidFields(request, today)
+  alt A3. invalid or too broad
+    S -> AU : recordEvent(USAGE_STATISTICS_REJECTED) [best effort]
+    S --> RC : throw InvalidReportFilterException(hint, fields)
+    RC --> UI : 400 {error: INVALID_STATISTICS_REQUEST, invalidFields}
+  else valid
+    S -> SRC : readEvents(from, to, actorId, role)
+    SRC -> AQ : searchEvents(whole period)
+    opt more than 500 events (AuditQueryTooBroadException)
+      loop each day of the period
+        SRC -> AQ : searchEvents(day)
+        note right of SRC : a day still too broad -> unreadDays
+      end
+    end
+    alt A4. audit trail cannot be queried
+      SRC --> S : throw ReportingSourceUnavailableException
+      S -> AU : recordEvent(USAGE_STATISTICS_FAILED) [best effort]
+      S --> RC : rethrow
+      RC --> UI : 503 {error: SERVICE_UNAVAILABLE}
+    else events read
+      SRC --> S : UsageEventBatchDTO(events, unreadDays)
+      S -> CA : calculate(batch, request)
+      note right of CA
+        Filter by type and module; count per
+        DAY / MODULE / ACTION. Status:
+        EMPTY (A2, no metrics), INCOMPLETE
+        (unread days), else COMPLETE.
+      end note
+      S -> AU : recordEvent(USAGE_STATISTICS_GENERATED)
+      note right of AU : mandatory: if it fails, no report
+      S --> RC : UsageReportDTO
+      RC --> UI : 200
+    end
+  end
+end
+
+== Step 5: export ==
+UI -> RC : GET /api/v1/usage-statistics/export?...&format=CSV|JSON
+RC -> S : exportUsageReport(request, format)
+S -> S : same checks and calculation as above
+S -> S : UsageReportExporter.export(report, format)
+alt export fails
+  S -> AU : recordEvent(USAGE_STATISTICS_EXPORT_FAILED) [best effort]
+  RC --> UI : 500 {error: REPORT_EXPORT_FAILED}
+else
+  S -> AU : recordEvent(USAGE_STATISTICS_EXPORTED)
+  RC --> UI : 200 ExportedReportDTO (file name, content type, content)
+end
+@enduml

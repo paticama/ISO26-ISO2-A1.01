@@ -1,0 +1,74 @@
+@startuml uc-pat-04-class-analysis
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Analysis Class Diagram\nTitular Module: C4 (sescam-orders v1.3.0)
+
+package "Client (sescam-client-app)" {
+    class PatientFollowUpView <<boundary>>
+}
+
+package "Server (sescam-server-app)" {
+    class PatientFollowUpController <<control>>
+}
+
+package "C4: sescam-orders (Titular Module)" {
+    class PatientFollowUpManager <<control>> {
+        list patient follow-ups ordered by due date
+        resolve follow-up status and linked booking
+        verify patient ownership
+        load published guidelines for protocol
+    }
+
+    class SurveillancePlan <<entity>> {
+        - id, planNumber
+        - patientId
+        - examTypeCode, examTypeName, modality
+        - surveillanceProtocol
+        - recurrenceInterval
+        - startDate
+    }
+
+    class FollowUpOccurrence <<entity>> {
+        - sequence
+        - dueDate
+        - status
+    }
+}
+
+package "C2: sescam-catalogue" {
+    class ClinicalGuideline <<entity>> {
+        - guidelineId
+        - protocolKey
+        - title
+        - version
+        - publishedDate
+        - status: DRAFT | PUBLISHED | WITHDRAWN
+        - content
+    }
+}
+
+package "C5: sescam-admissions (UC-PAT-01)" {
+    class Booking <<entity>> {
+        - bookingId
+        - orderId
+        - scheduledStart
+        - status
+    }
+}
+
+package "C1: sescam-security" {
+    class AccessControl <<boundary>>
+    class AuditTrail <<boundary>>
+}
+
+PatientFollowUpView --> PatientFollowUpController
+PatientFollowUpController --> PatientFollowUpManager
+PatientFollowUpManager --> SurveillancePlan : reads own plans
+SurveillancePlan "1" *-- "1..*" FollowUpOccurrence
+PatientFollowUpManager --> ClinicalGuideline : reads current published (A3, A4)
+PatientFollowUpManager ..> Booking : resolves booked appointment (A2)
+PatientFollowUpManager --> AccessControl : PATIENT role & ownership (A5)
+PatientFollowUpManager --> AuditTrail : audits views & denials (NFR-11)
+@enduml

@@ -182,6 +182,37 @@ class ScheduleViewControllerTest {
     }
 
     @Test
+    @DisplayName("Concurrent modification: the form is rebuilt with the fresh version and the failure is shown")
+    void updateConcurrentModification() throws Exception {
+        when(apiClient.get(eq("SCH-1"), any(), any())).thenReturn(schedule(ScheduleStatus.OPEN));
+        when(apiClient.update(any())).thenThrow(new ScheduleClientException("CONCURRENT_MODIFICATION",
+                "The schedule was changed by someone else."));
+
+        mockMvc.perform(post("/schedules/SCH-1/update").param("date", "2030-03-04").param("startTime", "09:00")
+                        .param("endTime", "09:30").param("slotDurationMinutes", "30").param("capacityPerSlot", "1")
+                        .param("expectedVersion", "1"))
+                .andExpect(view().name(ScheduleViewController.DETAIL_VIEW))
+                .andExpect(content().string(containsString("changed by someone else")))
+                .andExpect(model().attribute("form", org.hamcrest.Matchers.hasProperty("expectedVersion", org.hamcrest.Matchers.equalTo(2L))));
+    }
+
+    @Test
+    @DisplayName("A failed reload after a rejected update keeps the original failure")
+    void updateFailureKeptWhenReloadFails() throws Exception {
+        when(apiClient.get(eq("SCH-1"), any(), any())).thenThrow(new ScheduleClientException("GENERIC_ERROR",
+                "Reload failed."));
+        when(apiClient.update(any())).thenThrow(new ScheduleClientException("SCHEDULE_OVERLAP",
+                "Overlaps with SCH-2"));
+
+        mockMvc.perform(post("/schedules/SCH-1/update").param("date", "2030-03-04").param("startTime", "09:00")
+                        .param("endTime", "09:30").param("slotDurationMinutes", "30").param("capacityPerSlot", "1")
+                        .param("expectedVersion", "1"))
+                .andExpect(view().name(ScheduleViewController.DETAIL_VIEW))
+                .andExpect(model().attribute("failure", "Overlaps with SCH-2"))
+                .andExpect(content().string(not(containsString("Reload failed."))));
+    }
+
+    @Test
     @DisplayName("A5: invalid update fields are shown on the detail view")
     void updateInvalid() throws Exception {
         when(apiClient.get(eq("SCH-1"), any(), any())).thenReturn(schedule(ScheduleStatus.OPEN));

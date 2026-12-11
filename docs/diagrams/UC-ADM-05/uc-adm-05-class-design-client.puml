@@ -1,0 +1,77 @@
+@startuml uc-adm-05-class-design-client
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+title UC-ADM-05: Design Class Diagram - client (sescam-client-app)
+
+package "sescam-client-app :: client.analytics" {
+  class UsageStatisticsViewController {
+    GET /statistics/usage
+    GET /statistics/usage/report
+    GET /statistics/usage/export
+    - isAdministrator(actorId, role) : boolean
+  }
+  class UsageStatisticsForm {
+    reportType, fromDate, toDate
+    grouping, module, format
+    + {static} defaults(today)
+    + validate(today) : Map<String, String>
+    + toRequest(actorId, actorRole) : UsageReportRequestDTO
+  }
+  class UsageStatisticsApiClient {
+    + generate(UsageReportRequestDTO) : UsageReportDTO
+    + export(UsageReportRequestDTO, ReportExportFormat) : ExportedReportDTO
+  }
+  class StatisticsClientException {
+    kind : Kind
+    invalidFields : List<String>
+  }
+  enum Kind {
+    FORBIDDEN
+    INVALID_REQUEST
+    SOURCE_UNAVAILABLE
+    EXPORT_FAILED
+    SERVER_UNREACHABLE
+    FAILED
+  }
+}
+
+package "templates" {
+  class "statistics/usage.html" as Page <<Thymeleaf>> {
+    form, field errors and hint
+    status, coverage notes
+    metrics and breakdown tables
+    export CSV / JSON
+  }
+}
+
+package "sescam-common :: common.analytics" {
+  class UsageReportDTO <<record>>
+  class ExportedReportDTO <<record>>
+  enum "UsageReportType / UsageGrouping / UsageModule" as Enums
+}
+
+package "sescam-server-app" {
+  class UsageStatisticsRestController {
+    GET /api/v1/usage-statistics
+    GET /api/v1/usage-statistics/export
+  }
+}
+
+UsageStatisticsViewController --> UsageStatisticsForm
+UsageStatisticsViewController --> UsageStatisticsApiClient
+UsageStatisticsViewController ..> Page : renders
+UsageStatisticsApiClient ..> UsageStatisticsRestController : HTTP + X-Actor-Id / X-Actor-Role
+UsageStatisticsApiClient ..> UsageReportDTO
+UsageStatisticsApiClient ..> ExportedReportDTO
+UsageStatisticsApiClient ..> StatisticsClientException : throws
+StatisticsClientException --> Kind
+UsageStatisticsForm ..> Enums
+
+note bottom of UsageStatisticsViewController
+  A1: a non-administrator is refused before any call.
+  A3: the form is validated before calling the server.
+  A2: EMPTY shows the message and no tables.
+  A4: no partial figures after a failure.
+end note
+@enduml

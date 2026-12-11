@@ -20,8 +20,11 @@ import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
+import java.net.ConnectException;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -36,6 +39,8 @@ import java.util.function.Supplier;
 public class HttpScheduleApiClient implements ScheduleApiClient {
 
     static final String PATH = "/api/v1/schedules";
+    static final String OUTCOME_UNKNOWN_MESSAGE = "The server did not confirm the change. Reload the schedule to check "
+            + "whether it was saved.";
 
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
@@ -60,7 +65,7 @@ public class HttpScheduleApiClient implements ScheduleApiClient {
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
                     throw toException(res);
                 })
-                .body(new ParameterizedTypeReference<List<ScheduleSummaryDTO>>() {}));
+                .body(new ParameterizedTypeReference<List<ScheduleSummaryDTO>>() {}), false);
     }
 
     @Override
@@ -70,7 +75,7 @@ public class HttpScheduleApiClient implements ScheduleApiClient {
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
                     throw toException(res);
                 })
-                .body(ScheduleDTO.class));
+                .body(ScheduleDTO.class), false);
     }
 
     @Override
@@ -128,7 +133,7 @@ public class HttpScheduleApiClient implements ScheduleApiClient {
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
                     throw toException(res);
                 })
-                .body(ScheduleChangeResultDTO.class));
+                .body(ScheduleChangeResultDTO.class), true);
     }
 
     private static void actor(HttpHeaders headers, String actorId, String actorRole) {
@@ -144,13 +149,36 @@ public class HttpScheduleApiClient implements ScheduleApiClient {
         return value == null || value.isBlank() ? Optional.empty() : Optional.of(value.trim());
     }
 
-    private static <T> T call(Supplier<T> request) {
+    /**
+     * Runs a request and translates transport errors. For a write, a failure after the request may have reached the
+     * server leaves the result unknown, so the view must not say that nothing was changed.
+     */
+    private static <T> T call(Supplier<T> request, boolean write) {
         try {
             return request.get();
         } catch (ResourceAccessException ex) {
+            if (write && !neverReachedTheServer(ex)) {
+                throw outcomeUnknown(ex);
+            }
             throw new ScheduleClientException(ScheduleClientException.SERVER_UNREACHABLE,
                     "The server cannot be reached. Please retry in a moment.", List.of(), List.of(), ex);
+        } catch (RestClientException ex) {
+            if (write) {
+                throw outcomeUnknown(ex);
+            }
+            throw new ScheduleClientException(ScheduleClientException.GENERIC_ERROR,
+                    "The request could not be completed. Please retry.", List.of(), List.of(), ex);
         }
+    }
+
+    private static ScheduleClientException outcomeUnknown(RestClientException ex) {
+        return new ScheduleClientException(ScheduleClientException.OUTCOME_UNKNOWN, OUTCOME_UNKNOWN_MESSAGE,
+                List.of(), List.of(), ex);
+    }
+
+    /** True when the connection itself failed, so the request never reached the server. */
+    private static boolean neverReachedTheServer(ResourceAccessException ex) {
+        return ex.getCause() instanceof ConnectException || ex.getCause() instanceof UnknownHostException;
     }
 
     ScheduleClientException toException(ClientHttpResponse response) throws IOException {

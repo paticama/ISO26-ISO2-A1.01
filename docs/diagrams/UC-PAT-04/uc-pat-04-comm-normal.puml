@@ -1,0 +1,33 @@
+@startuml uc-pat-04-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines (C4 v1.3.0)\nCommunication Diagram - Main Success Scenario (Normal Flow)
+
+actor ":Patient" as pat
+boundary ":PatientFollowUpView" as ui
+control ":PatientFollowUpRestController" as ctrl
+control ":PatientFollowUpServiceImpl" as srv
+control ":AccessControlService (C1)" as acl
+database ":SurveillancePlanRepository" as repo
+control ":FollowUpBookingLookupGateway (C5)" as c5
+control ":ClinicalGuidelineService (C2)" as c2
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: openMyFollowUps()\n4: selectFollowUp(planId)\n7: selectGuideline(guidelineId) >\n< 3: displayFollowUpsByDueDate()\n< 6: displayDetailAndGuidelines()\n< 9: displayGuidelineContent()
+
+ui -- ctrl : 1.1: GET /api/v1/my-follow-ups\n4.1: GET /api/v1/my-follow-ups/{planId}\n7.1: GET /api/v1/my-follow-ups/{planId}/guidelines/{guidelineId} >
+
+ctrl -- srv : 2: listMyFollowUps(actorId, role)\n5: getMyFollowUpDetail(planId, actorId, role)\n8: getGuidelineForFollowUp(planId, guidelineId, actorId, role) >
+
+srv -- acl : 2.1 / 5.1 / 8.1: canConsultFollowUps(actorId, role) >
+
+srv -- repo : 2.2: findByPatientId(patientId)\n5.2 / 8.2: findById(planId) [verify patientId] >
+
+srv -- c5 : 2.3 / 5.3: findBookingForFollowUp(patientId, planId, planNumber) >
+
+srv -- c2 : 5.4 / 8.3: listPublishedGuidelinesForProtocol(protocol)\n8.4: getPublishedGuideline(guidelineId) >
+
+srv -- audit : 2.4: recordEvent(FOLLOW_UPS_VIEWED)\n5.5: recordEvent(FOLLOW_UP_DETAIL_VIEWED)\n8.5: recordEvent(CLINICAL_GUIDELINE_VIEWED) >
+@enduml

@@ -7,6 +7,7 @@ import com.sescam.radiodiagnostics.common.schedules.ScheduleStatus;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -98,6 +99,22 @@ public class ScheduleViewController {
     public String detail(@PathVariable("id") String id, Model model,
                          @RequestHeader(value = "X-Actor-Id", defaultValue = DEFAULT_ACTOR) String actorId,
                          @RequestHeader(value = "X-Actor-Role", defaultValue = DEFAULT_ROLE) String actorRole) {
+        return showDetail(id, model, actorId, actorRole);
+    }
+
+    /** Shows the detail view after a rejected change. */
+    private String detailAfterFailure(String id, ScheduleClientException ex, Model model, String actorId,
+                                      String actorRole) {
+        addFailure(model, ex);
+        if (ScheduleClientException.CONCURRENT_MODIFICATION.equals(ex.getErrorCode())) {
+            // The posted form carries the old version: rebuild it from the fresh schedule so the next save can work.
+            model.asMap().remove("form");
+            model.asMap().remove(BindingResult.MODEL_KEY_PREFIX + "form");
+        }
+        return showDetail(id, model, actorId, actorRole);
+    }
+
+    private String showDetail(String id, Model model, String actorId, String actorRole) {
         try {
             ScheduleDTO schedule = apiClient.get(id, actorId, actorRole);
             model.addAttribute("schedule", schedule);
@@ -105,7 +122,10 @@ public class ScheduleViewController {
                 model.addAttribute("form", ScheduleForm.fromDTO(schedule));
             }
         } catch (ScheduleClientException ex) {
-            model.addAttribute("failure", ex.getMessage());
+            // Keep the message of the rejected change: it explains more than the failed reload.
+            if (!model.containsAttribute("failure")) {
+                model.addAttribute("failure", ex.getMessage());
+            }
         }
         return DETAIL_VIEW;
     }
@@ -120,7 +140,7 @@ public class ScheduleViewController {
         Map<String, String> errors = form.validateWindow();
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
-            return detail(id, model, actorId, actorRole);
+            return showDetail(id, model, actorId, actorRole);
         }
         try {
             ScheduleChangeResultDTO result = apiClient.update(form.toUpdateRequest(actorId, actorRole));
@@ -128,9 +148,8 @@ public class ScheduleViewController {
             redirect.addFlashAttribute("rescheduling", result.affectedAppointments());
             return "redirect:/schedules/" + id;
         } catch (ScheduleClientException ex) {
-            addFailure(model, ex);
             model.addAttribute("pendingAction", "update");
-            return detail(id, model, actorId, actorRole);
+            return detailAfterFailure(id, ex, model, actorId, actorRole);
         }
     }
 
@@ -144,7 +163,7 @@ public class ScheduleViewController {
         Map<String, String> errors = form.validateClose();
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
-            return detail(id, model, actorId, actorRole);
+            return showDetail(id, model, actorId, actorRole);
         }
         try {
             ScheduleChangeResultDTO result = apiClient.close(form.toStatusChangeRequest(actorId, actorRole));
@@ -152,9 +171,8 @@ public class ScheduleViewController {
             redirect.addFlashAttribute("rescheduling", result.affectedAppointments());
             return "redirect:/schedules/" + id;
         } catch (ScheduleClientException ex) {
-            addFailure(model, ex);
             model.addAttribute("pendingAction", "close");
-            return detail(id, model, actorId, actorRole);
+            return detailAfterFailure(id, ex, model, actorId, actorRole);
         }
     }
 
@@ -170,8 +188,7 @@ public class ScheduleViewController {
             redirect.addFlashAttribute("success", "Schedule reopened: its slots are bookable again.");
             return "redirect:/schedules/" + id;
         } catch (ScheduleClientException ex) {
-            addFailure(model, ex);
-            return detail(id, model, actorId, actorRole);
+            return detailAfterFailure(id, ex, model, actorId, actorRole);
         }
     }
 

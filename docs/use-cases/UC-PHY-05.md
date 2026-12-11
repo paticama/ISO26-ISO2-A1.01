@@ -44,13 +44,13 @@
 - Exceptions: `InvalidExecutionDataException` (400, with invalid fields), `UnauthorizedExecutionAccessException` (403), `ProcedureNotFoundException` (404), `ExecutionAlreadyRecordedException` (409)
 - Outbound ports: `ScheduledProcedureGateway` (booked procedures, to be implemented by C5), `ProcedureEventPublisher` (C4 order status, C5 rescheduling), `AccessControlService.canLogProcedureExecution` (physician, radiologist, technician), `AuditService`
 - REST API (server-app): `GET /api/v1/executions/pending`, `POST /api/v1/executions` (201; 400, 403, 404, 409). Client view: `/executions/new`.
-- Decision: `ClinicalIncident` (C7, during an examination) is a different entity from `PatientIncident` (C8, PAT-05). Open decision #1 of `PLAN18-11.md` §9, to confirm at the team meeting.
+- Decision: `ClinicalIncident` (C7, during an examination) is a different entity from `PatientIncident` (C8, PAT-05). Approved on 09/12 as ADR-019 in `DECISIONS18-11.md` (open decision #1 of `PLAN18-11.md` §9).
 
 ## Acceptance Criteria
 - [x] Execution details logged with timestamp and room utilization.
 - [x] Execution metrics captured: contrast batch and volume, radiation dose (DLP, CTDIvol, mandatory for CT), radiotracer activity (mandatory for nuclear medicine). *(issue #23)*
 - [x] Clinical incidents and adverse reactions documented with severity grading. *(issue #23)*
-- [ ] Incident report linked to patient clinical history and flagged for audit. *(issue #23) Linked by `patientId` and audited (`CLINICAL_INCIDENT_LOGGED`); showing it in the history is PAT-02 (It3).*
+- [ ] Incident report linked to patient clinical history and flagged for audit. *(issue #23) Linked by `patientId` on `ProcedureExecution` and audited (`CLINICAL_INCIDENT_LOGGED`); `UC-PAT-02` (It3) exposes completed procedures and diagnostic reports to the patient, while rendering `ClinicalIncident` details in the clinical history view is still pending.*
 - [x] Aborted procedures trigger rescheduling notification to Admissions. *`ProcedureExecutionEvent` with `requiresRescheduling()` is consumed by `AdmissionsExecutionEventBridge` in `sescam-server-app`, cancelling the aborted booking, returning the order to Admissions pending orders, and recording `BOOKING_RESCHEDULE_REQUESTED`.*
 
 ## Decisions (DECISIONS.md)

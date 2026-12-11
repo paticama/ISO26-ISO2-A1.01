@@ -1,0 +1,57 @@
+@startuml uc-pat-04-client-class-design
+set namespaceSeparator none
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title UC-PAT-04: Consult My Follow-ups and Clinical Guidelines - Client Design Class Diagram\nC4 sescam-orders v1.3.0
+
+package "sescam-client-app :: client.orders" {
+    class PatientFollowUpViewController {
+        - apiClient: PatientFollowUpApiClient
+        + list(actorId, actorRole, model): String
+        + detail(planId, actorId, actorRole, model): String
+        + guideline(planId, guidelineId, actorId, actorRole, model): String
+    }
+    class PatientFollowUpApiClient {
+        - restClient: RestClient
+        - objectMapper: ObjectMapper
+        + listMyFollowUps(actorId, actorRole): List<PatientFollowUpSummaryDTO>
+        + getMyFollowUpDetail(planId, actorId, actorRole): PatientFollowUpDetailDTO
+        + getGuideline(planId, guidelineId, actorId, actorRole): ClinicalGuidelineDTO
+    }
+    class PatientFollowUpClientException {
+        - code: String
+        - status: int
+        + getCode(): String
+        + getStatus(): int
+    }
+
+    PatientFollowUpViewController --> PatientFollowUpApiClient
+    PatientFollowUpApiClient ..> PatientFollowUpClientException
+}
+
+package "sescam-common" {
+    class PatientFollowUpSummaryDTO <<record>>
+    class PatientFollowUpDetailDTO <<record>>
+    class ClinicalGuidelineDTO <<record>>
+    class LinkedAppointmentDTO <<record>>
+}
+
+package "Templates (Thymeleaf)" {
+    class "follow-ups/index.html" as ListView
+    class "follow-ups/detail.html" as DetailView
+    class "follow-ups/guideline.html" as GuidelineView
+
+    PatientFollowUpViewController ..> ListView
+    PatientFollowUpViewController ..> DetailView
+    PatientFollowUpViewController ..> GuidelineView
+}
+
+PatientFollowUpApiClient ..> PatientFollowUpSummaryDTO
+PatientFollowUpApiClient ..> PatientFollowUpDetailDTO
+PatientFollowUpApiClient ..> ClinicalGuidelineDTO
+PatientFollowUpDetailDTO ..> LinkedAppointmentDTO
+@enduml

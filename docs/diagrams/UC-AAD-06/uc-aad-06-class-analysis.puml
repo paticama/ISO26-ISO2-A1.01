@@ -1,0 +1,32 @@
+@startuml
+title UC-AAD-06 – Generate Operational Reports (Analysis Class Diagram)
+skinparam shadowing false
+top to bottom direction
+
+actor "Admissions Staff" as Staff
+
+boundary "OperationalReportUI" as UI
+boundary "OperationalReportAPI" as API
+control "OperationalReportController" as Ctrl
+control "MetricsCalculator" as Calc
+control "ReportExporter" as Exp
+
+entity "OperationalReport" as Report
+entity "ScheduleSnapshot\n(C3 read-only)" as Sched
+entity "BookingSnapshot\n(C5 read-only)" as Book
+entity "WaitlistSnapshot\n(C5 read-only)" as Wait
+entity "WorklistSnapshot\n(C5 read-only)" as Work
+entity "AuditEntry\n(C1)" as Audit
+
+Staff -down-> UI
+UI -down-> API
+API -down-> Ctrl
+Ctrl -down-> Calc
+Ctrl -down-> Exp
+Ctrl -down-> Report
+Ctrl -down-> Audit
+Calc -down-> Sched
+Calc -down-> Book
+Calc -down-> Wait
+Calc -down-> Work
+@enduml

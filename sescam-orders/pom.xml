@@ -8,22 +8,22 @@
     <parent>
         <groupId>com.sescam.radiodiagnostics</groupId>
         <artifactId>sescam-parent</artifactId>
-        <version>0.3.0</version>
+        <version>0.4.0</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>sescam-orders</artifactId>
-    <version>1.2.1</version>
+    <version>1.3.0</version>
     <packaging>jar</packaging>
 
     <name>SESCAM Orders Module (C4)</name>
-    <description>C4 domain module: diagnostic procedure orders and prescriptions (UC-PHY-01, UC-PHY-02, UC-PHY-03)</description>
+    <description>C4 domain module: diagnostic procedure orders and prescriptions (UC-PHY-01, UC-PHY-02, UC-PHY-03, UC-PAT-04)</description>
 
     <dependencies>
         <dependency>
             <groupId>com.sescam.radiodiagnostics</groupId>
             <artifactId>sescam-common</artifactId>
-            <version>0.3.0</version>
+            <version>0.4.0</version>
         </dependency>
     </dependencies>
 </project>

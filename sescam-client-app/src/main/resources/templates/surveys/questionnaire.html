@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Patient Satisfaction Survey – SESCAM</title>
+    <style>
+        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
+        header, main { padding: 16px; }
+        header { background: var(--bg); border-bottom: 1px solid var(--border); }
+        main { max-width: 900px; margin: auto; display: grid; gap: 14px; }
+        .message { padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
+        .error, .field-error { color: var(--error); border-color: var(--error); }
+        label { display: block; margin: 10px 0; }
+        input[type=number], textarea { display: block; padding: 6px; width: 100%; max-width: 560px; }
+        button { padding: 7px 12px; border: 1px solid #0969da; border-radius: 5px; background: #0969da; color: white; cursor: pointer; }
+        .field-error { display: block; }
+    </style>
+</head>
+<body>
+<header><h1>Patient Satisfaction Survey</h1><a th:href="@{/surveys}">My surveys</a></header>
+<main>
+    <p th:if="${failure != null}" class="message error" role="alert" id="failure" th:text="${failure}"></p>
+    <p th:if="${errors['ratings'] != null}" class="field-error" role="alert" th:text="${errors['ratings']}"></p>
+    <form th:if="${available}" method="post"
+          th:action="@{/surveys/{procedureId}(procedureId=${procedureId})}" th:object="${form}" id="survey-form">
+        <p>Rate each item from the displayed minimum to maximum. The answer window is
+            <span th:text="${questionnaire.answerWindowDays()}"></span> days.</p>
+        <div th:each="question : ${questionnaire.questions()}">
+            <label>
+                <span th:text="${question.prompt()}"></span>
+                <span th:if="${question.required}">(required)</span>
+                <input type="number" step="1" th:name="|ratings[${question.questionId()}]|"
+                       th:value="${form.ratings[question.questionId()]}" th:min="${question.minRating()}"
+                       th:max="${question.maxRating()}" th:required="${question.required()}"
+                       th:aria-label="${question.prompt()}" />
+            </label>
+            <span class="field-error" th:if="${errors[question.questionId()] != null}"
+                  th:text="${errors[question.questionId()]}"></span>
+            <small th:text="|Rating range: ${question.minRating()}–${question.maxRating()}|"></small>
+        </div>
+        <label>Comment (optional)
+            <textarea name="comment" rows="5" maxlength="2000" th:text="${form.comment}"></textarea>
+        </label>
+        <span class="field-error" th:if="${errors['comment'] != null}" th:text="${errors['comment']}"></span>
+        <button type="submit" th:disabled="${!canSubmit}">Submit survey</button>
+    </form>
+</main>
+</body>
+</html>
