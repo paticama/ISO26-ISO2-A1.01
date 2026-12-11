@@ -24,7 +24,9 @@ import com.sescam.radiodiagnostics.diagnostics.service.DiagnosticReportingServic
 import com.sescam.radiodiagnostics.diagnostics.service.PatientHistoryServiceImpl;
 import com.sescam.radiodiagnostics.diagnostics.service.ProcedureExecutionServiceImpl;
 import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
+import com.sescam.radiodiagnostics.orders.repository.SurveillancePlanRepository;
 import com.sescam.radiodiagnostics.server.admissions.AdmissionsExecutionEventBridge;
+import com.sescam.radiodiagnostics.server.admissions.FollowUpSchedulingQueue;
 import com.sescam.radiodiagnostics.server.orders.OrderStatusEventBridge;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -47,9 +49,12 @@ public class DiagnosticsWiringConfig {
 
     @Bean
     public ScheduledProcedureGateway scheduledProcedureGateway(BookingRepository bookingRepository,
-                                                               OrderRepository orderRepository) {
+                                                               OrderRepository orderRepository,
+                                                               SurveillancePlanRepository surveillancePlanRepository,
+                                                               FollowUpSchedulingQueue followUpSchedulingQueue) {
         return new BookingScheduledProcedureGateway(
-                bookingRepository, orderRepository, ZoneId.of("Europe/Madrid"));
+                bookingRepository, orderRepository, surveillancePlanRepository, followUpSchedulingQueue,
+                ZoneId.of("Europe/Madrid"));
     }
 
     @Bean

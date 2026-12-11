@@ -51,8 +51,9 @@ public class BookingWiringConfig {
     }
 
     @Bean
-    public PendingOrderGateway pendingOrderGateway(OrderRepository orderRepository) {
-        return new OrderRepositoryPendingOrderGateway(orderRepository);
+    public PendingOrderGateway pendingOrderGateway(OrderRepository orderRepository,
+                                                   FollowUpSchedulingQueue followUpSchedulingQueue) {
+        return new OrderRepositoryPendingOrderGateway(orderRepository, followUpSchedulingQueue);
     }
 
     @Bean

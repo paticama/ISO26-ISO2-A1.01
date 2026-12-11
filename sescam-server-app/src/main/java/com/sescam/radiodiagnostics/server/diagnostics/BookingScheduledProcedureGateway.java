@@ -6,8 +6,12 @@ import com.sescam.radiodiagnostics.common.catalogue.ModalityType;
 import com.sescam.radiodiagnostics.common.diagnostics.ScheduledProcedureDTO;
 import com.sescam.radiodiagnostics.common.diagnostics.ScheduledProcedureGateway;
 import com.sescam.radiodiagnostics.common.orders.OrderResponseDTO;
+import com.sescam.radiodiagnostics.common.orders.SurveillancePlanDTO;
 import com.sescam.radiodiagnostics.orders.domain.DiagnosticOrder;
+import com.sescam.radiodiagnostics.orders.domain.SurveillancePlan;
 import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
+import com.sescam.radiodiagnostics.orders.repository.SurveillancePlanRepository;
+import com.sescam.radiodiagnostics.server.admissions.FollowUpSchedulingQueue;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -19,19 +23,32 @@ import java.util.Optional;
 
 /**
  * Adapter of C7's {@link ScheduledProcedureGateway} backed by C5's {@link BookingRepository}
- * and enriched with examination metadata from C4's {@link OrderRepository}.
+ * and enriched with examination metadata from C4's {@link OrderRepository} (and {@link SurveillancePlanRepository}
+ * for booked periodic follow-ups).
  */
 public class BookingScheduledProcedureGateway implements ScheduledProcedureGateway {
 
     private final BookingRepository bookingRepository;
     private final OrderRepository orderRepository;
+    private final SurveillancePlanRepository surveillancePlanRepository;
+    private final FollowUpSchedulingQueue followUpQueue;
     private final ZoneId zone;
 
     public BookingScheduledProcedureGateway(BookingRepository bookingRepository,
                                             OrderRepository orderRepository,
                                             ZoneId zone) {
+        this(bookingRepository, orderRepository, null, null, zone);
+    }
+
+    public BookingScheduledProcedureGateway(BookingRepository bookingRepository,
+                                            OrderRepository orderRepository,
+                                            SurveillancePlanRepository surveillancePlanRepository,
+                                            FollowUpSchedulingQueue followUpQueue,
+                                            ZoneId zone) {
         this.bookingRepository = Objects.requireNonNull(bookingRepository, "bookingRepository must not be null");
         this.orderRepository = Objects.requireNonNull(orderRepository, "orderRepository must not be null");
+        this.surveillancePlanRepository = surveillancePlanRepository;
+        this.followUpQueue = followUpQueue;
         this.zone = Objects.requireNonNull(zone, "zone must not be null");
     }
 
@@ -60,21 +77,49 @@ public class BookingScheduledProcedureGateway implements ScheduledProcedureGatew
     private ScheduledProcedureDTO toScheduledProcedure(Booking booking) {
         DiagnosticOrder order = orderRepository.findById(booking.getOrderId()).orElse(null);
         OrderResponseDTO orderDto = order != null ? order.toDTO() : null;
+        FollowUpSchedulingQueue.QueuedFollowUp followUp = order == null && followUpQueue != null
+                ? followUpQueue.findByRequestId(booking.getOrderId()).orElse(null)
+                : null;
+        SurveillancePlan plan = followUp != null && surveillancePlanRepository != null
+                ? surveillancePlanRepository.findById(followUp.planId()).orElse(null)
+                : null;
+        SurveillancePlanDTO planDto = plan != null ? plan.toDTO() : null;
 
-        String examTypeCode = order != null ? order.getExamTypeCode() : booking.getModality();
-        String examTypeName = orderDto != null && orderDto.examTypeName() != null
-                ? orderDto.examTypeName()
-                : examTypeCode;
-        ModalityType modality = order != null && order.getModality() != null
-                ? order.getModality()
-                : parseModality(booking.getModality());
+        String examTypeCode;
+        String examTypeName;
+        ModalityType modality;
+        boolean requiresContrast;
+        boolean requiresInformedConsent;
+
+        if (order != null) {
+            examTypeCode = order.getExamTypeCode();
+            examTypeName = orderDto.examTypeName() != null ? orderDto.examTypeName() : examTypeCode;
+            modality = order.getModality() != null ? order.getModality() : parseModality(booking.getModality());
+            requiresContrast = order.isRequiresContrast();
+            requiresInformedConsent = orderDto.consent() != null && orderDto.consent().informedConsentRequired();
+        } else if (plan != null) {
+            examTypeCode = plan.getExamTypeCode();
+            examTypeName = planDto.examTypeName() != null ? planDto.examTypeName() : examTypeCode;
+            modality = planDto.modality() != null ? planDto.modality() : parseModality(booking.getModality());
+            requiresContrast = plan.isRequiresContrast();
+            requiresInformedConsent = planDto.consent() != null && planDto.consent().informedConsentRequired();
+        } else if (followUp != null) {
+            examTypeCode = followUp.examTypeCode();
+            examTypeName = followUp.examTypeName() != null ? followUp.examTypeName() : examTypeCode;
+            modality = parseModality(followUp.modality() != null ? followUp.modality() : booking.getModality());
+            requiresContrast = followUp.requiresContrast();
+            requiresInformedConsent = false;
+        } else {
+            examTypeCode = booking.getModality();
+            examTypeName = examTypeCode;
+            modality = parseModality(booking.getModality());
+            requiresContrast = false;
+            requiresInformedConsent = false;
+        }
+
         Instant scheduledAt = booking.getScheduledStart() != null
                 ? booking.getScheduledStart().atZone(zone).toInstant()
                 : null;
-        boolean requiresContrast = order != null && order.isRequiresContrast();
-        boolean requiresInformedConsent = orderDto != null
-                && orderDto.consent() != null
-                && orderDto.consent().informedConsentRequired();
 
         return new ScheduledProcedureDTO(
                 booking.getOrderId(),

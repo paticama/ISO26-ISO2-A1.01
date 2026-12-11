@@ -1,5 +1,6 @@
 package com.sescam.radiodiagnostics.server.orders;
 
+import com.sescam.radiodiagnostics.admissions.repository.BookingRepository;
 import com.sescam.radiodiagnostics.common.admissions.BookingService;
 import com.sescam.radiodiagnostics.common.admissions.PendingOrderGateway;
 import com.sescam.radiodiagnostics.common.catalogue.ClinicalGuidelineService;
@@ -17,9 +18,7 @@ import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
-import com.sescam.radiodiagnostics.orders.internal.NoOpFollowUpBookingLookupGateway;
 import com.sescam.radiodiagnostics.orders.internal.NoOpPatientSafetyGateway;
-import com.sescam.radiodiagnostics.orders.internal.NoOpSurveillanceEventPublisher;
 import com.sescam.radiodiagnostics.orders.repository.InMemoryOrderRepository;
 import com.sescam.radiodiagnostics.orders.repository.InMemorySurveillancePlanRepository;
 import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
@@ -28,6 +27,7 @@ import com.sescam.radiodiagnostics.orders.service.OrderServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.OrderTrackingServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.PatientFollowUpServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.SurveillanceServiceImpl;
+import com.sescam.radiodiagnostics.server.admissions.FollowUpSchedulingQueue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
@@ -35,9 +35,11 @@ import org.springframework.context.annotation.Lazy;
 /**
  * Spring configuration wiring module C4 (sescam-orders) into the server application.
  *
- * <p>Three beans are stand-ins for modules that do not exist yet and must be replaced when they do: the examination
- * catalogue (C2), the EHR safety connector (C9) and the order subscriber (C5). UC-PHY-02 adds a fourth: the
- * follow-up subscriber, to be replaced when the waitlist of C5 (UC-AAD-03) exists.
+ * <p>Two beans remain stand-ins for external/not-yet-integrated modules: the examination catalogue (C2) and the EHR
+ * safety connector (C9). The C4 → C5 hand-offs for single orders ({@link OrderEventPublisher}) and periodic
+ * surveillance follow-ups ({@link SurveillanceEventPublisher} via {@link FollowUpSchedulingQueue}) are wired to C5's
+ * {@link PendingOrderGateway}, and UC-PAT-04 resolves linked C5 appointments through
+ * {@link BookingRepositoryFollowUpLookupGateway}.
  *
  * <p>UC-PHY-03: the tracking service also receives the booking, execution and report events through
  * {@link OrderStatusEventBridge}, and releases appointments through {@link BookingServiceOrderGateway}.
@@ -90,8 +92,18 @@ public class OrderWiringConfig {
     }
 
     @Bean
-    public SurveillanceEventPublisher surveillanceEventPublisher() {
-        return new NoOpSurveillanceEventPublisher();
+    public FollowUpSchedulingQueue followUpSchedulingQueue(SurveillancePlanRepository surveillancePlanRepository,
+                                                           ExamTypeService examTypeService) {
+        return new FollowUpSchedulingQueue(surveillancePlanRepository, examTypeService);
+    }
+
+    /**
+     * ADR-014 C4 -> C5 follow-up hand-off (UC-PHY-02): enqueues each surveillance follow-up occurrence for
+     * Admissions (UC-AAD-03 waitlist and UC-AAD-05 booking).
+     */
+    @Bean
+    public SurveillanceEventPublisher surveillanceEventPublisher(FollowUpSchedulingQueue followUpSchedulingQueue) {
+        return followUpSchedulingQueue::enqueue;
     }
 
     @Bean
@@ -125,12 +137,13 @@ public class OrderWiringConfig {
     }
 
     /**
-     * UC-PAT-04 (A2): returns empty until C4 and C5 agree how a due surveillance follow-up becomes a
-     * bookable order that retains its plan reference. Once agreed, only this adapter needs to change.
+     * UC-PAT-04 (A2): resolves active or completed C5 bookings associated with a surveillance plan through
+     * the explicit request links registered by {@link FollowUpSchedulingQueue}.
      */
     @Bean
-    public FollowUpBookingLookupGateway followUpBookingLookupGateway() {
-        return new NoOpFollowUpBookingLookupGateway();
+    public FollowUpBookingLookupGateway followUpBookingLookupGateway(BookingRepository bookingRepository,
+                                                                     FollowUpSchedulingQueue followUpSchedulingQueue) {
+        return new BookingRepositoryFollowUpLookupGateway(bookingRepository, followUpSchedulingQueue);
     }
 
     @Bean
