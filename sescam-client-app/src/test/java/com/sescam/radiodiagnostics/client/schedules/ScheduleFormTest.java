@@ -70,6 +70,37 @@ class ScheduleFormTest {
     }
 
     @Test
+    @DisplayName("An end time of 00:00 is the end of the day: valid when it fits the slots, never 00:00-00:00")
+    void midnightEnd() {
+        ScheduleForm f = valid();
+        f.setStartTime("16:00");
+        f.setEndTime("00:00");
+        f.setSlotDurationMinutes(60);
+        assertThat(f.validateWindow()).isEmpty();
+        assertThat(f.end()).isEqualTo(LocalDateTime.of(2030, 3, 5, 0, 0));
+
+        f.setStartTime("23:00");
+        assertThat(f.validateWindow()).isEmpty();
+
+        f.setStartTime("16:00");
+        f.setSlotDurationMinutes(45);
+        assertThat(f.validateWindow()).containsKey("slotDurationMinutes").doesNotContainKey("endTime");
+
+        f.setStartTime("00:00");
+        f.setSlotDurationMinutes(30);
+        assertThat(f.validateWindow()).containsEntry("endTime", "End time must be after the start time.");
+    }
+
+    @Test
+    @DisplayName("A form loaded from a schedule ending at midnight is valid")
+    void midnightFromDto() {
+        ScheduleDTO dto = new ScheduleDTO("SCH-1", "R", "L", "MRI", LocalDateTime.of(2030, 3, 4, 23, 0),
+                LocalDateTime.of(2030, 3, 5, 0, 0), 30, 2, ScheduleStatus.OPEN, 3, List.of(), List.of(), null,
+                Instant.EPOCH);
+        assertThat(ScheduleForm.fromDTO(dto).validateWindow()).isEmpty();
+    }
+
+    @Test
     @DisplayName("Close requires a reason")
     void closeReason() {
         ScheduleForm f = valid();
