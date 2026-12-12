@@ -22,7 +22,7 @@ test: ## Clean build with all tests and JaCoCo coverage
 server: ## Start the server (REST API) on http://localhost:8080 (run "make build" first)
 	cd sescam-server-app && $(MVN) $(BOOT_PLUGIN):run
 
-client: ## Start the web client on http://localhost:8081/demo-actor (run "make build" first)
+client: ## Start the web client on http://localhost:8081/ (run "make build" first)
 	cd sescam-client-app && $(MVN) $(BOOT_PLUGIN):run
 
 run: build ## Build, then start server and client together (Ctrl+C stops both)

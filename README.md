@@ -10,10 +10,12 @@ You need JDK 21 and Maven. With GNU make (Linux, macOS, WSL, or Git Bash with ma
 | `make build` | Compile all modules and install them in `~/.m2` (no tests) |
 | `make test` | Clean build with all tests and coverage |
 | `make run` | Build, then start the server and the client together (Ctrl+C stops both) |
-| `make server` | Start only the server, http://localhost:8080 |
-| `make client` | Start only the web client, http://localhost:8081 |
+| `make server` | Start only the server, http://localhost:8080 (run `make build` first) |
+| `make client` | Start only the web client, http://localhost:8081 (run `make build` first) |
 
-After `make run`, open http://localhost:8081/demo-actor, choose a demo user and go to a page such as `/bookings`, `/worklist` or `/patients`.
+After a fresh clone, `make server` and `make client` fail until `make build` has installed the modules.
+
+After `make run`, open http://localhost:8081/ to see the start page with a link to every use case. You can change the demo user there.
 
 Without make, the same steps in two terminals:
 
