@@ -20,7 +20,7 @@ public class NavigationAdvice {
     static final Map<String, String> AREA_BY_ROLE = Map.of(
             "ADMISSIONS_STAFF", "admissions",
             "PHYSICIAN", "physician",
-            "MEDICAL_STAFF", "physician",
+            "MEDICAL_STAFF", "admissions",
             "RADIOLOGIST", "radiology",
             "RADIOLOGY_TECHNICIAN", "radiology",
             "PATIENT", "patient",
