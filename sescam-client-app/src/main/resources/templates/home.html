@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SESCAM Radiodiagnostics</title>
+    <style>
+        :root { --border: #d0d7de; --muted: #57606a; --bg: #f6f8fa; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
+        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
+        header h1 { margin: 0; font-size: 1.25rem; }
+        main { padding: 16px; max-width: 900px; margin: 0 auto; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+        section { border: 1px solid var(--border); border-radius: 6px; padding: 12px 16px; }
+        section h2 { margin: 0 0 4px; font-size: 1rem; }
+        ul { margin: 8px 0 0; padding-left: 18px; }
+        li { margin: 4px 0; }
+        a { color: #0969da; }
+        .hint { color: var(--muted); font-size: .85rem; margin: 0; }
+        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+<header><h1>SESCAM Radiodiagnostics</h1></header>
+<main>
+    <p id="current" class="message" th:if="${!#strings.isEmpty(currentId)}">
+        Acting as <strong th:text="${currentId}"></strong> (<span th:text="${currentRole}"></span>).
+        <a th:href="@{/demo-actor}">Change demo user</a>
+    </p>
+    <p id="no-actor" class="message" th:if="${#strings.isEmpty(currentId)}">
+        No demo user chosen. <a th:href="@{/demo-actor}">Choose a demo user</a>
+    </p>
+    <p class="hint">Each page only works for a user with the right role. A patient account exists once the patient is
+        registered (Admissions → Patients): then choose "Other user" with its id and the role PATIENT.</p>
+
+    <div class="grid">
+        <section id="admissions">
+            <h2>Admissions</h2>
+            <p class="hint">Demo user adm-1</p>
+            <ul>
+                <li><a th:href="@{/patients}">Patients</a> (AAD-01)</li>
+                <li><a th:href="@{/schedules}">Schedules</a> (AAD-02)</li>
+                <li><a th:href="@{/waitlist}">Waitlist</a> (AAD-03)</li>
+                <li><a th:href="@{/worklist}">Daily worklist</a> (AAD-04)</li>
+                <li><a th:href="@{/bookings}">Book an examination</a> (AAD-05)</li>
+                <li><a th:href="@{/operational-reports}">Operational reports</a> (AAD-06)</li>
+            </ul>
+        </section>
+        <section id="physician">
+            <h2>Physician</h2>
+            <p class="hint">Demo user dr-1</p>
+            <ul>
+                <li><a th:href="@{/orders/new}">Order a procedure</a> (PHY-01)</li>
+                <li><a th:href="@{/orders/surveillance/new}">Order follow-up surveillance</a> (PHY-02)</li>
+                <li><a th:href="@{/orders/tracking}">Track orders</a> and
+                    <a th:href="@{/orders/schedules}">execution schedules</a> (PHY-03)</li>
+                <li><a th:href="@{/analytics/order-metrics}">Order metrics</a> (PHY-06)</li>
+            </ul>
+        </section>
+        <section id="radiology">
+            <h2>Radiology</h2>
+            <p class="hint">Demo users rad-1 and tech-1</p>
+            <ul>
+                <li><a th:href="@{/reports}">Diagnostic reports</a> (PHY-04, rad-1)</li>
+                <li><a th:href="@{/executions/new}">Log a procedure execution</a> (PHY-05, tech-1)</li>
+            </ul>
+        </section>
+        <section id="patient">
+            <h2>Patient</h2>
+            <p class="hint">A registered patient, role PATIENT</p>
+            <ul>
+                <li><a th:href="@{/appointments}">My appointments</a> (PAT-01)</li>
+                <li><a th:href="@{/patient/diagnostics}">My diagnostic history</a> (PAT-02)</li>
+                <li><a th:href="@{/notifications}">Notifications</a> (PAT-03)</li>
+                <li><a th:href="@{/follow-ups}">Follow-ups and guidelines</a> (PAT-04)</li>
+                <li><a th:href="@{/incidents/new}">Report an incident</a> and
+                    <a th:href="@{/incidents/mine}">my incidents</a> (PAT-05)</li>
+                <li><a th:href="@{/surveys}">Satisfaction surveys</a> (PAT-06)</li>
+            </ul>
+        </section>
+        <section id="administration">
+            <h2>Administration</h2>
+            <p class="hint">Demo users admin-1 and auditor-1</p>
+            <ul>
+                <li><a th:href="@{/security/roles}">User roles</a> (ADM-02)</li>
+                <li><a th:href="@{/security/audit}">Audit trail</a> (ADM-03, auditor-1)</li>
+                <li><a th:href="@{/integrations}">External integrations</a> (ADM-04)</li>
+                <li><a th:href="@{/statistics/usage}">Usage statistics</a> (ADM-05)</li>
+            </ul>
+        </section>
+    </div>
+</main>
+</body>
+</html>

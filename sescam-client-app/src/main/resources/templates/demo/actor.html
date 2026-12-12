@@ -32,6 +32,7 @@
 
     <p id="current" th:if="${!#strings.isEmpty(currentId)}">
         Acting as <strong th:text="${currentId}"></strong> (<span th:text="${currentRole}"></span>).
+        <a id="home" th:href="@{/}">Go to the start page</a>
     </p>
     <p id="no-actor" th:if="${#strings.isEmpty(currentId)}" class="message">No demo user chosen.</p>
 
