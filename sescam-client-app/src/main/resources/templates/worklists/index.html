@@ -4,28 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Daily Worklist – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        main { padding: 16px; max-width: 1200px; margin: 0 auto; }
-        form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
-        label { display: grid; gap: 4px; }
-        input, select, button { padding: 7px; border: 1px solid var(--border); border-radius: 4px; }
-        button { background: #0969da; color: white; cursor: pointer; }
-        button:disabled { background: #8c959f; cursor: not-allowed; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
-        th { background: var(--bg); }
-        .error { padding: 12px; color: var(--error); border: 1px solid var(--error); border-radius: 6px; }
-        .field-error { color: var(--error); }
         .row-action { min-width: 190px; }
         .row-action form { display: grid; gap: 6px; margin: 0; }
         .permitted { font-size: .9em; color: #57606a; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Daily Worklist (UC-AAD-04)</h1>
     <a th:href="@{/bookings}">Admissions bookings</a>

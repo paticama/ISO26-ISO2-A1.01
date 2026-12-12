@@ -16,6 +16,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -65,7 +66,13 @@ class PatientAppointmentViewControllerTest {
         mockMvc.perform(get("/appointments").header("X-Actor-Id", "PAT-1").header("X-Actor-Role", "PATIENT"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("no upcoming appointments")))
-                .andExpect(content().string(not(containsString("/follow-ups"))));
+                // only the page content: the shared side menu links every page, follow-ups included
+                .andExpect(result -> assertThat(mainOf(result.getResponse().getContentAsString()))
+                        .doesNotContain("/follow-ups"));
+    }
+
+    private static String mainOf(String html) {
+        return html.substring(html.indexOf("<main"), html.indexOf("</main>"));
     }
 
     @Test

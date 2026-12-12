@@ -48,4 +48,23 @@ class HomeControllerTest {
                 .andExpect(content().string(containsString("PHYSICIAN")))
                 .andExpect(content().string(not(containsString("id=\"no-actor\""))));
     }
+
+    @Test
+    void everyPageHasTheSharedMenuWithTheAreaOfTheRole() throws Exception {
+        MockHttpSession session = new MockHttpSession();
+        mockMvc.perform(post("/demo-actor").session(session).param("actorId", "dr-1"));
+
+        mockMvc.perform(get("/demo-actor").session(session))
+                .andExpect(content().string(containsString("href=\"/css/sescam.css\"")))
+                .andExpect(content().string(containsString("class=\"app-sidebar\"")))
+                .andExpect(content().string(containsString("class=\"nav-group mine\"")))
+                .andExpect(content().string(containsString("<small>Physician</small>")));
+    }
+
+    @Test
+    void servesTheSharedStylesheet() throws Exception {
+        mockMvc.perform(get("/css/sescam.css"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(".app-sidebar")));
+    }
 }

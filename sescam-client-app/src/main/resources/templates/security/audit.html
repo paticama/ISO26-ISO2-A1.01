@@ -4,32 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Audit and compliance – SESCAM</title>
-    <style>
-        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        header h1 { margin: 0; font-size: 1.25rem; }
-        main { padding: 16px; max-width: 1200px; margin: 0 auto; }
-        form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
-        label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
-        input { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
-        .field-error { color: var(--error); font-size: .8rem; }
-        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; font: inherit; cursor: pointer; }
-        button[type=submit] { background: #0969da; color: #fff; border-color: #0969da; }
-        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
-        .message.error { border-color: var(--error); color: var(--error); }
-        .message.empty { color: var(--muted); }
-        .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-        th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-        th { background: var(--bg); }
-        details summary { cursor: pointer; color: #0969da; }
-        .hint { color: var(--muted); font-size: .8rem; }
-    </style>
+    <link th:replace="~{fragments/layout :: styles}">
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Audit and compliance</h1>
     <span class="hint">Audit records are read only. Every search is itself recorded.</span>

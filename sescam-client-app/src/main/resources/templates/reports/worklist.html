@@ -4,24 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Diagnostic Reporting Worklist – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        header h1 { margin: 0; font-size: 1.25rem; }
-        main { padding: 16px; max-width: 960px; margin: 0 auto; }
-        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
-        th, td { padding: 10px; border-bottom: 1px solid var(--border); text-align: left; }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; border: 1px solid var(--border); }
         .badge.draft { color: var(--warn); border-color: var(--warn); }
         .badge.finalized, .badge.amended { color: var(--ok); border-color: var(--ok); }
-        .message.error { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--error); color: var(--error); }
-        .hint { color: var(--muted); font-size: .85rem; }
         a.action { color: #0969da; text-decoration: none; font-weight: 600; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Diagnostic Reporting Worklist</h1>
     <span class="hint">Executed procedures ready for DICOM image review and radiological reporting (UC-PHY-04).</span>

@@ -4,21 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Follow-up Details – SESCAM</title>
-    <style>
-        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
-        header, th { background: var(--bg); }
-        header, main { padding: 16px; }
-        main { max-width: 900px; margin: auto; }
-        .card { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 12px 0; }
-        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
-        .error { color: var(--error); border-color: var(--error); }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; }
-    </style>
+    <link th:replace="~{fragments/layout :: styles}">
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Follow-up Details</h1>
     <p><a th:href="@{/follow-ups}">Back to My Follow-ups</a></p>
