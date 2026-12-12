@@ -4,20 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>My Surveys – SESCAM</title>
-    <style>
-        :root { --border: #d0d7de; --error: #b42318; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
-        header, th { background: var(--bg); }
-        header, main { padding: 16px; }
-        main { max-width: 900px; margin: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
-        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
-        .error { color: var(--error); border-color: var(--error); }
-    </style>
+    <link th:replace="~{fragments/layout :: styles}">
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header><h1>My Surveys</h1></header>
 <main>
     <p th:if="${failure != null}" class="message error" role="alert" th:text="${failure}"></p>

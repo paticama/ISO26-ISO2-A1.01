@@ -4,31 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>User roles and access control – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        header h1 { margin: 0; font-size: 1.25rem; }
-        main { padding: 16px; max-width: 900px; margin: 0 auto; }
-        form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end; margin-bottom: 12px; }
-        label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
-        input { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
-        .field-error { color: var(--error); font-size: .8rem; }
-        .actions { display: flex; gap: 8px; flex-wrap: wrap; }
-        button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--border); background: #fff; font: inherit; cursor: pointer; }
-        button.primary { background: #0969da; color: #fff; border-color: #0969da; }
         button.confirm { background: var(--ok); color: #fff; border-color: var(--ok); }
-        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
-        .message.error { border-color: var(--error); color: var(--error); }
-        .message.warn { border-color: var(--warn); color: var(--warn); }
-        .message.ok { border-color: var(--ok); color: var(--ok); }
         .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0; margin: 4px 0; list-style: none; }
         .chips li { padding: 2px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); font-size: .85rem; }
-        .hint { color: var(--muted); font-size: .8rem; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>User roles and access control</h1>
     <span class="hint">Every role change is attributed to you and recorded for audit.</span>

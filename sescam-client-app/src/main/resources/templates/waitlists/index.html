@@ -4,31 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Waitlist and Priority – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --error: #b42318; --ok: #1a7f37; --bg: #f6f8fa; --warn: #9a6700; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        main { padding: 16px; max-width: 1300px; margin: 0 auto; }
-        form { margin: 0; }
         .filter { display: flex; align-items: end; gap: 12px; margin: 16px 0; }
-        label { display: grid; gap: 4px; }
-        input, select, button { padding: 6px; border: 1px solid var(--border); border-radius: 4px; }
-        button { background: #0969da; color: white; cursor: pointer; }
-        button.secondary { background: #57606a; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 8px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
-        th { background: var(--bg); }
-        .error { padding: 12px; color: var(--error); border: 1px solid var(--error); border-radius: 6px; margin: 8px 0; }
-        .ok { padding: 12px; color: var(--ok); border: 1px solid var(--ok); border-radius: 6px; margin: 8px 0; }
         .incomplete { background: #fff8c5; }
         .tag { font-size: .85em; color: var(--warn); font-weight: 600; }
-        .actions { display: grid; gap: 8px; min-width: 230px; }
-        .actions form { display: grid; gap: 4px; }
         .history { font-size: .85em; color: #57606a; margin: 4px 0 0; padding-left: 16px; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Waitlist and Priority (UC-AAD-03)</h1>
     <a th:href="@{/bookings}">Admissions bookings (UC-AAD-05)</a> ·
