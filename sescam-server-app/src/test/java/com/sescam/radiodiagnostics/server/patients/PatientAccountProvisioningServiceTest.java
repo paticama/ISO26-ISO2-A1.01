@@ -8,9 +8,9 @@ import com.sescam.radiodiagnostics.common.patients.PatientService;
 import com.sescam.radiodiagnostics.common.patients.UpdatePatientRequestDTO;
 import com.sescam.radiodiagnostics.security.internal.StandardRoleCatalog;
 
-import es.uclm.esi.sescam.security.internal.InMemoryRoleRepository;
-import es.uclm.esi.sescam.security.internal.InMemoryUserRepository;
-import es.uclm.esi.sescam.security.internal.Role;
+import com.sescam.radiodiagnostics.security.internal.InMemoryRoleRepository;
+import com.sescam.radiodiagnostics.security.internal.InMemoryUserRepository;
+import com.sescam.radiodiagnostics.security.internal.Role;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

@@ -4,10 +4,10 @@ import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.security.internal.StandardRoleCatalog;
 import com.sescam.radiodiagnostics.security.service.RoleBasedAccessControlService;
 
-import es.uclm.esi.sescam.security.internal.InMemoryRoleRepository;
-import es.uclm.esi.sescam.security.internal.InMemoryUserRepository;
-import es.uclm.esi.sescam.security.internal.RoleRepository;
-import es.uclm.esi.sescam.security.internal.UserRepository;
+import com.sescam.radiodiagnostics.security.internal.InMemoryRoleRepository;
+import com.sescam.radiodiagnostics.security.internal.InMemoryUserRepository;
+import com.sescam.radiodiagnostics.security.internal.RoleRepository;
+import com.sescam.radiodiagnostics.security.internal.UserRepository;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

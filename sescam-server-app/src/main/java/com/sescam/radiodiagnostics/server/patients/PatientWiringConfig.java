@@ -8,8 +8,8 @@ import com.sescam.radiodiagnostics.patients.ehr.NoOpEhrGateway;
 import com.sescam.radiodiagnostics.patients.repository.InMemoryPatientRepository;
 import com.sescam.radiodiagnostics.patients.repository.PatientRepository;
 import com.sescam.radiodiagnostics.patients.service.PatientServiceImpl;
-import es.uclm.esi.sescam.security.internal.RoleRepository;
-import es.uclm.esi.sescam.security.internal.UserRepository;
+import com.sescam.radiodiagnostics.security.internal.RoleRepository;
+import com.sescam.radiodiagnostics.security.internal.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
