@@ -17,6 +17,8 @@ After a fresh clone, `make server` and `make client` fail until `make build` has
 
 After `make run`, open http://localhost:8081/ to see the start page with a link to every use case. You can change the demo user there.
 
+How to use the application, page by page and for each kind of user: [User manual](docs/user-manual/README.md).
+
 Without make, the same steps in two terminals:
 
 ```
