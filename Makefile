@@ -5,8 +5,6 @@
 MVN ?= mvn
 # Lets Mockito run on JDKs newer than 21; harmless on JDK 21.
 TEST_FLAGS ?= -Dnet.bytebuddy.experimental=true
-# server-app has two main classes (see #258); this is the one that wires all modules.
-SERVER_MAIN ?= com.sescam.radiodiagnostics.server.SescamServerApplication
 BOOT_PLUGIN ?= org.springframework.boot:spring-boot-maven-plugin:3.4.0
 
 .DEFAULT_GOAL := help
@@ -22,7 +20,7 @@ test: ## Clean build with all tests and JaCoCo coverage
 	$(MVN) clean verify $(TEST_FLAGS)
 
 server: ## Start the server (REST API) on http://localhost:8080 (run "make build" first)
-	cd sescam-server-app && $(MVN) $(BOOT_PLUGIN):run -Dspring-boot.run.main-class=$(SERVER_MAIN)
+	cd sescam-server-app && $(MVN) $(BOOT_PLUGIN):run
 
 client: ## Start the web client on http://localhost:8081/demo-actor (run "make build" first)
 	cd sescam-client-app && $(MVN) $(BOOT_PLUGIN):run

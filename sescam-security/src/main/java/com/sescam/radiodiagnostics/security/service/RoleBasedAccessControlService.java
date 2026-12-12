@@ -4,8 +4,8 @@ import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.Permission;
 import com.sescam.radiodiagnostics.common.security.StandardRoles;
 
-import es.uclm.esi.sescam.security.internal.User;
-import es.uclm.esi.sescam.security.internal.UserRepository;
+import com.sescam.radiodiagnostics.security.internal.User;
+import com.sescam.radiodiagnostics.security.internal.UserRepository;
 
 import java.util.Objects;
 
@@ -31,8 +31,8 @@ public class RoleBasedAccessControlService implements AccessControlService {
             return false;
         }
         String claimed = StandardRoles.normalize(role);
-        es.uclm.esi.sescam.security.internal.Permission wanted =
-                new es.uclm.esi.sescam.security.internal.Permission(permission.name());
+        com.sescam.radiodiagnostics.security.internal.Permission wanted =
+                new com.sescam.radiodiagnostics.security.internal.Permission(permission.name());
         return users.findById(actorId)
                 .filter(user -> ACTIVE.equals(user.accountStatus()))
                 .map(User::roles)
