@@ -3,10 +3,11 @@ skinparam backgroundColor #FFFFFF
 skinparam shadowing false
 skinparam roundcorner 8
 skinparam classAttributeIconSize 0
+allowmixing
 
 title UC-PAT-06: Complete Satisfaction Survey\nAnalysis Class Diagram (C8 sescam-communication v1.2.0)
 
-actor Patient as Pat
+actor "Patient" as Pat
 actor "Admissions Staff / System Administrator" as Staff
 
 package "Boundary" {
