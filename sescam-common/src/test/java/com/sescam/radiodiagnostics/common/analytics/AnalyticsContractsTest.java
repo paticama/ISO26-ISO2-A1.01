@@ -51,9 +51,9 @@ class AnalyticsContractsTest {
 
     @Test
     void accessControlAllowsAdmissionsAndRefusesSystemAdministrator() {
-        AccessControlService ac = (actorId, role) -> false;
+        AccessControlService ac = AccessControlService.standardRolesOnly();
         assertThat(ac.canGenerateOperationalReports("adm-1", "ADMISSIONS_STAFF")).isTrue();
-        assertThat(ac.canGenerateOperationalReports("adm-2", "RECEPTIONIST")).isTrue();
+        assertThat(ac.canGenerateOperationalReports("adm-2", "RECEPTIONIST")).isFalse(); // not a standard role (ADR-020)
         assertThat(ac.canGenerateOperationalReports("admin-1", "SYSTEM_ADMINISTRATOR")).isFalse();
         assertThat(ac.canGenerateOperationalReports("dr-1", "PHYSICIAN")).isFalse();
         assertThat(ac.canGenerateOperationalReports("", "ADMISSIONS_STAFF")).isFalse();

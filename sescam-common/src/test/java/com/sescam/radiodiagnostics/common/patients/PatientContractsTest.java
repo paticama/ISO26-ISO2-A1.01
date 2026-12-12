@@ -70,12 +70,12 @@ class PatientContractsTest {
     @Test
     @DisplayName("AccessControlService default canManagePatients allows administrative and admissions roles")
     void accessControlDefault() {
-        AccessControlService ac = (actorId, role) -> false;
+        AccessControlService ac = AccessControlService.standardRolesOnly();
 
-        assertThat(ac.canManagePatients("u1", "ADMINISTRATIVE_STAFF")).isTrue();
+        assertThat(ac.canManagePatients("u1", "ADMINISTRATIVE_STAFF")).isFalse(); // exact role names only (#184)
         assertThat(ac.canManagePatients("u2", "ADMISSIONS_STAFF")).isTrue();
-        assertThat(ac.canManagePatients("u3", "RECEPTIONIST")).isTrue();
-        assertThat(ac.canManagePatients("u4", "ADMINISTRATOR")).isTrue();
+        assertThat(ac.canManagePatients("u3", "RECEPTIONIST")).isFalse();
+        assertThat(ac.canManagePatients("u4", "ADMINISTRATOR")).isFalse(); // UC-AAD-01 is Admissions Staff
         assertThat(ac.canManagePatients("u5", "PHYSICIAN")).isFalse();
         assertThat(ac.canManagePatients("u6", "PATIENT")).isFalse();
         assertThat(ac.canManagePatients("u7", null)).isFalse();

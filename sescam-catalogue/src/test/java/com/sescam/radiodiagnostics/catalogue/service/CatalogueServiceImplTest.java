@@ -1,7 +1,7 @@
 package com.sescam.radiodiagnostics.catalogue.service;
 
 import com.sescam.radiodiagnostics.catalogue.domain.ConfigurationParameter;
-import com.sescam.radiodiagnostics.catalogue.internal.DefaultAccessControlService;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.catalogue.internal.NoOpAuditService;
 import com.sescam.radiodiagnostics.catalogue.repository.ConfigurationParameterRepository;
 import com.sescam.radiodiagnostics.catalogue.repository.InMemoryConfigurationParameterRepository;
@@ -17,7 +17,6 @@ import com.sescam.radiodiagnostics.common.catalogue.UnauthorizedConfigurationAcc
 import com.sescam.radiodiagnostics.common.catalogue.UpdateParameterRequestDTO;
 import com.sescam.radiodiagnostics.common.catalogue.UpdateParameterResponseDTO;
 import com.sescam.radiodiagnostics.common.catalogue.ValidationResultDTO;
-import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditEventDTO;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,14 +41,14 @@ class CatalogueServiceImplTest {
     private static final Instant FIXED_TIME = Instant.parse("2026-11-20T19:00:00Z");
 
     private InMemoryConfigurationParameterRepository repository;
-    private DefaultAccessControlService accessControlService;
+    private AccessControlService accessControlService;
     private NoOpAuditService auditService;
     private CatalogueServiceImpl service;
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryConfigurationParameterRepository();
-        accessControlService = new DefaultAccessControlService();
+        accessControlService = AccessControlService.standardRolesOnly();
         auditService = new NoOpAuditService();
         Clock fixedClock = Clock.fixed(FIXED_TIME, ZoneOffset.UTC);
         service = new CatalogueServiceImpl(repository, accessControlService, auditService, fixedClock);
@@ -133,7 +132,7 @@ class CatalogueServiceImplTest {
         assertFalse(accessControlService.canManageConfiguration("", "ADMINISTRATOR"));
         assertFalse(accessControlService.canManageConfiguration("admin", ""));
         assertTrue(accessControlService.canManageConfiguration("admin", "system_administrator"));
-        assertTrue(accessControlService.canManageConfiguration("admin", "ADMIN"));
+        assertFalse(accessControlService.canManageConfiguration("admin", "ADMIN")); // exact role names only (#184)
 
         // Value unchanged and no audit recorded
         assertEquals("4", repository.findByKey("triage.urgent.sla.hours").orElseThrow().getCurrentValue());

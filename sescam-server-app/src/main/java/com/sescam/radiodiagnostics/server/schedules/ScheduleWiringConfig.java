@@ -5,7 +5,7 @@ import com.sescam.radiodiagnostics.common.schedules.ScheduleEventPublisher;
 import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.schedules.internal.NoOpScheduleEventPublisher;
-import com.sescam.radiodiagnostics.schedules.internal.ScheduleAccessPolicy;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.schedules.internal.ScheduleRules;
 import com.sescam.radiodiagnostics.schedules.repository.InMemoryScheduleRepository;
 import com.sescam.radiodiagnostics.schedules.repository.ScheduleRepository;
@@ -39,10 +39,11 @@ public class ScheduleWiringConfig {
     @Bean
     public ScheduleService scheduleService(ScheduleRepository scheduleRepository,
                                            PolicyService policyService,
+                                           AccessControlService accessControlService,
                                            AuditService auditService,
                                            ScheduleEventPublisher scheduleEventPublisher,
                                            @Value("${sescam.schedules.zone:Europe/Madrid}") String zone) {
         return new ScheduleServiceImpl(scheduleRepository, new ScheduleRules(policyService),
-                new ScheduleAccessPolicy(), auditService, scheduleEventPublisher, Clock.system(ZoneId.of(zone)));
+                accessControlService, auditService, scheduleEventPublisher, Clock.system(ZoneId.of(zone)));
     }
 }

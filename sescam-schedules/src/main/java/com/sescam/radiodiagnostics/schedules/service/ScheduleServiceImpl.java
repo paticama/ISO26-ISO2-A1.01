@@ -25,7 +25,7 @@ import com.sescam.radiodiagnostics.common.security.AuditEventDTO;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.schedules.domain.Schedule;
 import com.sescam.radiodiagnostics.schedules.domain.Slot;
-import com.sescam.radiodiagnostics.schedules.internal.ScheduleAccessPolicy;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.schedules.internal.ScheduleRules;
 import com.sescam.radiodiagnostics.schedules.repository.ScheduleRepository;
 
@@ -49,16 +49,16 @@ public class ScheduleServiceImpl implements ScheduleService {
 
     private final ScheduleRepository repository;
     private final ScheduleRules rules;
-    private final ScheduleAccessPolicy accessPolicy;
+    private final AccessControlService accessControl;
     private final AuditService auditService;
     private final ScheduleEventPublisher eventPublisher;
     private final Clock clock;
 
-    public ScheduleServiceImpl(ScheduleRepository repository, ScheduleRules rules, ScheduleAccessPolicy accessPolicy,
+    public ScheduleServiceImpl(ScheduleRepository repository, ScheduleRules rules, AccessControlService accessControl,
                                AuditService auditService, ScheduleEventPublisher eventPublisher, Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository must not be null");
         this.rules = Objects.requireNonNull(rules, "rules must not be null");
-        this.accessPolicy = Objects.requireNonNull(accessPolicy, "accessPolicy must not be null");
+        this.accessControl = Objects.requireNonNull(accessControl, "accessControl must not be null");
         this.auditService = Objects.requireNonNull(auditService, "auditService must not be null");
         this.eventPublisher = Objects.requireNonNull(eventPublisher, "eventPublisher must not be null");
         this.clock = Objects.requireNonNull(clock, "clock must not be null");
@@ -231,13 +231,13 @@ public class ScheduleServiceImpl implements ScheduleService {
     // --- Helpers -------------------------------------------------------------------------------------------
 
     private void checkView(String actorId, String actorRole, String operation) {
-        if (!accessPolicy.canViewSchedules(actorId, actorRole)) {
+        if (!accessControl.canViewSchedules(actorId, actorRole)) {
             denied(actorId, actorRole, operation, "consult schedules");
         }
     }
 
     private void checkOperate(String actorId, String actorRole, ScheduleOperation operation, String target) {
-        if (!accessPolicy.canOperateSchedules(actorId, actorRole)) {
+        if (!accessControl.canOperateSchedules(actorId, actorRole)) {
             denied(actorId, actorRole, operation.name() + " " + target, operation.name().toLowerCase(Locale.ROOT)
                     + " schedules (reserved to Admissions Staff)");
         }

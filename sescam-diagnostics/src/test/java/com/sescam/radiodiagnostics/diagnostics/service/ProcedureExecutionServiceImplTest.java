@@ -53,7 +53,7 @@ class ProcedureExecutionServiceImplTest {
             IncidentSeverity.SEVERE, "Anaphylactoid reaction after contrast", "Adrenaline 0.5 mg IM",
             Instant.parse("2026-11-24T09:20:00Z"));
 
-    private final AccessControlService accessControl = (actorId, role) -> false;
+    private final AccessControlService accessControl = AccessControlService.standardRolesOnly();
     private ExecutionRepository repository;
     private ScheduledProcedureGateway gateway;
     private AuditService auditService;

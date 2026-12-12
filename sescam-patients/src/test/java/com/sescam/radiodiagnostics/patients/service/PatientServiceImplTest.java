@@ -44,12 +44,12 @@ class PatientServiceImplTest {
     private Clock fixedClock;
 
     private static final String ADMIN_STAFF_ID = "adm-user-1";
-    private static final String ADMIN_STAFF_ROLE = "ADMINISTRATIVE_STAFF";
+    private static final String ADMIN_STAFF_ROLE = "ADMISSIONS_STAFF";
 
     @BeforeEach
     void setUp() {
         repository = new InMemoryPatientRepository();
-        accessControlService = (actorId, role) -> role != null && (role.contains("ADMIN") || role.contains("ADMISSION"));
+        accessControlService = AccessControlService.standardRolesOnly();
         auditService = new RecordingAuditService();
         ehrGateway = new NoOpEhrGateway();
         fixedClock = Clock.fixed(Instant.parse("2026-11-23T10:00:00Z"), ZoneId.of("UTC"));

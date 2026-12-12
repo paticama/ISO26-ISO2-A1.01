@@ -12,7 +12,7 @@ import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.common.security.InvalidAuditQueryException;
 import com.sescam.radiodiagnostics.common.security.UnauthorizedAuditAccessException;
 import com.sescam.radiodiagnostics.security.domain.AuditEvent;
-import com.sescam.radiodiagnostics.security.internal.AuditAccessPolicy;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.security.repository.AuditEventRepository;
 
 import java.time.Clock;
@@ -40,22 +40,22 @@ public class AuditQueryServiceImpl implements AuditQueryService {
 
     private final AuditEventRepository repository;
     private final AuditService auditService;
-    private final AuditAccessPolicy accessPolicy;
+    private final AccessControlService accessControl;
     private final Clock clock;
     private final Duration maxRange;
     private final int maxResults;
 
     public AuditQueryServiceImpl(AuditEventRepository repository, AuditService auditService,
-                                 AuditAccessPolicy accessPolicy, Clock clock) {
-        this(repository, auditService, accessPolicy, clock, DEFAULT_MAX_RANGE, DEFAULT_MAX_RESULTS);
+                                 AccessControlService accessControl, Clock clock) {
+        this(repository, auditService, accessControl, clock, DEFAULT_MAX_RANGE, DEFAULT_MAX_RESULTS);
     }
 
     public AuditQueryServiceImpl(AuditEventRepository repository, AuditService auditService,
-                                 AuditAccessPolicy accessPolicy, Clock clock,
+                                 AccessControlService accessControl, Clock clock,
                                  Duration maxRange, int maxResults) {
         this.repository = Objects.requireNonNull(repository);
         this.auditService = Objects.requireNonNull(auditService);
-        this.accessPolicy = Objects.requireNonNull(accessPolicy);
+        this.accessControl = Objects.requireNonNull(accessControl);
         this.clock = Objects.requireNonNull(clock);
         this.maxRange = Objects.requireNonNull(maxRange);
         this.maxResults = maxResults;
@@ -102,7 +102,7 @@ public class AuditQueryServiceImpl implements AuditQueryService {
     }
 
     private void checkAccess(AuditSearchCriteriaDTO criteria, String requesterId, String requesterRole) {
-        if (!accessPolicy.canViewAuditRecords(requesterId, requesterRole)) {
+        if (!accessControl.canViewAuditRecords(requesterId, requesterRole)) {
             String actor = requesterId == null || requesterId.isBlank() ? "anonymous" : requesterId;
             auditService.recordEvent(new AuditEventDTO(ACTION_ACCESS_DENIED, actor, "audit-trail", null, null,
                     "role=" + requesterRole + "; " + describe(criteria), clock.instant()));

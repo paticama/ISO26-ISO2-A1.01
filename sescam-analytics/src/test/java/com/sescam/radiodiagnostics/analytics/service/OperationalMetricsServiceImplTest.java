@@ -68,7 +68,7 @@ class OperationalMetricsServiceImplTest {
         capacity = mock(OperationalDataGateway.class);
         audit = mock(AuditService.class);
         exporter = spy(new OrderMetricsExporter(Clock.fixed(NOW, ZoneOffset.UTC)));
-        AccessControlService access = (actorId, role) -> false; // default canOrderProcedures: role PHYSICIAN
+        AccessControlService access = AccessControlService.standardRolesOnly(); // default canOrderProcedures: role PHYSICIAN
         service = new OperationalMetricsServiceImpl(orderData, capacity, access, audit, new MetricsFilterRules(),
                 new OrderMetricsCalculator(), exporter, Clock.fixed(NOW, ZoneOffset.UTC));
 
@@ -253,7 +253,7 @@ class OperationalMetricsServiceImplTest {
 
     @Test
     void requiresItsCollaborators() {
-        AccessControlService access = (a, r) -> false;
+        AccessControlService access = AccessControlService.standardRolesOnly();
         assertThatThrownBy(() -> new OperationalMetricsServiceImpl(null, capacity, access, audit))
                 .isInstanceOf(NullPointerException.class);
         assertThat(new OperationalMetricsServiceImpl(orderData, capacity, access, audit)).isNotNull();

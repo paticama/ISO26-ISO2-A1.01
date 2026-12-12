@@ -188,7 +188,8 @@ class WaitlistViewControllerTest {
     @Test
     void clientRoleCheckMirrorsTheServer() {
         assertTrue(WaitlistViewController.canManageWaitlist("a", "ADMISSIONS_STAFF"));
-        assertTrue(WaitlistViewController.canManageWaitlist("a", "receptionist"));
+        assertTrue(WaitlistViewController.canManageWaitlist("a", "admissions_staff"));
+        assertFalse(WaitlistViewController.canManageWaitlist("a", "receptionist")); // not a standard role (ADR-020)
         assertFalse(WaitlistViewController.canManageWaitlist("a", "PHYSICIAN"));
         assertFalse(WaitlistViewController.canManageWaitlist("a", "SYSTEM_ADMINISTRATOR"));
         assertFalse(WaitlistViewController.canManageWaitlist(" ", "ADMISSIONS_STAFF"));

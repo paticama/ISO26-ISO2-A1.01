@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PatientRestControllerTest {
 
     private static final String ADM_ID = "admin-staff-1";
-    private static final String ADM_ROLE = "ADMINISTRATIVE_STAFF";
+    private static final String ADM_ROLE = "ADMISSIONS_STAFF";
 
     private static final String CREATE_JSON = """
             {

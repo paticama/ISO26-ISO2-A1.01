@@ -1,6 +1,7 @@
 package com.sescam.radiodiagnostics.common.integration;
 
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
+import com.sescam.radiodiagnostics.common.security.Permission;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -66,11 +67,12 @@ class IntegrationContractsTest {
     }
 
     @Test
-    @DisplayName("canManageIntegrations falls back to canManageConfiguration until C1 defines its own permission")
+    @DisplayName("canManageIntegrations asks C1 for the MANAGE_INTEGRATIONS permission (ADR-020)")
     void accessControlDefaultMethod() {
-        AccessControlService onlyConfig = (actorId, role) -> "ADMIN".equals(role);
+        AccessControlService onlyIntegrations = (actorId, role, permission) -> permission == Permission.MANAGE_INTEGRATIONS;
 
-        assertThat(onlyConfig.canManageIntegrations("a", "ADMIN")).isTrue();
-        assertThat(onlyConfig.canManageIntegrations("a", "PATIENT")).isFalse();
+        assertThat(onlyIntegrations.canManageIntegrations("a", "ADMINISTRATOR")).isTrue();
+        assertThat(onlyIntegrations.canManageConfiguration("a", "ADMINISTRATOR")).isFalse();
+        assertThat(AccessControlService.standardRolesOnly().canManageIntegrations("a", "PATIENT")).isFalse();
     }
 }

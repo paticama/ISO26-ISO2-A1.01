@@ -8,7 +8,7 @@ import java.util.NoSuchElementException;
 import java.util.Objects;
 import java.util.Set;
 
-import es.uclm.esi.sescam.security.api.AccessControlService;
+import es.uclm.esi.sescam.security.api.RoleAdministrationService;
 import es.uclm.esi.sescam.security.api.AccessDeniedException;
 import es.uclm.esi.sescam.security.api.AuditEventDTO;
 import es.uclm.esi.sescam.security.api.AuditService;
@@ -24,7 +24,7 @@ import es.uclm.esi.sescam.security.api.RoleDTO;
  * <p>Sensitive assignments (A4) are never saved: the applicable safeguards are not defined yet, so
  * the service fails closed and answers {@code SAFEGUARD_REQUIRED}.
  */
-public class AccessControlServiceImpl implements AccessControlService {
+public class RoleAdministrationServiceImpl implements RoleAdministrationService {
 
     private final UserRepository users;
     private final RoleRepository roles;
@@ -32,12 +32,12 @@ public class AccessControlServiceImpl implements AccessControlService {
     private final SensitiveAssignmentPolicy policy;
     private final Clock clock;
 
-    public AccessControlServiceImpl(UserRepository users, RoleRepository roles, AuditService audit,
+    public RoleAdministrationServiceImpl(UserRepository users, RoleRepository roles, AuditService audit,
                                     SensitiveAssignmentPolicy policy) {
         this(users, roles, audit, policy, Clock.systemUTC());
     }
 
-    public AccessControlServiceImpl(UserRepository users, RoleRepository roles, AuditService audit,
+    public RoleAdministrationServiceImpl(UserRepository users, RoleRepository roles, AuditService audit,
                                     SensitiveAssignmentPolicy policy, Clock clock) {
         this.users = Objects.requireNonNull(users);
         this.roles = Objects.requireNonNull(roles);

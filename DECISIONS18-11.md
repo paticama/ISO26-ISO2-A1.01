@@ -137,7 +137,7 @@ Each week follows a fixed cadence (planning and analysis at the weekend, design 
 2. **Reports.** System activity, access denials and failed operations, grouped by day, module or action, with an optional module filter (FR-ADM-22 to FR-ADM-26). Export as CSV or JSON, with counts only.
 3. **Limits.** At most 31 days per report (the audit search limit of UC-ADM-03). When a period hits the limit of 500 results, it is read day by day; a day with more than 500 events is reported as not read and the report is marked `INCOMPLETE` instead of failing.
 4. **Exporter.** ADM-05 has its own exporter, because `ReportExporterGateway` of UC-AAD-06 takes an `OperationalReportDTO`. Both may share a generic exporter later (C10 owner).
-5. **Access.** Only administrator roles (`SYSTEM_ADMINISTRATOR`, `ADMINISTRATOR`, `ADMIN`), compared as the whole name, trimmed and ignoring case, through `AccessControlService.canViewUsageStatistics` (approved by the C1 owner). Compliance reviewers can search the audit trail but not these statistics.
+5. **Access.** [`ADMIN` alias DEPRECATED by ADR-021] Only administrator roles (`SYSTEM_ADMINISTRATOR`, `ADMINISTRATOR`, `ADMIN`), compared as the whole name, trimmed and ignoring case, through `AccessControlService.canViewUsageStatistics` (approved by the C1 owner). Compliance reviewers can search the audit trail but not these statistics.
 
 **Rationale:** It reuses a complete, already audited data source without touching other modules in the last iteration before the feature freeze (ADR-018).
 
@@ -146,6 +146,27 @@ Each week follows a fixed cadence (planning and analysis at the weekend, design 
 - Each audit search is itself audited by C1 (`AUDIT_RECORDS_QUERIED`), so one report may add up to 31 such entries, which appear as SECURITY activity in later reports.
 - Days with more than 500 events are not counted. If more volume is needed, C1 can offer an aggregate count method (C1 owner's decision; `AuditQueryService` stays unchanged in Iteration 4). Only `AuditTrailUsageEventSource` would change.
 - UC-PHY-06 (`sescam-analytics` 1.2.0) builds on this version and keeps its own exporter for order metrics.
+
+## ADR-021: C1 decides every role check
+
+> **Status: PROPOSED** (pending team approval). Fixes #181, #182 and #184. Supersedes point 5 of ADR-020 (the `ADMIN` alias).
+
+**Decision:**
+
+1. **C1 decides.** `AccessControlService` (common) has one method, `isPermitted(actorId, role, permission)`. The server bean is `RoleBasedAccessControlService` (C1): the actor must be an `ACTIVE` user of C1 and must hold the role it claims, and that role must have the permission. The `X-Actor-Role` header is only the role the actor *claims*; it is no longer trusted (#181).
+2. **One list of roles and permissions.** `StandardRoles` and `Permission` (common) list the roles (`PATIENT`, `ADMISSIONS_STAFF`, `PHYSICIAN`, `RADIOLOGIST`, `RADIOLOGY_TECHNICIAN`, `MEDICAL_STAFF`, `ADMINISTRATOR`, `SYSTEM_ADMINISTRATOR`, `COMPLIANCE_REVIEWER`, `SYSTEM`) and what each may do. Roles are compared as the whole name, trimmed and ignoring case. Aliases (`ADMIN`, `RECEPTIONIST`, `ADMINISTRATIVE_STAFF`) and substring checks are gone (#184).
+3. **No second policy.** The C2 `DefaultAccessControlService`, the C3 `ScheduleAccessPolicy` and the C1 `AuditAccessPolicy` are removed. The UC-ADM-02 interface `es.uclm...AccessControlService` is renamed `RoleAdministrationService`, so there is only one `AccessControlService` (#182).
+4. **Accounts until SSO.** Staff accounts come from `sescam.security.users` (`id:ROLE|ROLE, ...`) in `application.properties`. The server's own module-to-module calls use fixed service accounts (`admissions-system`, `orders-system`, `communication-system`). A patient registered in UC-AAD-01 gets a `PATIENT` account at once. UC-ADM-02 changes roles on the same users.
+5. **Service signatures do not change.** Modules keep calling `canXxx(actorId, role)`. Module unit tests use `AccessControlService.standardRolesOnly()` (role table only, no users).
+
+**Rationale:** The issues found in the It4 audit: any client could claim any role, three modules had their own rules, and `contains("ADMIN")`-style checks let wrong roles in. One table in common plus one check in C1 fixes all three without changing the services.
+
+**Consequences:**
+
+- The actor id is still not authenticated: a client can claim another user's id. That needs login (SSO), which is out of scope.
+- The client must send real demo users (#188). The demo users in `sescam.client.demo-actors` must match `sescam.security.users`.
+- Users and roles are kept in memory until the database decision; role changes are lost on restart.
+- Module versions: `sescam-common` (next release), `sescam-security` 1.2.0, `sescam-catalogue` 1.1.0, `sescam-schedules` 1.1.0.
 
 ## Still open (analysis workshop)
 1. ~~Incidents: one entity shared by PAT-05 and PHY-05, or two entities whose categories live in catalogue.~~ **Decided: ADR-019** (two entities, own categories).

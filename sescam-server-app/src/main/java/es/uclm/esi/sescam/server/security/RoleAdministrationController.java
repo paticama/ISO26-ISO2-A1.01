@@ -14,28 +14,28 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import es.uclm.esi.sescam.security.api.AccessControlService;
+import es.uclm.esi.sescam.security.api.RoleAdministrationService;
 import es.uclm.esi.sescam.security.api.AccessDeniedException;
 import es.uclm.esi.sescam.security.api.RoleAssignmentDTO;
 import es.uclm.esi.sescam.security.api.RoleChangeRequestDTO;
 import es.uclm.esi.sescam.security.api.RoleChangeResultDTO;
 
-/** REST API of UC-ADM-02. Talks only to {@link AccessControlService}, never to its implementation. */
+/** REST API of UC-ADM-02. Talks only to {@link RoleAdministrationService}, never to its implementation. */
 @RestController
 @RequestMapping("/api/security")
 public class RoleAdministrationController {
 
-    private final AccessControlService accessControlService;
+    private final RoleAdministrationService roleAdministrationService;
 
-    public RoleAdministrationController(AccessControlService accessControlService) {
-        this.accessControlService = accessControlService;
+    public RoleAdministrationController(RoleAdministrationService roleAdministrationService) {
+        this.roleAdministrationService = roleAdministrationService;
     }
 
     /** Steps 1-2: current role assignments and account status of a user. */
     @GetMapping("/users/{userId}/roles")
     public RoleAssignmentDTO getRoleAssignments(@PathVariable("userId") String userId,
                                                 @RequestParam("administratorId") String administratorId) {
-        return accessControlService.getRoleAssignments(administratorId, userId);
+        return roleAdministrationService.getRoleAssignments(administratorId, userId);
     }
 
     /** Steps 3-4: validate a role change without saving it. */
@@ -45,7 +45,7 @@ public class RoleAdministrationController {
         if (!userId.equals(request.targetUserId())) {
             return pathMismatch();
         }
-        return respond(accessControlService.validateRoleChange(request));
+        return respond(roleAdministrationService.validateRoleChange(request));
     }
 
     /** Steps 5-6: save the confirmed role change. */
@@ -55,7 +55,7 @@ public class RoleAdministrationController {
         if (!userId.equals(request.targetUserId())) {
             return pathMismatch();
         }
-        return respond(accessControlService.confirmRoleChange(request));
+        return respond(roleAdministrationService.confirmRoleChange(request));
     }
 
     private static ResponseEntity<?> pathMismatch() {

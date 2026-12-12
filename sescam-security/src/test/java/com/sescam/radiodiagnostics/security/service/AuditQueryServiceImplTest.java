@@ -10,7 +10,7 @@ import com.sescam.radiodiagnostics.common.security.AuditSearchResultDTO;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.common.security.InvalidAuditQueryException;
 import com.sescam.radiodiagnostics.common.security.UnauthorizedAuditAccessException;
-import com.sescam.radiodiagnostics.security.internal.AuditAccessPolicy;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.security.repository.AuditEventRepository;
 import com.sescam.radiodiagnostics.security.repository.InMemoryAuditEventRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,7 +47,7 @@ class AuditQueryServiceImplTest {
     void setUp() {
         repository = new InMemoryAuditEventRepository();
         auditService = new AuditServiceImpl(repository, clock);
-        queryService = new AuditQueryServiceImpl(repository, auditService, new AuditAccessPolicy(), clock);
+        queryService = new AuditQueryServiceImpl(repository, auditService, AccessControlService.standardRolesOnly(), clock);
 
         // Recorded out of order on purpose, to check that results come back time-ordered.
         record("CONFIGURATION_PARAMETER_UPDATED", "admin-1", "booking.cancellation.min.hours",
@@ -94,7 +94,7 @@ class AuditQueryServiceImplTest {
                     .containsExactly("patient-43", "patient-42");
 
             AuditSearchResultDTO byTarget = queryService.searchEvents(
-                    new AuditSearchCriteriaDTO(DAY_START, NOW, null, null, "user-9"), "admin-1", "ADMIN");
+                    new AuditSearchCriteriaDTO(DAY_START, NOW, null, null, "user-9"), "admin-1", "ADMINISTRATOR");
             assertThat(byTarget.events()).singleElement()
                     .extracting(AuditRecordDTO::action).isEqualTo("ROLE_ASSIGNMENT_CHANGED");
         }
@@ -139,7 +139,7 @@ class AuditQueryServiceImplTest {
             AuditEventRepository broken = mock(AuditEventRepository.class);
             when(broken.findMatching(any())).thenThrow(new IllegalStateException("store down"));
             AuditQueryServiceImpl failing =
-                    new AuditQueryServiceImpl(broken, auditService, new AuditAccessPolicy(), clock);
+                    new AuditQueryServiceImpl(broken, auditService, AccessControlService.standardRolesOnly(), clock);
             assertThatThrownBy(() -> failing.searchEvents(today(), "admin-1", "ADMINISTRATOR"))
                     .isInstanceOf(AuditQueryFailedException.class)
                     .hasCauseInstanceOf(IllegalStateException.class);
@@ -217,7 +217,7 @@ class AuditQueryServiceImplTest {
         @DisplayName("A3: too many matches asks the actor to refine the search")
         void tooManyMatches() {
             AuditQueryServiceImpl strict = new AuditQueryServiceImpl(repository, auditService,
-                    new AuditAccessPolicy(), clock, Duration.ofDays(31), 2);
+                    AccessControlService.standardRolesOnly(), clock, Duration.ofDays(31), 2);
 
             assertThatThrownBy(() -> strict.searchEvents(today(), "admin-1", "ADMINISTRATOR"))
                     .isInstanceOfSatisfying(AuditQueryTooBroadException.class, ex -> {
@@ -232,7 +232,7 @@ class AuditQueryServiceImplTest {
             AuditService failingAudit = mock(AuditService.class);
             doThrow(new IllegalStateException("audit down")).when(failingAudit).recordEvent(any());
             AuditQueryServiceImpl service =
-                    new AuditQueryServiceImpl(repository, failingAudit, new AuditAccessPolicy(), clock);
+                    new AuditQueryServiceImpl(repository, failingAudit, AccessControlService.standardRolesOnly(), clock);
 
             assertThatThrownBy(() -> service.searchEvents(today(), "admin-1", "ADMINISTRATOR"))
                     .isInstanceOf(AuditQueryFailedException.class);
@@ -262,7 +262,7 @@ class AuditQueryServiceImplTest {
         void searchIsAudited() {
             AuditService spyAudit = mock(AuditService.class);
             AuditQueryServiceImpl service =
-                    new AuditQueryServiceImpl(repository, spyAudit, new AuditAccessPolicy(), clock);
+                    new AuditQueryServiceImpl(repository, spyAudit, AccessControlService.standardRolesOnly(), clock);
 
             service.searchEvents(today(), "admin-1", "ADMINISTRATOR");
 

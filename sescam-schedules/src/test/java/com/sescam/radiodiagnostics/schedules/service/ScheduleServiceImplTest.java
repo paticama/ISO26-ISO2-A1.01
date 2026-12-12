@@ -25,7 +25,7 @@ import com.sescam.radiodiagnostics.common.schedules.UnauthorizedScheduleOperatio
 import com.sescam.radiodiagnostics.common.schedules.UpdateScheduleRequestDTO;
 import com.sescam.radiodiagnostics.common.security.AuditEventDTO;
 import com.sescam.radiodiagnostics.common.security.AuditService;
-import com.sescam.radiodiagnostics.schedules.internal.ScheduleAccessPolicy;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.schedules.internal.ScheduleRules;
 import com.sescam.radiodiagnostics.schedules.repository.InMemoryScheduleRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,7 +75,7 @@ class ScheduleServiceImplTest {
         when(policyService.getIntPolicy(eq(ScheduleRules.MAX_CAPACITY_PER_SLOT_KEY), anyInt())).thenReturn(4);
         clock = new MutableClock(NOW);
         service = new ScheduleServiceImpl(new InMemoryScheduleRepository(), new ScheduleRules(policyService),
-                new ScheduleAccessPolicy(), auditService, publisher, clock);
+                AccessControlService.standardRolesOnly(), auditService, publisher, clock);
     }
 
     private OpenScheduleRequestDTO openRequest(String resource, LocalDateTime start, LocalDateTime end) {

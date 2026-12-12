@@ -19,10 +19,10 @@ class WaitlistContractsTest {
 
     @Test
     void onlyAdmissionsRolesCanManageTheWaitlist() {
-        AccessControlService access = (actorId, role) -> true;
+        AccessControlService access = AccessControlService.standardRolesOnly();
 
         assertTrue(access.canManageWaitlist("adm-1", "ADMISSIONS_STAFF"));
-        assertTrue(access.canManageWaitlist("rec-1", "RECEPTIONIST"));
+        assertFalse(access.canManageWaitlist("rec-1", "RECEPTIONIST")); // not a standard role (ADR-020)
         assertFalse(access.canManageWaitlist("phy-1", "PHYSICIAN"));
         assertFalse(access.canManageWaitlist("admin-1", "SYSTEM_ADMINISTRATOR"));
         assertFalse(access.canManageWaitlist(" ", "ADMISSIONS_STAFF"));

@@ -1,5 +1,7 @@
 package com.sescam.radiodiagnostics.client.communication;
 
+import com.sescam.radiodiagnostics.common.security.Permission;
+import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.common.communication.NotificationDTO;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -109,11 +111,10 @@ public class NotificationViewController {
     }
 
     private static boolean isStaff(String actorId, String actorRole) {
-        if (actorId == null || actorId.isBlank() || actorRole == null || actorRole.isBlank()) {
+        if (actorId == null || actorId.isBlank()) {
             return false;
         }
-        String r = actorRole.trim().toUpperCase();
-        return r.contains("ADMIN") || r.contains("ADMISSION") || r.contains("ADMINISTRATIVE")
-                || r.contains("RECEPTIONIST");
+        return StandardRoles.grants(actorRole,
+                Permission.MANAGE_NOTIFICATIONS);
     }
 }

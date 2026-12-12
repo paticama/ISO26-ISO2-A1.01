@@ -43,7 +43,7 @@
 - DTOs and enums in `common.diagnostics`: `ExecutionLogDTO` (execution + incidents + abort in one request), `IncidentDTO`, `ExecutionRecordDTO`, `ClinicalIncidentDTO`, `ScheduledProcedureDTO`, `ProcedureExecutionEvent`, `ExecutionStatus`, `IncidentType`, `IncidentSeverity`
 - Exceptions: `InvalidExecutionDataException` (400, with invalid fields), `UnauthorizedExecutionAccessException` (403), `ProcedureNotFoundException` (404), `ExecutionAlreadyRecordedException` (409)
 - Outbound ports: `ScheduledProcedureGateway` (booked procedures, to be implemented by C5), `ProcedureEventPublisher` (C4 order status, C5 rescheduling), `AccessControlService.canLogProcedureExecution` (physician, radiologist, technician), `AuditService`
-- REST API (server-app): `GET /api/v1/executions/pending`, `POST /api/v1/executions` (201; 400, 403, 404, 409). Client view: `/executions/new`.
+- REST API (server-app): `GET /api/v1/executions/pending`, `POST /api/v1/executions` (201; 400, 403, 404, 409). Client view: `/executions/new`; one execution may carry several incidents ("Add another incident", #188).
 - Decision: `ClinicalIncident` (C7, during an examination) is a different entity from `PatientIncident` (C8, PAT-05). Approved on 09/12 as ADR-019 in `DECISIONS18-11.md` (open decision #1 of `PLAN18-11.md` §9).
 
 ## Acceptance Criteria

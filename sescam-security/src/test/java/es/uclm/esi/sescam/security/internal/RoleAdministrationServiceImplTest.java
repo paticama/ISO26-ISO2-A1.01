@@ -31,7 +31,7 @@ import es.uclm.esi.sescam.security.api.RoleChangeRequestDTO;
 import es.uclm.esi.sescam.security.api.RoleChangeResultDTO;
 import es.uclm.esi.sescam.security.api.RoleDTO;
 
-class AccessControlServiceImplTest {
+class RoleAdministrationServiceImplTest {
 
     private static final Instant NOW = Instant.parse("2026-11-20T10:00:00Z");
 
@@ -43,7 +43,7 @@ class AccessControlServiceImplTest {
     private InMemoryUserRepository users;
     private InMemoryRoleRepository roles;
     private AuditService audit;
-    private AccessControlServiceImpl service;
+    private RoleAdministrationServiceImpl service;
 
     @BeforeEach
     void setUp() {
@@ -57,7 +57,7 @@ class AccessControlServiceImplTest {
         roles.add(adminRole);
         roles.add(patientRole);
         roles.add(physicianRole);
-        service = new AccessControlServiceImpl(users, roles, audit, new SensitiveAssignmentPolicy(),
+        service = new RoleAdministrationServiceImpl(users, roles, audit, new SensitiveAssignmentPolicy(),
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -175,7 +175,7 @@ class AccessControlServiceImplTest {
 
     @Test
     void designatedSensitiveRolesRequireSafeguards() {
-        AccessControlServiceImpl strict = new AccessControlServiceImpl(users, roles, audit,
+        RoleAdministrationServiceImpl strict = new RoleAdministrationServiceImpl(users, roles, audit,
                 new SensitiveAssignmentPolicy(Set.of("Physician")));
 
         assertThat(strict.confirmRoleChange(request("admin", "ana", "Physician")).outcome())

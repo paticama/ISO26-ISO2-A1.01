@@ -1,6 +1,5 @@
 package com.sescam.radiodiagnostics.server.catalogue;
 
-import com.sescam.radiodiagnostics.catalogue.internal.DefaultAccessControlService;
 import com.sescam.radiodiagnostics.catalogue.internal.NoOpAuditService;
 import com.sescam.radiodiagnostics.catalogue.repository.ClinicalGuidelineRepository;
 import com.sescam.radiodiagnostics.catalogue.repository.ConfigurationParameterRepository;
@@ -23,11 +22,6 @@ public class CatalogueWiringConfig {
     @Bean
     public ConfigurationParameterRepository configurationParameterRepository() {
         return new InMemoryConfigurationParameterRepository();
-    }
-
-    @Bean
-    public AccessControlService accessControlService() {
-        return new DefaultAccessControlService();
     }
 
     @Bean

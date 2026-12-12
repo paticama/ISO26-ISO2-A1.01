@@ -6,6 +6,7 @@ import com.sescam.radiodiagnostics.common.diagnostics.IncidentType;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,11 +16,68 @@ import java.util.Map;
  * negative values, incident and abort data) before calling the server. The rules that depend on the procedure
  * (consent required, dose per modality) are checked by the server and come back as field errors.
  *
- * <p>The view documents one incident per submission; the server API accepts a list.
+ * <p>One execution may have several incidents (2a, #188): each is a row of {@link #getIncidents()}, bound as
+ * {@code incidents[i].type}, {@code .severity}, {@code .description} and {@code .treatment}. Rows left empty are
+ * ignored.
  */
 public class ExecutionForm {
 
     static final int MAX_TEXT_LENGTH = 2000;
+
+    /** One incident row of the form. */
+    public static class IncidentRow {
+        private IncidentType type;
+        private IncidentSeverity severity;
+        private String description;
+        private String treatment;
+
+        public IncidentRow() {
+        }
+
+        public IncidentRow(IncidentType type, IncidentSeverity severity, String description, String treatment) {
+            this.type = type;
+            this.severity = severity;
+            this.description = description;
+            this.treatment = treatment;
+        }
+
+        /** True when no field of the row was filled in. */
+        public boolean isEmpty() {
+            return type == null && severity == null && isBlank(description) && isBlank(treatment);
+        }
+
+        public IncidentType getType() {
+            return type;
+        }
+
+        public void setType(IncidentType type) {
+            this.type = type;
+        }
+
+        public IncidentSeverity getSeverity() {
+            return severity;
+        }
+
+        public void setSeverity(IncidentSeverity severity) {
+            this.severity = severity;
+        }
+
+        public String getDescription() {
+            return description;
+        }
+
+        public void setDescription(String description) {
+            this.description = description;
+        }
+
+        public String getTreatment() {
+            return treatment;
+        }
+
+        public void setTreatment(String treatment) {
+            this.treatment = treatment;
+        }
+    }
 
     private String orderId;
     private LocalDateTime startedAt;
@@ -31,10 +89,7 @@ public class ExecutionForm {
     private Double doseCtdiVol;
     private Double radiotracerActivityMBq;
     private boolean informedConsentVerified;
-    private IncidentType incidentType;
-    private IncidentSeverity incidentSeverity;
-    private String incidentDescription;
-    private String incidentTreatment;
+    private List<IncidentRow> incidents = new ArrayList<>();
     private boolean aborted;
     private String abortReason;
 
@@ -62,18 +117,14 @@ public class ExecutionForm {
         if (contrastVolumeMl != null && contrastVolumeMl > 0 && isBlank(contrastBatch)) {
             errors.put("contrastBatch", "Enter the batch of the contrast administered.");
         }
-        if (hasIncident() || aborted) {
-            if (incidentType == null) {
-                errors.put("incidentType", "Select the incident type.");
+        for (int i = 0; i < incidents.size(); i++) {
+            IncidentRow row = incidents.get(i);
+            if (row != null && !row.isEmpty()) {
+                validateIncident(errors, "incidents[" + i + "].", row);
             }
-            if (incidentSeverity == null) {
-                errors.put("incidentSeverity", "Select the severity.");
-            }
-            if (isBlank(incidentDescription)) {
-                errors.put("incidentDescription", "Describe the incident.");
-            } else if (incidentDescription.trim().length() > MAX_TEXT_LENGTH) {
-                errors.put("incidentDescription", "Use at most " + MAX_TEXT_LENGTH + " characters.");
-            }
+        }
+        if (aborted && !hasIncident()) {
+            validateIncident(errors, "incidents[0].", new IncidentRow());
         }
         if (aborted && isBlank(abortReason)) {
             errors.put("abortReason", "Give the reason the procedure was aborted.");
@@ -81,22 +132,54 @@ public class ExecutionForm {
         return errors;
     }
 
-    /** True when any incident field was filled in (2a). */
+    private static void validateIncident(Map<String, String> errors, String prefix, IncidentRow row) {
+        if (row.type == null) {
+            errors.put(prefix + "type", "Select the incident type.");
+        }
+        if (row.severity == null) {
+            errors.put(prefix + "severity", "Select the severity.");
+        }
+        if (isBlank(row.description)) {
+            errors.put(prefix + "description", "Describe the incident.");
+        } else if (row.description.trim().length() > MAX_TEXT_LENGTH) {
+            errors.put(prefix + "description", "Use at most " + MAX_TEXT_LENGTH + " characters.");
+        }
+    }
+
+    /** True when at least one incident row was filled in (2a). */
     public boolean hasIncident() {
-        return incidentType != null || incidentSeverity != null || !isBlank(incidentDescription)
-                || !isBlank(incidentTreatment);
+        return incidents.stream().anyMatch(row -> row != null && !row.isEmpty());
+    }
+
+    /** Drops the rows left empty, so the row numbers match the incidents sent to the server. */
+    public void removeEmptyIncidents() {
+        incidents.removeIf(row -> row == null || row.isEmpty());
+    }
+
+    /** Adds an empty row ("Add another incident"). */
+    public void addIncidentRow() {
+        incidents.add(new IncidentRow());
     }
 
     /** Payload for the server, with local times read in {@code zone}. Call only on a valid form. */
     public ExecutionApiClient.ExecutionPayload toPayload(ZoneId zone) {
-        List<IncidentDTO> incidents = hasIncident()
-                ? List.of(new IncidentDTO(incidentType, incidentSeverity, incidentDescription.trim(),
-                blankToNull(incidentTreatment), null))
-                : List.of();
+        List<IncidentDTO> payloadIncidents = incidents.stream()
+                .filter(row -> row != null && !row.isEmpty())
+                .map(row -> new IncidentDTO(row.type, row.severity, row.description.trim(),
+                        blankToNull(row.treatment), null))
+                .toList();
         return new ExecutionApiClient.ExecutionPayload(orderId.trim(), startedAt.atZone(zone).toInstant(),
                 endedAt.atZone(zone).toInstant(), roomEquipmentId.trim(), blankToNull(contrastBatch),
                 contrastVolumeMl, doseDlp, doseCtdiVol, radiotracerActivityMBq, informedConsentVerified, aborted,
-                aborted ? abortReason.trim() : null, incidents);
+                aborted ? abortReason.trim() : null, payloadIncidents);
+    }
+
+    public List<IncidentRow> getIncidents() {
+        return incidents;
+    }
+
+    public void setIncidents(List<IncidentRow> incidents) {
+        this.incidents = incidents == null ? new ArrayList<>() : new ArrayList<>(incidents);
     }
 
     private static void notNegative(Map<String, String> errors, String field, Double value) {
@@ -191,38 +274,6 @@ public class ExecutionForm {
 
     public void setInformedConsentVerified(boolean informedConsentVerified) {
         this.informedConsentVerified = informedConsentVerified;
-    }
-
-    public IncidentType getIncidentType() {
-        return incidentType;
-    }
-
-    public void setIncidentType(IncidentType incidentType) {
-        this.incidentType = incidentType;
-    }
-
-    public IncidentSeverity getIncidentSeverity() {
-        return incidentSeverity;
-    }
-
-    public void setIncidentSeverity(IncidentSeverity incidentSeverity) {
-        this.incidentSeverity = incidentSeverity;
-    }
-
-    public String getIncidentDescription() {
-        return incidentDescription;
-    }
-
-    public void setIncidentDescription(String incidentDescription) {
-        this.incidentDescription = incidentDescription;
-    }
-
-    public String getIncidentTreatment() {
-        return incidentTreatment;
-    }
-
-    public void setIncidentTreatment(String incidentTreatment) {
-        this.incidentTreatment = incidentTreatment;
     }
 
     public boolean isAborted() {

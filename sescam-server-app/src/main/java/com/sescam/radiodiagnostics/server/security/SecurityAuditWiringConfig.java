@@ -2,7 +2,7 @@ package com.sescam.radiodiagnostics.server.security;
 
 import com.sescam.radiodiagnostics.common.security.AuditQueryService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
-import com.sescam.radiodiagnostics.security.internal.AuditAccessPolicy;
+import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.security.repository.AuditEventRepository;
 import com.sescam.radiodiagnostics.security.repository.InMemoryAuditEventRepository;
 import com.sescam.radiodiagnostics.security.service.AuditQueryServiceImpl;
@@ -40,8 +40,9 @@ public class SecurityAuditWiringConfig {
 
     @Bean
     public AuditQueryService auditQueryService(AuditEventRepository auditEventRepository,
-                                               AuditService securityAuditService, Clock auditClock) {
-        return new AuditQueryServiceImpl(auditEventRepository, securityAuditService, new AuditAccessPolicy(),
+                                               AuditService securityAuditService, Clock auditClock,
+                                               AccessControlService accessControlService) {
+        return new AuditQueryServiceImpl(auditEventRepository, securityAuditService, accessControlService,
                 auditClock);
     }
 }

@@ -63,7 +63,7 @@ class OrderTrackingServiceImplTest {
     private static final String ROLE = "PHYSICIAN";
     private static final LocalDateTime SLOT = LocalDateTime.of(2026, 12, 10, 9, 30);
 
-    private final AccessControlService accessControl = (actorId, role) -> false;
+    private final AccessControlService accessControl = AccessControlService.standardRolesOnly();
     private OrderRepository repository;
     private AuditService auditService;
     private OrderBookingGateway bookingGateway;

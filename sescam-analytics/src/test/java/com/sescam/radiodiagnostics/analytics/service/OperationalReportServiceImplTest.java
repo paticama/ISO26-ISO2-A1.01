@@ -62,7 +62,7 @@ class OperationalReportServiceImplTest {
         dataGateway = mock(OperationalDataGateway.class);
         scopePolicy = new DefaultReportScopePolicyGateway();
         exporter = new CsvJsonReportExporter(Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
-        accessControl = (actorId, role) -> false; // uses default canGenerateOperationalReports
+        accessControl = AccessControlService.standardRolesOnly(); // uses default canGenerateOperationalReports
         auditService = mock(AuditService.class);
         service = new OperationalReportServiceImpl(
                 dataGateway, scopePolicy, exporter, accessControl, auditService,

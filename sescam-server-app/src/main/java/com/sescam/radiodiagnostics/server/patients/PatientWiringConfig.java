@@ -8,11 +8,14 @@ import com.sescam.radiodiagnostics.patients.ehr.NoOpEhrGateway;
 import com.sescam.radiodiagnostics.patients.repository.InMemoryPatientRepository;
 import com.sescam.radiodiagnostics.patients.repository.PatientRepository;
 import com.sescam.radiodiagnostics.patients.service.PatientServiceImpl;
+import es.uclm.esi.sescam.security.internal.RoleRepository;
+import es.uclm.esi.sescam.security.internal.UserRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Spring configuration wiring module C6 (sescam-patients) into the server application.
+ * Spring configuration wiring module C6 (sescam-patients) into the server application. Registered patients also
+ * get a {@code PATIENT} account in C1 ({@link PatientAccountProvisioningService}, ADR-020).
  */
 @Configuration
 public class PatientWiringConfig {
@@ -31,7 +34,11 @@ public class PatientWiringConfig {
     public PatientService patientService(PatientRepository patientRepository,
                                          AccessControlService accessControlService,
                                          AuditService auditService,
-                                         EhrGateway ehrGateway) {
-        return new PatientServiceImpl(patientRepository, accessControlService, auditService, ehrGateway);
+                                         EhrGateway ehrGateway,
+                                         UserRepository users,
+                                         RoleRepository roles) {
+        return new PatientAccountProvisioningService(
+                new PatientServiceImpl(patientRepository, accessControlService, auditService, ehrGateway),
+                users, roles);
     }
 }
