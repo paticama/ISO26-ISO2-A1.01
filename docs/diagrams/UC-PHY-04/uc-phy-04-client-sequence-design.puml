@@ -1,0 +1,105 @@
+@startuml uc-phy-04-client-sequence-design
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PHY-04: Design Sequence Diagram – client (worklist, viewer, 2a, 5a, finalize, 6a)\nC7 sescam-diagnostics v1.1.0
+
+actor "Physician / Radiologist" as Phy
+participant "Browser\n(worklist.html / editor.html)" as UI
+participant "DiagnosticReportViewController\n(sescam-client-app)" as VC
+participant "ReportForm /\nAddendumForm" as Form
+participant "DiagnosticReportApiClient\n(sescam-client-app)" as API
+participant "sescam-server-app\n(/api/v1/reports)" as SRV
+
+== Step 1: open reporting worklist ==
+Phy -> UI : Open /reports
+UI -> VC : GET /reports [X-Actor-Id, X-Actor-Role]
+VC -> API : listPending(actorId, actorRole)
+API -> SRV : GET /api/v1/reports/pending
+alt 200 OK
+  SRV --> API : List<ReportableProcedureDTO>
+  API --> VC : procedures
+  VC --> UI : render reports/worklist
+else 403 / unreachable
+  SRV --> API : error status
+  API --> VC : throw DiagnosticReportClientException
+  VC --> UI : render reports/worklist (worklistFailure)
+end
+
+== Steps 2-4 (+2a): open DICOM viewer & report editor ==
+Phy -> UI : Select completed procedure
+UI -> VC : GET /reports/executions/{executionId}
+VC -> API : getDicomStudy(executionId, actorId, actorRole)
+API -> SRV : GET /api/v1/reports/executions/{executionId}/study
+alt 2a. PACS unavailable (502)
+  SRV --> API : 502 Bad Gateway
+  API --> VC : throw DiagnosticReportClientException(PACS_ERROR)
+  VC -> VC : model.addAttribute("pacsFailure", message)
+else study available
+  SRV --> API : 200 OK (DicomStudyDTO)
+  API --> VC : study
+  VC -> VC : model.addAttribute("study", study)
+end
+VC -> API : findReportByExecutionId(executionId, actorId, actorRole)
+API -> SRV : GET /api/v1/reports/executions/{executionId}
+SRV --> API : 200 ReportDTO or 404 (Optional.empty())
+API --> VC : Optional<ReportDTO>
+VC -> Form : fromReport(report) or new ReportForm()
+VC --> UI : render reports/editor (DICOM viewer + editor + addendum form)
+
+== Step 5a: save as draft ==
+Phy -> UI : Edit findings/conclusion & click Save Draft
+UI -> VC : POST /reports/executions/{executionId}/draft
+VC -> Form : validateDraft()
+alt local validation error
+  Form --> VC : field errors
+  VC --> UI : render reports/editor (errors)
+else valid
+  VC -> Form : toDraftPayload()
+  VC -> API : saveDraft(DraftPayload, actorId, actorRole)
+  API -> SRV : PUT /api/v1/reports/draft
+  SRV --> API : 200 OK (ReportDTO [DRAFT])
+  API --> VC : saved ReportDTO
+  VC --> UI : render reports/editor (draftSaved = true)
+end
+
+== Steps 6-8: finalize & digitally sign ==
+Phy -> UI : Enter digital signature & click Finalize
+UI -> VC : POST /reports/executions/{executionId}/finalize
+VC -> Form : validateFinalize()
+alt missing findings / conclusion / signature
+  Form --> VC : field errors
+  VC --> UI : render reports/editor (errors)
+else valid
+  VC -> Form : toFinalizePayload()
+  VC -> API : finalizeAndSign(FinalizePayload, actorId, actorRole)
+  API -> SRV : POST /api/v1/reports/finalize
+  alt 200 / 201
+    SRV --> API : ReportDTO [FINALIZED, ehrSyncStatus]
+    API --> VC : finalized ReportDTO
+    VC --> UI : render reports/editor (finalizedSuccess = true)
+  else 400 / 409 / 403 / unreachable
+    SRV --> API : error response
+    API --> VC : throw DiagnosticReportClientException
+    VC --> UI : render reports/editor (failure + serverFieldErrors)
+  end
+end
+
+== Step 6a: issue post-signature addendum ==
+Phy -> UI : Fill addendum reason, content, signature & submit
+UI -> VC : POST /reports/{reportId}/addendums
+VC -> API : getReportById(reportId, actorId, actorRole)
+API -> SRV : GET /api/v1/reports/{reportId}
+SRV --> API : 200 OK (current ReportDTO)
+VC -> Form : validate()
+alt valid
+  VC -> Form : toPayload()
+  VC -> API : issueAddendum(reportId, AddendumPayload, actorId, actorRole)
+  API -> SRV : POST /api/v1/reports/{reportId}/addendums
+  SRV --> API : 200 OK (ReportDTO [AMENDED])
+  API --> VC : amended ReportDTO
+  VC --> UI : render reports/editor (addendumSaved = true)
+else local or server error
+  VC --> UI : render reports/editor (addendumErrors / failure)
+end
+@enduml
