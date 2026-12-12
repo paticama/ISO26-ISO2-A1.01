@@ -1,0 +1,104 @@
+@startuml uc-pat-06-class-design-client
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+
+title UC-PAT-06: Complete Satisfaction Survey\nDesign Class Diagram - client (sescam-client-app)
+
+package "templates/surveys" {
+  class "index.html" as IndexView <<view>> {
+    pending procedures and execution dates
+    empty state (A1)
+    success and failure messages
+  }
+  class "questionnaire.html" as QuestionnaireView <<view>> {
+    configured questions and rating bounds
+    required answer markers and field errors (A2)
+    optional comment (max 2000 characters)
+    unavailable message; disabled submit (A3, A4)
+  }
+}
+
+package "client.communication" {
+  class PatientSurveyViewController <<controller>> {
+    GET /surveys
+    GET /surveys/{procedureId}
+    POST /surveys/{procedureId}
+    - isPatient(actorId, role)
+    - validate form before submit
+    - map API failures to messages
+  }
+  class PatientSurveyForm {
+    ratings : Map<String, String>
+    comment : String
+    + validate(questionnaire) : Map<String, String>
+    + toPayload(procedureId, questionnaire) : SubmitSurveyPayload
+  }
+  class PatientSurveyApiClient {
+    + listPending(actorId, role) : List<SurveyProcedureDTO>
+    + questionnaire(procedureId, actorId, role) : SurveyQuestionnaireDTO
+    + submit(payload, actorId, role) : SurveyResponseDTO
+  }
+  class SubmitSurveyPayload <<record>> {
+    procedureId, ratings, comment
+    no actor identity in body
+  }
+  class PatientSurveyClientException {
+    + kind : Kind
+    + invalidFields : List<String>
+  }
+  enum Kind {
+    FORBIDDEN
+    INVALID_ANSWERS
+    NOT_AVAILABLE
+    ALREADY_SUBMITTED
+    SERVER_UNREACHABLE
+    FAILED
+  }
+}
+
+package "sescam-common :: common.communication" {
+  class SurveyProcedureDTO <<record>> {
+    procedureId, executedAt
+  }
+  class SurveyQuestionnaireDTO <<record>> {
+    questions, answerWindowDays
+  }
+  class SurveyQuestionDTO <<record>> {
+    questionId, prompt, required
+    minRating, maxRating
+  }
+  class SurveyResponseDTO <<record>> {
+    surveyId, procedureId, submittedAt
+  }
+}
+
+package "sescam-server-app" {
+  class PatientSurveyRestController <<REST>> {
+    GET /api/v1/patient-surveys
+    GET /{procedureId}/questionnaire
+    POST /api/v1/patient-surveys
+  }
+}
+
+IndexView --> PatientSurveyViewController
+QuestionnaireView --> PatientSurveyViewController : form POST
+PatientSurveyViewController --> PatientSurveyForm
+PatientSurveyViewController --> PatientSurveyApiClient
+PatientSurveyViewController ..> PatientSurveyClientException : maps kind to view state
+PatientSurveyForm ..> SubmitSurveyPayload : creates after validation
+PatientSurveyForm ..> SurveyQuestionnaireDTO : validates question requirements
+PatientSurveyApiClient ..> SubmitSurveyPayload
+PatientSurveyApiClient ..> SurveyProcedureDTO
+PatientSurveyApiClient ..> SurveyQuestionnaireDTO
+PatientSurveyApiClient ..> SurveyResponseDTO
+PatientSurveyApiClient ..> PatientSurveyClientException : throws
+SurveyQuestionnaireDTO --> SurveyQuestionDTO
+PatientSurveyApiClient --> PatientSurveyRestController : HTTP + X-Actor-Id/Role
+
+note bottom of PatientSurveyViewController
+  The client rejects non-patient actors before rendering or submitting.
+  The server remains authoritative for ownership, expiry, and one-time submission.
+end note
+@enduml

@@ -1,0 +1,84 @@
+@startuml uc-pat-06-sequence-design-client
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+
+title UC-PAT-06: Design Sequence Diagram - client\n(main flow and alternatives A1-A4)
+
+actor "Patient" as Pat
+participant "index.html /\nquestionnaire.html" as V
+participant "PatientSurveyViewController" as C
+participant "PatientSurveyForm" as F
+participant "PatientSurveyApiClient" as A
+participant "server-app\n/api/v1/patient-surveys" as S
+
+== Steps 1-2: pending surveys ==
+Pat -> C : GET /surveys [X-Actor-Id, X-Actor-Role]
+alt not a patient
+  C --> V : "Sign in as a patient to view your surveys."
+else patient
+  C -> A : listPending(actorId, role)
+  A -> S : GET /api/v1/patient-surveys
+  alt A1. pending list is empty
+    S --> A : HTTP 200 []
+    A --> C : empty list
+    C --> V : empty = true
+    V --> Pat : "You have no surveys to answer."
+  else pending surveys exist
+    S --> A : HTTP 200 List<SurveyProcedureDTO>
+    A --> C : pending procedures
+    C --> V : surveys and execution dates
+  end
+end
+
+== Steps 3-4: select and answer ==
+Pat -> C : GET /surveys/{procedureId}
+C -> A : questionnaire(procedureId, actorId, role)
+A -> S : GET /{procedureId}/questionnaire
+alt A3. already answered (409)
+  S --> A : SURVEY_ALREADY_SUBMITTED
+  A --> C : ALREADY_SUBMITTED
+  C --> V : unavailable message; canSubmit = false
+else A4. answer window expired / not available (404)
+  S --> A : SURVEY_NOT_AVAILABLE
+  A --> C : NOT_AVAILABLE
+  C --> V : unavailable message; canSubmit = false
+else available
+  S --> A : HTTP 200 SurveyQuestionnaireDTO
+  A --> C : questions and answerWindowDays
+  C --> V : questionnaire form
+  Pat -> V : enter ratings and optional comment
+  Pat -> C : POST /surveys/{procedureId} (form)
+  C -> A : questionnaire(procedureId, actorId, role)
+  A -> S : GET /{procedureId}/questionnaire
+  S --> A : current questionnaire
+  A --> C : SurveyQuestionnaireDTO
+  C -> F : validate(questionnaire)
+  alt A2. required rating missing or invalid
+    F --> C : field errors
+    C --> V : redisplay values and highlight fields (no POST)
+  else client validation succeeds
+    C -> F : toPayload(procedureId, questionnaire)
+    F --> C : SubmitSurveyPayload
+    C -> A : submit(payload, actorId, role)
+    A -> S : POST /api/v1/patient-surveys
+    alt 201 Created
+      S --> A : SurveyResponseDTO
+      A --> C : response
+      C --> Pat : redirect /surveys\nflash thank-you confirmation
+    else server validation or availability failure
+      S --> A : 400 INVALID_SURVEY_ANSWERS,\n403 ACCESS_DENIED, 404 NOT_AVAILABLE, or 409 ALREADY_SUBMITTED
+      A --> C : typed PatientSurveyClientException
+      C --> V : field errors or explicit failure message
+    else connection failure / unreadable response
+      A --> C : SERVER_UNREACHABLE or FAILED
+      C --> V : "We could not confirm whether your survey was received.\nRefresh your pending surveys before trying again."
+    end
+  end
+end
+
+note over C, A
+  Actor identity is sent only in X-Actor-Id and X-Actor-Role headers.
+  On timeout or an unexpected response, the client does not claim
+  that submission failed; it asks the patient to refresh the list.
+end note
+@enduml

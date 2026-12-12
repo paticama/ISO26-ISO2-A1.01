@@ -1,0 +1,38 @@
+@startuml uc-pat-06-comm-alt-a1
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-06: Complete Satisfaction Survey (C8 v1.2.0)\nCommunication Diagram - A1: No Pending Surveys
+
+actor ":Patient" as pat
+boundary ":PatientSurveyPortal" as ui
+control ":PatientSurveyViewController" as client
+control ":PatientSurveyApiClient" as api
+control ":PatientSurveyRestController" as rest
+control ":SurveyServiceImpl" as service
+control ":AccessControlService (C1)" as access
+control ":PatientHistoryService (C7)" as history
+entity ":SurveyRepository" as repository
+
+pat -- ui : 1: openSurveys()\n< 5: show "You have no surveys to answer"
+
+ui -- client : 2: GET /surveys [actor headers]\n< 6: render surveys/index (empty = true)
+
+client -- api : 2.1: listPending(actorId, role) >\n< 2.4: empty List<SurveyProcedureDTO>
+
+api -- rest : 2.2: GET /api/v1/patient-surveys >\n< 2.3: HTTP 200 []
+
+rest -- service : 2.2.1: listPendingSurveys(actorId, role) >
+
+service -- access : 2.2.2: verify patient access() >
+
+service -- history : 2.2.3: listMyHistory(patientId, role) >\n< 2.2.4: executed procedures
+
+service -- repository : 2.2.5: findByProcedureId() for each procedure >\n< 2.2.6: all eligible surveys already answered or expired
+
+note bottom of service
+  The service returns only procedures with an unanswered survey
+  inside the configured answer window; an empty result is a normal response.
+end note
+@enduml
