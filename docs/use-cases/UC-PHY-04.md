@@ -44,10 +44,10 @@
 
 ## RADIT Disciplines
 - [x] Requirements: Specify DICOM study retrieval, viewer rendering, reporting editor, HL7/FHIR sync, and patient notification.
-- [x] Analysis: Hexagonal adapters for DICOM and HL7/FHIR integration.
-- [x] Design: Diagnostic reporting service interfaces and DTOs.
-- [x] Implementation: Draft saving, report signing, and FHIR resource builder.
-- [x] Testing: Tests for report lifecycle (Draft -> Finalized) and notification triggering.
+- [x] Analysis: Hexagonal adapters for DICOM and HL7/FHIR integration ([Activity Diagram](../diagrams/UC-PHY-04/uc-phy-04-activity.puml), [Analysis Class Diagram](../diagrams/UC-PHY-04/uc-phy-04-class-analysis.puml)).
+- [x] Design: Diagnostic reporting service interfaces, DTOs, and client/server design diagrams ([Server Design Class](../diagrams/UC-PHY-04/uc-phy-04-class-design.puml), [Server Sequence](../diagrams/UC-PHY-04/uc-phy-04-sequence-design.puml), [Client Design Class](../diagrams/UC-PHY-04/uc-phy-04-client-class-design.puml) / [PNG](../diagrams/UC-PHY-04/uc-phy-04-client-class-design.png), [Client Sequence](../diagrams/UC-PHY-04/uc-phy-04-client-sequence-design.puml) / [PNG](../diagrams/UC-PHY-04/uc-phy-04-client-sequence-design.png)).
+- [x] Implementation: Draft saving, report signing, FHIR resource builder, and client reporting/DICOM views.
+- [x] Testing: Tests for report lifecycle (Draft -> Finalized), addendums, notification triggering, and client views/API.
 
 ## Contracts and Interfaces
 - `com.sescam.radiodiagnostics.common.diagnostics.DiagnosticReportingService`

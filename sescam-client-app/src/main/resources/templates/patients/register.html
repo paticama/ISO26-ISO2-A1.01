@@ -4,29 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>New Patient Registration - SESCAM</title>
-    <style>
-        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --bg: #f6f8fa; --btn: #0969da; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        header h1 { margin: 0; font-size: 1.25rem; }
-        main { padding: 16px; max-width: 800px; margin: 0 auto; }
-        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
-        .message.error { border-color: var(--error); color: var(--error); }
-        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-        .field { display: flex; flex-direction: column; gap: 4px; }
-        .field.full { grid-column: 1 / -1; }
-        label { font-weight: 600; font-size: 0.85rem; }
-        input, select, textarea { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-family: inherit; font-size: 0.9rem; }
-        .error-hint { color: var(--error); font-size: 0.8rem; }
-        .actions { margin-top: 16px; display: flex; gap: 8px; }
-        button, .btn { padding: 8px 16px; background: var(--btn); color: #fff; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: 0.9rem; }
-        .btn-secondary { background: var(--bg); color: #1f2328; border: 1px solid var(--border); }
-        section { border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; }
-        section h2 { margin-top: 0; font-size: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    </style>
+    <link th:replace="~{fragments/layout :: styles}">
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Patient Registration (UC-AAD-01)</h1>
 </header>

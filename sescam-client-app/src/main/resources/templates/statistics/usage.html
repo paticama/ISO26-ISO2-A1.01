@@ -4,31 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Usage statistics – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --warning: #9a6700; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        header h1 { margin: 0; font-size: 1.25rem; }
-        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
-        form { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
-        .field { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
-        input, select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; }
-        .field-error { color: var(--error); font-size: .8rem; }
-        button { padding: 8px 14px; border-radius: 6px; border: 1px solid #0969da; background: #0969da; color: #fff; font: inherit; cursor: pointer; }
-        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
-        .message.error { border-color: var(--error); color: var(--error); }
-        .message.warning { border-color: var(--warning); color: var(--warning); }
-        .message.empty { color: var(--muted); }
-        .table-wrap { overflow-x: auto; margin: 12px 0; }
-        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-        th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-        th { background: var(--bg); }
-        .hint { color: var(--muted); font-size: .8rem; }
         .exports a { margin-right: 12px; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Usage statistics</h1>
     <span class="hint">Global figures from the audit trail. Counts only, no personal or clinical data.</span>

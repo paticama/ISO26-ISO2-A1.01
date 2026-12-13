@@ -1,8 +1,8 @@
 package com.sescam.radiodiagnostics.client.security;
 
-import es.uclm.esi.sescam.security.api.RoleAssignmentDTO;
-import es.uclm.esi.sescam.security.api.RoleChangeRequestDTO;
-import es.uclm.esi.sescam.security.api.RoleChangeResultDTO;
+import com.sescam.radiodiagnostics.common.security.api.RoleAssignmentDTO;
+import com.sescam.radiodiagnostics.common.security.api.RoleChangeRequestDTO;
+import com.sescam.radiodiagnostics.common.security.api.RoleChangeResultDTO;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;

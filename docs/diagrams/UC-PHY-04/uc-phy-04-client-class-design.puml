@@ -1,0 +1,128 @@
+@startuml uc-phy-04-client-class-design
+set namespaceSeparator none
+top to bottom direction
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+title UC-PHY-04: Design Class Diagram – client slice (sescam-client-app & sescam-common)\nC7 sescam-diagnostics v1.1.0
+
+package "Thymeleaf Views (templates/reports)" as VIEWS {
+  class "worklist.html" as WorklistView <<view>> {
+    - procedures : List<ReportableProcedureDTO>
+    - worklistFailure : String
+    - zone : ZoneId
+  }
+  class "editor.html" as EditorView <<view>> {
+    - study : DicomStudyDTO
+    - report : ReportDTO
+    - reportForm : ReportForm
+    - addendumForm : AddendumForm
+    - pacsFailure / reportLoadFailure : String
+    - failure : DiagnosticReportClientException
+    - errors / addendumErrors : Map<String, String>
+  }
+}
+
+package "sescam-client-app (com.sescam.radiodiagnostics.client.diagnostics)" as CLIENT {
+  class DiagnosticReportViewController <<@Controller>> {
+    - apiClient : DiagnosticReportApiClient
+    - zone : ZoneId
+    --
+    + worklist(model, actorId, actorRole) : String
+    + editor(executionId, model, actorId, actorRole) : String
+    + saveDraft(executionId, reportForm, model, actorId, actorRole) : String
+    + finalizeReport(executionId, reportForm, model, actorId, actorRole) : String
+    + issueAddendum(reportId, addendumForm, model, actorId, actorRole) : String
+    - loadEditorContext(...) : void
+    ~ serverFieldErrors(fields) : Map<String, String>
+  }
+
+  class ReportForm {
+    - executionId : String
+    - findings : String
+    - conclusion : String
+    - criticalAlert : boolean
+    - followUpRecommended : boolean
+    - digitalSignature : String
+    - expectedVersion : Long
+    --
+    + {static} fromReport(ReportDTO) : ReportForm
+    + validateDraft() : Map<String, String>
+    + validateFinalize() : Map<String, String>
+    + toDraftPayload() : DraftPayload
+    + toFinalizePayload() : FinalizePayload
+  }
+
+  class AddendumForm {
+    - reportId : String
+    - reason : String
+    - addendumContent : String
+    - digitalSignature : String
+    - expectedVersion : Long
+    --
+    + validate() : Map<String, String>
+    + toPayload() : AddendumPayload
+  }
+
+  class DiagnosticReportApiClient <<@Component>> {
+    - restClient : RestClient
+    - objectMapper : ObjectMapper
+    --
+    + listPending(actorId, actorRole) : List<ReportableProcedureDTO>
+    + getDicomStudy(executionId, actorId, actorRole) : DicomStudyDTO
+    + findReportByExecutionId(executionId, actorId, actorRole) : Optional<ReportDTO>
+    + getReportById(reportId, actorId, actorRole) : ReportDTO
+    + saveDraft(DraftPayload, actorId, actorRole) : ReportDTO
+    + finalizeAndSign(FinalizePayload, actorId, actorRole) : ReportDTO
+    + issueAddendum(reportId, AddendumPayload, actorId, actorRole) : ReportDTO
+    ~ toException(ClientHttpResponse) : DiagnosticReportClientException
+  }
+
+  class "DraftPayload\nFinalizePayload\nAddendumPayload" as Payloads <<record>>
+
+  class DiagnosticReportClientException <<exception>> {
+    - kind : Kind
+    - invalidFields : List<String>
+    + getKind() : Kind
+    + getInvalidFields() : List<String>
+    + canRetry() : boolean
+  }
+
+  enum "DiagnosticReportClientException.Kind" as ErrorKind {
+    FORBIDDEN
+    INVALID_DATA
+    NOT_FOUND
+    STATE_CONFLICT
+    PACS_ERROR
+    FAILED
+    SERVER_UNREACHABLE
+  }
+}
+
+package "sescam-common (com.sescam.radiodiagnostics.common.diagnostics)" as COMMON {
+  class "ReportableProcedureDTO\nDicomStudyDTO\nReportDTO\nReportAddendumDTO" as DTOs <<record>>
+  enum "ReportStatus\nEhrReportSyncStatus" as Enums
+}
+
+WorklistView ..> DiagnosticReportViewController : GET /reports
+EditorView ..> DiagnosticReportViewController : GET/POST /reports/...
+
+DiagnosticReportViewController --> DiagnosticReportApiClient
+DiagnosticReportViewController ..> ReportForm : binds & validates
+DiagnosticReportViewController ..> AddendumForm : binds & validates
+DiagnosticReportViewController ..> DiagnosticReportClientException : catches
+
+ReportForm ..> Payloads : builds
+AddendumForm ..> Payloads : builds
+DiagnosticReportApiClient ..> Payloads : serializes
+DiagnosticReportApiClient ..> DiagnosticReportClientException : throws
+DiagnosticReportClientException --> ErrorKind
+
+DiagnosticReportApiClient ..> DTOs : deserializes
+DiagnosticReportViewController ..> DTOs
+ReportForm ..> DTOs
+DTOs ..> Enums
+@enduml

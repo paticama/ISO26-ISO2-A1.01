@@ -1,0 +1,47 @@
+@startuml uc-pat-06-comm-normal
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-06: Complete Satisfaction Survey (C8 v1.2.0)\nCommunication Diagram - Main Success Scenario
+
+actor ":Patient" as pat
+boundary ":PatientSurveyPortal" as ui
+control ":PatientSurveyViewController" as client
+control ":PatientSurveyApiClient" as api
+control ":PatientSurveyRestController" as rest
+control ":SurveyServiceImpl" as service
+control ":AccessControlService (C1)" as access
+control ":PatientHistoryService (C7)" as history
+control ":SurveyRules" as rules
+entity ":SurveyRepository" as repository
+entity ":Survey" as survey
+control ":AuditService (C1)" as audit
+
+pat -- ui : 1: openSurveys()\n5: selectProcedure(), answerQuestions(),\nenterComment() [optional], submit()\n< 4: displayPendingSurveys()\n< 8: displayThankYou()
+
+ui -- client : 2: GET /surveys [actor headers]\n6: POST /surveys/{procedureId} (form)\n< 3: surveys/index\n< 7: redirect /surveys + success message
+
+client -- api : 2.1: listPending(actorId, role)\n6.1: questionnaire(procedureId, actorId, role)\n6.4: submit(payload, actorId, role) >\n< 2.4: List<SurveyProcedureDTO>\n< 6.3: SurveyQuestionnaireDTO\n< 6.7: SurveyResponseDTO
+
+api -- rest : 2.2: GET /api/v1/patient-surveys\n6.2: GET /{procedureId}/questionnaire\n6.5: POST /api/v1/patient-surveys >\n< 2.3: HTTP 200 (pending procedures)\n< 6.3: HTTP 200 (questionnaire)\n< 6.6: HTTP 201 (SurveyResponseDTO)
+
+rest -- service : 2.2.1: listPendingSurveys(actorId, role)\n6.2.1: getQuestionnaire(procedureId, actorId, role)\n6.5.1: submitSurvey(SubmitSurveyDTO) >
+
+service -- access : 2.2.2: verify patient access()\n6.2.2: verify patient access()\n6.5.2: verify patient access() >
+
+service -- history : 2.2.3: listMyHistory(patientId, role)\n6.2.3: listMyHistory(patientId, role)\n6.5.3: listMyHistory(patientId, role) >\n< 2.2.4: executed procedures\n< 6.2.4: ownership and execution time\n< 6.5.4: ownership and execution time
+
+service -- repository : 2.2.5: findByProcedureId() [filter pending]\n6.2.5: findByProcedureId() [confirm not answered]\n6.5.7: atomic save(Survey) >\n< 2.2.6: pending procedures\n< 6.5.8: saved response
+
+service -- rules : 6.5.5: invalidFields(request, questions) -> [none] >
+
+service -- survey : 6.5.6: create(patientId, procedureId,\nratings, comment, submittedAt) >
+
+service -- audit : 2.2.7: record survey-list access\n6.2.6: record questionnaire access\n6.5.6a: record submission before save >
+
+note bottom of service
+  Only the patient's own executed procedures within the answer window
+  are eligible. The repository enforces one response per procedure.
+end note
+@enduml

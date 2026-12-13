@@ -4,17 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Diagnostic Procedure & Report – SESCAM</title>
-    <style>
-        :root { --border: #d0d7de; --error: #b42318; --warn: #9a6700; --bg: #f6f8fa; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); }
-        main { padding: 16px; max-width: 900px; margin: 0 auto; display: grid; gap: 16px; }
-        .card { padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
-        .message.error { padding: 12px; border: 1px solid var(--error); color: var(--error); border-radius: 6px; }
-        .message.warn { padding: 12px; border: 1px solid var(--warn); color: var(--warn); border-radius: 6px; }
-    </style>
+    <link th:replace="~{fragments/layout :: styles}">
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Diagnostic Procedure & Report</h1>
     <a th:href="@{/patient/diagnostics}">Back to My Diagnostic History</a>

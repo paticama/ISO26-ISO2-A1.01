@@ -15,7 +15,7 @@ import java.time.Clock;
 
 /**
  * Wires the C1 audit services (UC-ADM-03). {@code securityAuditService} implements both audit contracts
- * ({@code com.sescam...AuditService} and {@code es.uclm...AuditService}) and is {@link Primary}, so it
+ * ({@code com.sescam...AuditService} and {@code com.sescam.radiodiagnostics.common.security.api.AuditService}) and is {@link Primary}, so it
  * replaces the no-op audit beans other modules registered while UC-ADM-03 was not built.
  * Also imported by the UC-ADM-02 {@code SecurityBeansConfig}.
  */

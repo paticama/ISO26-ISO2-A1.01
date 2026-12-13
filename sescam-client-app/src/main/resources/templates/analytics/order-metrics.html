@@ -4,35 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Operational metrics on my orders – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --muted: #57606a; --error: #b42318; --ok: #1a7f37; --warn: #9a6700; --bg: #f6f8fa; --btn: #0969da; --bar: #0969da; --bar2: #8250df; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; background: #fff; }
-        header { padding: 16px; border-bottom: 1px solid var(--border); background: var(--bg); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-        header h1 { margin: 0; font-size: 1.25rem; }
-        nav { display: flex; gap: 12px; flex-wrap: wrap; font-size: .9rem; }
-        main { padding: 16px; max-width: 1100px; margin: 0 auto; }
-        h2 { font-size: 1.05rem; margin: 24px 0 8px; }
-        .message { margin: 16px 0; padding: 12px; border-radius: 6px; border: 1px solid var(--border); }
-        .message.error { border-color: var(--error); color: var(--error); }
-        .message.warn { border-color: var(--warn); color: var(--warn); }
-        form.inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
-        label { display: flex; flex-direction: column; font-size: .85rem; gap: 4px; }
-        input, select { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font: inherit; font-size: .9rem; }
-        button, .btn { padding: 8px 16px; background: var(--btn); color: #fff; border: none; border-radius: 6px; cursor: pointer; text-decoration: none; font-size: .9rem; }
-        button.secondary { background: #fff; color: var(--btn); border: 1px solid var(--btn); }
-        .field-error { color: var(--error); font-size: .8rem; }
-        .hint { color: var(--muted); font-size: .8rem; }
+        :root { --bar: #0969da; --bar2: #8250df; }
         .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
-        .card { border: 1px solid var(--border); border-radius: 8px; padding: 12px; }
         .card .value { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
         .card .label { color: var(--muted); font-size: .85rem; }
         .card.warn .value { color: var(--warn); }
-        .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-        th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
-        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-        th { background: var(--bg); }
         .chart { display: grid; gap: 6px; }
         .chart .row { display: grid; grid-template-columns: 140px 1fr 70px; gap: 8px; align-items: center; font-size: .85rem; }
         .chart .track { background: var(--bg); border-radius: 4px; height: 18px; position: relative; overflow: hidden; }
@@ -42,10 +20,10 @@
         .legend { display: flex; gap: 16px; font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
         .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 2px; background: var(--bar); }
         .legend span.own::before { background: var(--bar2); }
-        a { color: #0969da; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <div>
         <h1>Operational metrics on my orders</h1>

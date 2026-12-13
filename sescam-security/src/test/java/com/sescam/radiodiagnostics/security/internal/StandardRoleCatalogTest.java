@@ -2,11 +2,6 @@ package com.sescam.radiodiagnostics.security.internal;
 
 import com.sescam.radiodiagnostics.common.security.StandardRoles;
 
-import es.uclm.esi.sescam.security.internal.InMemoryRoleRepository;
-import es.uclm.esi.sescam.security.internal.InMemoryUserRepository;
-import es.uclm.esi.sescam.security.internal.Permissions;
-import es.uclm.esi.sescam.security.internal.Role;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

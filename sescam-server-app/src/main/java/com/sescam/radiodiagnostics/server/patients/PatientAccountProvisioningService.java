@@ -10,9 +10,9 @@ import com.sescam.radiodiagnostics.common.patients.UpdatePatientRequestDTO;
 import com.sescam.radiodiagnostics.common.security.StandardRoles;
 import com.sescam.radiodiagnostics.security.service.RoleBasedAccessControlService;
 
-import es.uclm.esi.sescam.security.internal.RoleRepository;
-import es.uclm.esi.sescam.security.internal.User;
-import es.uclm.esi.sescam.security.internal.UserRepository;
+import com.sescam.radiodiagnostics.security.internal.RoleRepository;
+import com.sescam.radiodiagnostics.security.internal.User;
+import com.sescam.radiodiagnostics.security.internal.UserRepository;
 
 import java.util.List;
 import java.util.Objects;

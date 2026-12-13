@@ -4,23 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>My Notifications – SESCAM</title>
+    <link th:replace="~{fragments/layout :: styles}">
     <style>
-        :root { --border: #d0d7de; --error: #b42318; --warn: #9a6700; --bg: #f6f8fa; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: system-ui, sans-serif; color: #1f2328; }
-        header, th { background: var(--bg); }
-        header, main { padding: 16px; }
-        main { max-width: 1000px; margin: auto; }
-        .table-wrap { overflow-x: auto; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 9px; border: 1px solid var(--border); text-align: left; }
-        .message { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 6px; }
-        .error { color: var(--error); border-color: var(--error); }
-        .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.85em; border: 1px solid var(--border); }
         .unread { font-weight: 600; }
     </style>
 </head>
 <body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
 <header>
     <h1>Notification Inbox</h1>
 </header>

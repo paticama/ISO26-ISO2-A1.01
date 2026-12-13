@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+  Shared parts of every page. In the <head>:  <link th:replace="~{fragments/layout :: styles}">
+  First thing in the <body>:                  <th:block th:replace="~{fragments/layout :: chrome}"></th:block>
+  The page keeps its own <header> (title, hint, page links) and <main>; the stylesheet places them.
+-->
+<head>
+    <link th:fragment="styles" rel="stylesheet" th:href="@{/css/sescam.css}">
+</head>
+<body>
+<th:block th:fragment="chrome" th:with="path=${navPath ?: ''}, area=${navActorArea ?: ''}">
+    <input type="checkbox" id="app-nav-toggle" class="app-nav-toggle" aria-hidden="true" tabindex="-1">
+
+    <aside class="app-sidebar" aria-label="Main menu">
+        <a class="app-brand" th:href="@{/}">
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" opacity=".18"/>
+                <path d="M12 6v12M6 12h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
+            <span><strong>SESCAM</strong><small>Radiodiagnostics</small></span>
+        </a>
+
+        <nav class="app-nav">
+            <a class="nav-home" th:href="@{/}" th:classappend="${path == '/'} ? 'active'">Start page</a>
+
+            <div class="nav-group" th:classappend="${area == 'admissions'} ? 'mine'">
+                <p class="nav-title">Admissions <span class="nav-mine">Your area</span></p>
+                <a th:href="@{/patients}" th:classappend="${#strings.startsWith(path, '/patients')} ? 'active'">Patients</a>
+                <a th:href="@{/schedules}" th:classappend="${#strings.startsWith(path, '/schedules')} ? 'active'">Schedules</a>
+                <a th:href="@{/waitlist}" th:classappend="${#strings.startsWith(path, '/waitlist')} ? 'active'">Waitlist</a>
+                <a th:href="@{/worklist}" th:classappend="${#strings.startsWith(path, '/worklist')} ? 'active'">Daily worklist</a>
+                <a th:href="@{/bookings}" th:classappend="${#strings.startsWith(path, '/bookings')} ? 'active'">Bookings</a>
+                <a th:href="@{/operational-reports}" th:classappend="${#strings.startsWith(path, '/operational-reports')} ? 'active'">Operational reports</a>
+            </div>
+
+            <div class="nav-group" th:classappend="${area == 'physician'} ? 'mine'">
+                <p class="nav-title">Physician <span class="nav-mine">Your area</span></p>
+                <a th:href="@{/orders/new}" th:classappend="${path == '/orders/new'} ? 'active'">Order a procedure</a>
+                <a th:href="@{/orders/surveillance/new}" th:classappend="${#strings.startsWith(path, '/orders/surveillance')} ? 'active'">Follow-up surveillance</a>
+                <a th:href="@{/orders/tracking}" th:classappend="${#strings.startsWith(path, '/orders/tracking')} ? 'active'">Track orders</a>
+                <a th:href="@{/orders/schedules}" th:classappend="${#strings.startsWith(path, '/orders/schedules')} ? 'active'">Execution schedules</a>
+                <a th:href="@{/analytics/order-metrics}" th:classappend="${#strings.startsWith(path, '/analytics')} ? 'active'">Order metrics</a>
+            </div>
+
+            <div class="nav-group" th:classappend="${area == 'radiology'} ? 'mine'">
+                <p class="nav-title">Radiology <span class="nav-mine">Your area</span></p>
+                <a th:href="@{/reports}" th:classappend="${#strings.startsWith(path, '/reports')} ? 'active'">Diagnostic reports</a>
+                <a th:href="@{/executions/new}" th:classappend="${#strings.startsWith(path, '/executions')} ? 'active'">Log an execution</a>
+            </div>
+
+            <div class="nav-group" th:classappend="${area == 'patient'} ? 'mine'">
+                <p class="nav-title">Patient <span class="nav-mine">Your area</span></p>
+                <a th:href="@{/appointments}" th:classappend="${#strings.startsWith(path, '/appointments')} ? 'active'">My appointments</a>
+                <a th:href="@{/patient/diagnostics}" th:classappend="${#strings.startsWith(path, '/patient/')} ? 'active'">My diagnostic history</a>
+                <a th:href="@{/notifications}" th:classappend="${#strings.startsWith(path, '/notifications')} ? 'active'">Notifications</a>
+                <a th:href="@{/follow-ups}" th:classappend="${#strings.startsWith(path, '/follow-ups')} ? 'active'">Follow-ups</a>
+                <a th:href="@{/incidents/new}" th:classappend="${#strings.startsWith(path, '/incidents')} ? 'active'">Incidents</a>
+                <a th:href="@{/surveys}" th:classappend="${#strings.startsWith(path, '/surveys')} ? 'active'">Surveys</a>
+            </div>
+
+            <div class="nav-group" th:classappend="${area == 'administration'} ? 'mine'">
+                <p class="nav-title">Administration <span class="nav-mine">Your area</span></p>
+                <a th:href="@{/security/roles}" th:classappend="${#strings.startsWith(path, '/security/roles')} ? 'active'">User roles</a>
+                <a th:href="@{/security/audit}" th:classappend="${#strings.startsWith(path, '/security/audit')} ? 'active'">Audit trail</a>
+                <a th:href="@{/integrations}" th:classappend="${#strings.startsWith(path, '/integrations')} ? 'active'">Integrations</a>
+                <a th:href="@{/statistics/usage}" th:classappend="${#strings.startsWith(path, '/statistics')} ? 'active'">Usage statistics</a>
+            </div>
+        </nav>
+    </aside>
+
+    <div class="app-topbar">
+        <label for="app-nav-toggle" class="app-menu-button" title="Menu">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <span>Menu</span>
+        </label>
+        <span class="app-topbar-title">Radiodiagnostics service</span>
+        <a class="app-actor" th:href="@{/demo-actor}" title="Change demo user">
+            <span class="app-avatar" th:text="${#strings.isEmpty(navActorId) ? '?' : #strings.toUpperCase(#strings.substring(navActorId, 0, 1))}">?</span>
+            <span class="app-actor-text" th:if="${!#strings.isEmpty(navActorId)}">
+                <b th:text="${navActorId}">user</b>
+                <small th:text="${navActorRoleLabel}">role</small>
+            </span>
+            <span class="app-actor-text" th:if="${#strings.isEmpty(navActorId)}">
+                <b>No user chosen</b><small>Choose a demo user</small>
+            </span>
+        </a>
+    </div>
+</th:block>
+</body>
+</html>

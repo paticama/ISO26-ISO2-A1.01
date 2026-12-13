@@ -1,0 +1,102 @@
+@startuml uc-pat-06-activity
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam roundcorner 8
+
+title UC-PAT-06: Complete Satisfaction Survey\nActivity Diagram (main flow + A1, A2, A3, A4)
+
+|Patient|
+start
+:Open "Surveys" in the patient portal;
+
+|Client|
+:Request pending surveys;
+
+|Server|
+if (Actor is a patient?) then (no)
+  :Reject access;
+  |Client|
+  :Show access denied;
+  stop
+else (yes)
+  :Load the patient's executed procedures;
+  :Filter answered and expired surveys;
+endif
+
+if (Any pending surveys?) then (no)
+  :A1. Return an empty survey list;
+  |Client|
+  :Show "You have no surveys to answer";
+  stop
+else (yes)
+  |Client|
+  :Show pending surveys;
+endif
+
+|Patient|
+:Select a procedure;
+
+|Client|
+:Request the questionnaire;
+
+|Server|
+if (Survey available?) then (no)
+  if (Already answered?) then (yes)
+    :A3. Reject the second submission;
+  else (no)
+    :A4. Reject the expired survey;
+  endif
+  |Client|
+  :Show that the survey is unavailable;
+  stop
+else (yes)
+  :Return configured questions and rating bounds;
+endif
+
+|Client|
+:Display questionnaire;
+
+|Patient|
+:Answer required questions;
+:Optionally enter a comment;
+
+|Client|
+if (Required answers and rating bounds valid?) then (no)
+  :A2. Block submission and highlight invalid answers;
+  |Patient|
+  :Complete or correct the answers;
+  |Client|
+  :Revalidate the questionnaire;
+  if (Answers now valid?) then (no)
+    :Keep the questionnaire and errors visible;
+    stop
+  else (yes)
+  endif
+else (yes)
+endif
+:Submit ratings and optional comment;
+
+|Server|
+if (Answers valid?) then (no)
+  :Reject invalid answers (400);
+  |Client|
+  :Show server validation errors;
+  stop
+else (yes)
+endif
+if (Still available and not answered?) then (no)
+  :Reject unavailable or duplicate survey;
+  |Client|
+  :Show the survey is no longer available;
+  stop
+else (yes)
+  :Store answers linked to the procedure;
+  :Mark survey as Answered;
+endif
+
+|Client|
+:Show thank-you confirmation;
+
+|Patient|
+stop
+@enduml

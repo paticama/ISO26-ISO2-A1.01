@@ -21,7 +21,7 @@ class AuditServiceImplTest {
         InMemoryAuditEventRepository repository = new InMemoryAuditEventRepository();
         AuditServiceImpl service = new AuditServiceImpl(repository, Clock.fixed(T, ZoneOffset.UTC));
 
-        service.record(new es.uclm.esi.sescam.security.api.AuditEventDTO(
+        service.record(new com.sescam.radiodiagnostics.common.security.api.AuditEventDTO(
                 "admin", "ROLE_CHANGED", T, "ana", "CONFIRMED: [Patient] -> [Physician]"));
 
         assertThat(repository.findMatching(new AuditSearchCriteriaDTO(T, T, null, null, null)))

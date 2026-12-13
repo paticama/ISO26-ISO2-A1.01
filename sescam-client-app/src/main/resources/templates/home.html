@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SESCAM Radiodiagnostics</title>
+    <link th:replace="~{fragments/layout :: styles}">
+</head>
+<body>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
+<header>
+    <div>
+        <h1>Start page</h1>
+        <span class="hint">Every use case of the radiodiagnostics service, grouped by area.</span>
+    </div>
+</header>
+<main th:with="area=${navActorArea ?: ''}">
+    <div class="home-hero">
+        <div>
+            <h2 th:if="${!#strings.isEmpty(currentId)}">Welcome, <span th:text="${currentId}">user</span></h2>
+            <h2 th:if="${#strings.isEmpty(currentId)}">Welcome</h2>
+            <p id="current" th:if="${!#strings.isEmpty(currentId)}">
+                Acting as <strong th:text="${currentId}"></strong> (<span th:text="${currentRole}"></span>).
+                Your area is shown first.
+            </p>
+            <p id="no-actor" th:if="${#strings.isEmpty(currentId)}">
+                No demo user chosen. Choose one to start.
+            </p>
+        </div>
+        <a class="btn" th:href="@{/demo-actor}">Change demo user</a>
+    </div>
+
+    <p class="hint">Each page only works for a user with the right role. A patient account exists once the patient is
+        registered (Admissions → Patients): then choose "Other user" with its id and the role PATIENT.</p>
+
+    <div class="area-grid">
+        <section id="admissions" th:classappend="${area == 'admissions'} ? 'mine'">
+            <div class="area-head">
+                <span class="area-icon">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2v4M15 2v4M4 10h16M9 15h6"/></svg>
+                </span>
+                <div><h2>Admissions</h2><p class="hint">Demo user adm-1</p></div>
+                <span class="mine-tag" th:if="${area == 'admissions'}">Your area</span>
+            </div>
+            <ul class="area-links">
+                <li><a th:href="@{/patients}">Patients <span class="uc">AAD-01</span></a></li>
+                <li><a th:href="@{/schedules}">Schedules <span class="uc">AAD-02</span></a></li>
+                <li><a th:href="@{/waitlist}">Waitlist <span class="uc">AAD-03</span></a></li>
+                <li><a th:href="@{/worklist}">Daily worklist <span class="uc">AAD-04</span></a></li>
+                <li><a th:href="@{/bookings}">Book an examination <span class="uc">AAD-05</span></a></li>
+                <li><a th:href="@{/operational-reports}">Operational reports <span class="uc">AAD-06</span></a></li>
+            </ul>
+        </section>
+
+        <section id="physician" th:classappend="${area == 'physician'} ? 'mine'">
+            <div class="area-head">
+                <span class="area-icon">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v2a5 5 0 0 0 10 0v-2"/><circle cx="21" cy="12" r="1.5"/></svg>
+                </span>
+                <div><h2>Physician</h2><p class="hint">Demo user dr-1</p></div>
+                <span class="mine-tag" th:if="${area == 'physician'}">Your area</span>
+            </div>
+            <ul class="area-links">
+                <li><a th:href="@{/orders/new}">Order a procedure <span class="uc">PHY-01</span></a></li>
+                <li><a th:href="@{/orders/surveillance/new}">Order follow-up surveillance <span class="uc">PHY-02</span></a></li>
+                <li><a th:href="@{/orders/tracking}">Track orders <span class="uc">PHY-03</span></a></li>
+                <li><a th:href="@{/orders/schedules}">Execution schedules <span class="uc">PHY-03</span></a></li>
+                <li><a th:href="@{/analytics/order-metrics}">Order metrics <span class="uc">PHY-06</span></a></li>
+            </ul>
+        </section>
+
+        <section id="radiology" th:classappend="${area == 'radiology'} ? 'mine'">
+            <div class="area-head">
+                <span class="area-icon">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v10M8 9h8M8 12h8M9 15h6"/></svg>
+                </span>
+                <div><h2>Radiology</h2><p class="hint">Demo users rad-1 and tech-1</p></div>
+                <span class="mine-tag" th:if="${area == 'radiology'}">Your area</span>
+            </div>
+            <ul class="area-links">
+                <li><a th:href="@{/reports}">Diagnostic reports <span class="uc">PHY-04 · rad-1</span></a></li>
+                <li><a th:href="@{/executions/new}">Log a procedure execution <span class="uc">PHY-05 · tech-1</span></a></li>
+            </ul>
+        </section>
+
+        <section id="patient" th:classappend="${area == 'patient'} ? 'mine'">
+            <div class="area-head">
+                <span class="area-icon">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                </span>
+                <div><h2>Patient</h2><p class="hint">A registered patient, role PATIENT</p></div>
+                <span class="mine-tag" th:if="${area == 'patient'}">Your area</span>
+            </div>
+            <ul class="area-links">
+                <li><a th:href="@{/appointments}">My appointments <span class="uc">PAT-01</span></a></li>
+                <li><a th:href="@{/patient/diagnostics}">My diagnostic history <span class="uc">PAT-02</span></a></li>
+                <li><a th:href="@{/notifications}">Notifications <span class="uc">PAT-03</span></a></li>
+                <li><a th:href="@{/follow-ups}">Follow-ups and guidelines <span class="uc">PAT-04</span></a></li>
+                <li><a th:href="@{/incidents/new}">Report an incident <span class="uc">PAT-05</span></a></li>
+                <li><a th:href="@{/incidents/mine}">My incidents <span class="uc">PAT-05</span></a></li>
+                <li><a th:href="@{/surveys}">Satisfaction surveys <span class="uc">PAT-06</span></a></li>
+            </ul>
+        </section>
+
+        <section id="administration" th:classappend="${area == 'administration'} ? 'mine'">
+            <div class="area-head">
+                <span class="area-icon">
+                    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+                </span>
+                <div><h2>Administration</h2><p class="hint">Demo users admin-1 and auditor-1</p></div>
+                <span class="mine-tag" th:if="${area == 'administration'}">Your area</span>
+            </div>
+            <ul class="area-links">
+                <li><a th:href="@{/security/roles}">User roles <span class="uc">ADM-02</span></a></li>
+                <li><a th:href="@{/security/audit}">Audit trail <span class="uc">ADM-03 · auditor-1</span></a></li>
+                <li><a th:href="@{/integrations}">External integrations <span class="uc">ADM-04</span></a></li>
+                <li><a th:href="@{/statistics/usage}">Usage statistics <span class="uc">ADM-05</span></a></li>
+            </ul>
+        </section>
+    </div>
+</main>
+</body>
+</html>

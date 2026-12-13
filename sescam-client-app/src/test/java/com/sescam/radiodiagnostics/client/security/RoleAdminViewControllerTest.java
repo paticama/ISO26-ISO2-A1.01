@@ -1,10 +1,10 @@
 package com.sescam.radiodiagnostics.client.security;
 
-import es.uclm.esi.sescam.security.api.ChangeOutcome;
-import es.uclm.esi.sescam.security.api.RoleAssignmentDTO;
-import es.uclm.esi.sescam.security.api.RoleChangeRequestDTO;
-import es.uclm.esi.sescam.security.api.RoleChangeResultDTO;
-import es.uclm.esi.sescam.security.api.RoleDTO;
+import com.sescam.radiodiagnostics.common.security.api.ChangeOutcome;
+import com.sescam.radiodiagnostics.common.security.api.RoleAssignmentDTO;
+import com.sescam.radiodiagnostics.common.security.api.RoleChangeRequestDTO;
+import com.sescam.radiodiagnostics.common.security.api.RoleChangeResultDTO;
+import com.sescam.radiodiagnostics.common.security.api.RoleDTO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

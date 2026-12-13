@@ -3,14 +3,22 @@
 <head>
     <meta charset="UTF-8"/>
     <title>Operational Reports — SESCAM Radiodiagnostics</title>
+    <link th:replace="~{fragments/layout :: styles}">
 </head>
 <body>
-<h1>Operational Reports (UC-AAD-06)</h1>
+<th:block th:replace="~{fragments/layout :: chrome}"></th:block>
+<header>
+    <div>
+        <h1>Operational Reports (UC-AAD-06)</h1>
+        <span class="hint">Occupancy, waiting times and activity of the service for a period.</span>
+    </div>
+</header>
+<main>
 
 <div th:if="${accessDenied}" class="alert alert-danger" th:text="${failureMessage}">Access denied</div>
 
 <div th:unless="${accessDenied}">
-    <form th:action="@{/operational-reports}" method="get" th:object="${form}">
+    <form th:action="@{/operational-reports}" method="get" th:object="${form}" class="form-grid">
         <input type="hidden" name="generate" value="true"/>
         <div>
             <label for="reportType">Report Type</label>
@@ -101,5 +109,6 @@
         </div>
     </section>
 </div>
+</main>
 </body>
 </html>
