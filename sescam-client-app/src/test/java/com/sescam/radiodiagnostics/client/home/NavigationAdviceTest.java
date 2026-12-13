@@ -38,6 +38,11 @@ class NavigationAdviceTest {
     }
 
     @Test
+    void medicalStaffBelongsToAdmissionsBecauseItOnlyReadsWorklistAndSchedules() {
+        assertThat(NavigationAdvice.AREA_BY_ROLE.get("MEDICAL_STAFF")).isEqualTo("admissions");
+    }
+
+    @Test
     void roleLabelIsReadable() {
         assertThat(NavigationAdvice.roleLabel("RADIOLOGY_TECHNICIAN")).isEqualTo("Radiology technician");
     }
