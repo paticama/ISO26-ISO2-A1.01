@@ -87,6 +87,16 @@ class OrderTrackingViewControllerTest {
     }
 
     @Test
+    void unknownFilterValuesAreShownNextToTheirFieldsInsteadOfA400() throws Exception {
+        mockMvc.perform(get("/orders/tracking").param("status", "scheduled").param("modality", "FOO")
+                        .param("priority", "urgent"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(containsString("id=\"status-error\""),
+                        containsString("id=\"modality-error\""), containsString("id=\"priority-error\""))));
+        verify(apiClient, never()).listOrders(any(), any(), any());
+    }
+
+    @Test
     void emptyListAndInvalidFilters() throws Exception {
         when(apiClient.listOrders(any(), any(), any())).thenReturn(List.of());
         mockMvc.perform(get("/orders/tracking")).andExpect(content().string(containsString("id=\"empty\"")));
