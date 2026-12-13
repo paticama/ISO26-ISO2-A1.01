@@ -37,6 +37,7 @@
                 <option value="">Any</option>
                 <option th:each="s : ${statuses}" th:value="${s}" th:text="${s}" th:selected="${s == filter.status}"></option>
             </select>
+            <span class="field-error" id="status-error" th:if="${errors != null and errors['status'] != null}" th:text="${errors['status']}"></span>
         </label>
         <label>From <input type="date" name="from" th:value="${filter.from}"/>
             <span class="field-error" id="from-error" th:if="${errors != null and errors['from'] != null}" th:text="${errors['from']}"></span>
@@ -50,12 +51,14 @@
                 <option value="">Any</option>
                 <option th:each="m : ${modalities}" th:value="${m}" th:text="${m}" th:selected="${m == filter.modality}"></option>
             </select>
+            <span class="field-error" id="modality-error" th:if="${errors != null and errors['modality'] != null}" th:text="${errors['modality']}"></span>
         </label>
         <label>Priority
             <select name="priority">
                 <option value="">Any</option>
                 <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}" th:selected="${p == filter.priority}"></option>
             </select>
+            <span class="field-error" id="priority-error" th:if="${errors != null and errors['priority'] != null}" th:text="${errors['priority']}"></span>
         </label>
         <button type="submit">Filter</button>
         <a th:href="@{/orders/tracking}" class="hint">Clear</a>
