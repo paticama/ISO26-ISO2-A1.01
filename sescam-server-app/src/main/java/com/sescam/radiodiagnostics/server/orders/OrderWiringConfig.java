@@ -18,7 +18,6 @@ import com.sescam.radiodiagnostics.common.schedules.ScheduleService;
 import com.sescam.radiodiagnostics.common.security.AccessControlService;
 import com.sescam.radiodiagnostics.common.security.AuditService;
 import com.sescam.radiodiagnostics.orders.internal.InMemoryExamTypeService;
-import com.sescam.radiodiagnostics.orders.internal.NoOpPatientSafetyGateway;
 import com.sescam.radiodiagnostics.orders.repository.InMemoryOrderRepository;
 import com.sescam.radiodiagnostics.orders.repository.InMemorySurveillancePlanRepository;
 import com.sescam.radiodiagnostics.orders.repository.OrderRepository;
@@ -27,6 +26,7 @@ import com.sescam.radiodiagnostics.orders.service.OrderServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.OrderTrackingServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.PatientFollowUpServiceImpl;
 import com.sescam.radiodiagnostics.orders.service.SurveillanceServiceImpl;
+import com.sescam.radiodiagnostics.patients.repository.PatientRepository;
 import com.sescam.radiodiagnostics.server.admissions.FollowUpSchedulingQueue;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,9 +35,11 @@ import org.springframework.context.annotation.Lazy;
 /**
  * Spring configuration wiring module C4 (sescam-orders) into the server application.
  *
- * <p>Two beans remain stand-ins for external/not-yet-integrated modules: the examination catalogue (C2) and the EHR
- * safety connector (C9). The C4 → C5 hand-offs for single orders ({@link OrderEventPublisher}) and periodic
- * surveillance follow-ups ({@link SurveillanceEventPublisher} via {@link FollowUpSchedulingQueue}) are wired to C5's
+ * <p>The examination catalogue ({@link ExamTypeService}) uses {@link InMemoryExamTypeService} until C2 exposes
+ * {@code ExamTypeService}. Patient safety constraints ({@link PatientSafetyGateway}) are resolved from C6's
+ * {@link PatientRepository} via {@link PatientRepositoryPatientSafetyGateway} (Transition Audit F2). The C4 → C5
+ * hand-offs for single orders ({@link OrderEventPublisher}) and periodic surveillance follow-ups
+ * ({@link SurveillanceEventPublisher} via {@link FollowUpSchedulingQueue}) are wired to C5's
  * {@link PendingOrderGateway}, and UC-PAT-04 resolves linked C5 appointments through
  * {@link BookingRepositoryFollowUpLookupGateway}.
  *
@@ -58,8 +60,8 @@ public class OrderWiringConfig {
     }
 
     @Bean
-    public PatientSafetyGateway patientSafetyGateway() {
-        return new NoOpPatientSafetyGateway();
+    public PatientSafetyGateway patientSafetyGateway(PatientRepository patientRepository) {
+        return new PatientRepositoryPatientSafetyGateway(patientRepository);
     }
 
     /**
