@@ -13,6 +13,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -56,12 +57,13 @@ public class OperationalMetricsViewController {
 
     /** Steps 1-4: filters, then summary indicator cards and charts. */
     @GetMapping
-    public String consult(@ModelAttribute("filter") OperationalMetricsForm filter, Model model,
+    public String consult(@ModelAttribute("filter") OperationalMetricsForm filter, BindingResult binding, Model model,
                           @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
                           @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
         options(model);
         filter.applyDefaults(LocalDate.now(clock));
         Map<String, String> errors = filter.validate();
+        unknownValues(binding, errors);
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
             return VIEW;
@@ -79,12 +81,13 @@ public class OperationalMetricsViewController {
 
     /** Download of the aggregated summary; on failure the page is shown again with the error. */
     @GetMapping("/export")
-    public Object export(@ModelAttribute("filter") OperationalMetricsForm filter,
+    public Object export(@ModelAttribute("filter") OperationalMetricsForm filter, BindingResult binding,
                          @RequestParam(value = "format", defaultValue = "CSV") String format, Model model,
                          @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
                          @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
         options(model);
         Map<String, String> errors = filter.validate();
+        unknownValues(binding, errors);
         ReportExportFormat parsed = parseFormat(format);
         if (parsed == null) {
             errors.put("format", "Select CSV or JSON.");
@@ -103,6 +106,14 @@ public class OperationalMetricsViewController {
             failed(ex, model);
             return VIEW;
         }
+    }
+
+    /**
+     * A modality or priority that is not one of the listed values (an old or hand-typed link) fails the binding; it
+     * is shown next to its field instead of a 400 error page (#281).
+     */
+    static void unknownValues(BindingResult binding, Map<String, String> errors) {
+        binding.getFieldErrors().forEach(e -> errors.putIfAbsent(e.getField(), "Select one of the listed values."));
     }
 
     private static ReportExportFormat parseFormat(String raw) {

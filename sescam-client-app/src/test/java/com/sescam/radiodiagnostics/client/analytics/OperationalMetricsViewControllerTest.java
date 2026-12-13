@@ -140,6 +140,22 @@ class OperationalMetricsViewControllerTest {
     }
 
     @Test
+    void unknownFilterValuesAreShownNextToTheirFieldsInsteadOfA400() throws Exception {
+        mockMvc.perform(get(PATH).param("fromDate", "2026-12-01").param("toDate", "2026-12-07")
+                        .param("modality", "ct").param("priority", "urgent"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(allOf(containsString("id=\"modality-error\""),
+                        containsString("id=\"priority-error\""))));
+        mockMvc.perform(get(PATH + "/export").param("fromDate", "2026-12-01").param("toDate", "2026-12-07")
+                        .param("modality", "FOO"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"modality-error\"")));
+
+        verify(apiClient, never()).consult(any());
+        verify(apiClient, never()).export(any(), any());
+    }
+
+    @Test
     void checksTheFiltersBeforeCallingTheServer() throws Exception {
         mockMvc.perform(get(PATH).param("fromDate", "2026-12-07").param("toDate", "2026-12-01"))
                 .andExpect(status().isOk())

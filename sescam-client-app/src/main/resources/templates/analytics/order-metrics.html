@@ -53,6 +53,7 @@
                 <option value="">Any</option>
                 <option th:each="m : ${modalities}" th:value="${m}" th:text="${m}" th:selected="${m == filter.modality}"></option>
             </select>
+            <span class="field-error" id="modality-error" th:if="${errors != null and errors['modality'] != null}" th:text="${errors['modality']}"></span>
         </label>
         <label>Procedure type <input type="text" name="examTypeCode" maxlength="64" th:value="${filter.examTypeCode}" placeholder="CT-HEAD"/>
             <span class="field-error" id="examTypeCode-error" th:if="${errors != null and errors['examTypeCode'] != null}" th:text="${errors['examTypeCode']}"></span>
@@ -62,6 +63,7 @@
                 <option value="">Any</option>
                 <option th:each="p : ${priorities}" th:value="${p}" th:text="${p}" th:selected="${p == filter.priority}"></option>
             </select>
+            <span class="field-error" id="priority-error" th:if="${errors != null and errors['priority'] != null}" th:text="${errors['priority']}"></span>
         </label>
         <button type="submit">Calculate</button>
         <label>Export

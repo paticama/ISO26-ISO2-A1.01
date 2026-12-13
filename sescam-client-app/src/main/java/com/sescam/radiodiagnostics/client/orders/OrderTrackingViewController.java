@@ -7,6 +7,7 @@ import com.sescam.radiodiagnostics.common.orders.OrderTrackingDTO;
 import com.sescam.radiodiagnostics.common.orders.PriorityLevel;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,11 +48,12 @@ public class OrderTrackingViewController {
 
     /** Steps 1-3: the physician's orders, filtered by status, dates, patient, modality or priority. */
     @GetMapping("/tracking")
-    public String list(@ModelAttribute("filter") OrderFilterForm filter, Model model,
+    public String list(@ModelAttribute("filter") OrderFilterForm filter, BindingResult binding, Model model,
                        @RequestHeader(value = "X-Actor-Id", defaultValue = "") String actorId,
                        @RequestHeader(value = "X-Actor-Role", defaultValue = "") String actorRole) {
         filterOptions(model);
         Map<String, String> errors = filter.validate();
+        unknownValues(binding, errors);
         if (!errors.isEmpty()) {
             model.addAttribute("errors", errors);
             model.addAttribute("orders", List.of());
@@ -165,6 +167,14 @@ public class OrderTrackingViewController {
     }
 
     /** Loads the order into the model; on failure the view shows the error. */
+    /**
+     * A status, modality or priority that is not one of the listed values (an old or hand-typed link) fails the
+     * binding; it is shown next to its field instead of a 400 error page (#281).
+     */
+    static void unknownValues(BindingResult binding, Map<String, String> errors) {
+        binding.getFieldErrors().forEach(e -> errors.putIfAbsent(e.getField(), "Select one of the listed values."));
+    }
+
     private void load(String orderId, Model model, String actorId, String actorRole) {
         current(orderId, model, actorId, actorRole);
         if (!model.containsAttribute("change") && model.getAttribute("tracking") instanceof OrderTrackingDTO t) {
